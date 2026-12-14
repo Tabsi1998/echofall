@@ -1,5 +1,5 @@
 import {Client} from '@colyseus/sdk'
-import {initial,spawn,move,tick,action,near,interact,target,goal,places,machine} from './sim'
+import {initial,spawn,move,tick,action,near,interact,target,goal,places,machine,grounded} from './sim'
 import {t} from './text/index'
 import {scene,load,events as viewEvents} from './view'
 import {draw} from './map'
@@ -23,7 +23,7 @@ const saveKey=KEYS.save
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}}
 const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}
 let intro=0,sceneLine=0
-let view,room,s,id,active=false,busy=false,yaw=0,pitch=0,keys=new Set(),drag=false,panel='',radEnd=0,lastSave=0,lastStep=0,previous={},disconnected=false
+let view,room,s,id,active=false,busy=false,yaw=0,pitch=0,keys=new Set(),drag=false,panel='',radEnd=0,lastSave=0,lastStep=0,wasGround=true,previous={},disconnected=false
 const client=new Client(location.origin)
 const stored=read(saveKey+'.options')
 const opt=stored&&typeof stored==='object'&&!Array.isArray(stored)?stored:{name:'',sense:2} // kaputte Einträge dürfen den Start nicht verhindern
@@ -285,6 +285,7 @@ onkeydown=e=>{
  if(intro){if(e.code==='Escape'||e.code==='Space')stopIntro();return}
  if(panel){if(e.code==='Escape')back();else if((panel==='map'&&e.code==='KeyM')||(panel==='journal'&&e.code==='KeyJ'))closePanel();return}
  if(!active){if(e.code==='Escape')back();return}
+ if(e.code==='Space')e.preventDefault()
  if(e.code==='Escape')return pause()
  if(e.code==='KeyM')return map()
  if(e.code==='KeyJ')return journal()
@@ -297,7 +298,8 @@ onkeydown=e=>{
   send('pulse');view?.arms?.pulse()
  }
 }
-onkeyup=e=>keys.delete(e.code)
+// Leertaste springt: im Spiel darf sie keinen Knopf auslösen, der noch den Fokus hat
+onkeyup=e=>{keys.delete(e.code);if(e.code==='Space'&&active&&!panel)e.preventDefault()}
 onblur=()=>{keys.clear();drag=false;save()}
 addEventListener('pagehide',save)
 onmousedown=e=>{if(active&&!intro&&!panel&&e.target.tagName==='CANVAS'){drag=true;e.target.requestPointerLock?.()?.catch(()=>{})}}
@@ -307,7 +309,7 @@ onmousemove=e=>{if(!active)menu.point(e.clientX/innerWidth*2-1,e.clientY/innerHe
 const down=c=>Number(keys.has(c))
 function input(){
  const a=down('KeyD')-down('KeyA'),b=down('KeyS')-down('KeyW')
- return {x:a*Math.cos(yaw)+b*Math.sin(yaw),z:b*Math.cos(yaw)-a*Math.sin(yaw),yaw,run:!!down('ShiftLeft')}
+ return {x:a*Math.cos(yaw)+b*Math.sin(yaw),z:b*Math.cos(yaw)-a*Math.sin(yaw),yaw,run:!!down('ShiftLeft'),jump:!!down('Space')}
 }
 setInterval(()=>{if(active&&room&&!disconnected)room.send('move',input())},50)
 function events(p){
@@ -364,7 +366,10 @@ function animate(ms){
  events(p)
  if(panel==='end')return
  if(panel&&!room&&panel!=='map')return
- if(walking&&ms-lastStep>(i.run?265:445)){ambience.playerStep(p.x,p.z,i.run);lastStep=ms}
+ const onGround=grounded(p)
+ if(onGround&&!wasGround){ambience.playerStep(p.x,p.z,true);lastStep=ms} // Landung
+ wasGround=onGround
+ if(walking&&onGround&&ms-lastStep>(i.run?265:445)){ambience.playerStep(p.x,p.z,i.run);lastStep=ms}
  const [x,z]=places[target(s)],name=t('place.'+target(s)),dist=Math.hypot(p.x-x,p.z-z),bearing=Math.atan2(x-p.x,p.z-z)+yaw
  const degrees=Math.atan2(Math.sin(bearing),Math.cos(bearing))*180/Math.PI
  $('direction').textContent=Math.abs(degrees)<12?t('hud.ahead'):t(degrees<0?'hud.left':'hud.right',{deg:Math.round(Math.abs(degrees))})

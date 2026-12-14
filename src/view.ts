@@ -103,7 +103,7 @@ export function scene() {
   const p = s.players[id]
   // Kamera: Augenhöhe über dem Boden, leichtes Wippen beim Gehen
   bob += dt * (walking ? (run ? 11 : 7.5) : 0)
-  const ground = height(p.x, p.z)
+  const ground = Number.isFinite(p.y) ? p.y : height(p.x, p.z) // eigene Höhe: im Sprung und im Fall über dem Boden
   const target = new THREE.Vector3(p.x, ground + 1.64 + (walking ? Math.abs(Math.sin(bob)) * .035 - .017 : 0), p.z)
   if (eye.distanceToSquared(target) > 4 || eye.lengthSq() === 0) eye.copy(target); else eye.lerp(target, Math.min(1, dt * 18))
   camera.position.copy(eye)
@@ -130,7 +130,7 @@ export function scene() {
    if (!others.has(key)) {const h = human(lib.daniel, {idle: ['m_idle_neutral_01'], walk: 'm_walk_neutral_01'}); scene.add(h.root); others.set(key, h)}
    const o = others.get(key)!
    const dist = Math.hypot(q.x - o.root.position.x, q.z - o.root.position.z)
-   o.root.position.lerp(new THREE.Vector3(q.x, height(q.x, q.z), q.z), dist > 2 ? 1 : Math.min(1, dt * 10))
+   o.root.position.lerp(new THREE.Vector3(q.x, Number.isFinite(q.y) ? q.y : height(q.x, q.z), q.z), dist > 2 ? 1 : Math.min(1, dt * 10))
    o.root.rotation.y = q.yaw + Math.PI
    o.walking(dist > .02)
    o.update(dt, t, null)

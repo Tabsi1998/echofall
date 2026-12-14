@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {spawn,initial,move,interact,tick,near,places} from '../src/sim.ts'
+import {spawn,initial,move,interact,tick,near,places,grounded,height,BED} from '../src/sim.ts'
 const at=(p,k,dx=0,dz=0)=>Object.assign(p,{x:places[k][0]+dx,z:places[k][1]+dz})
 test('Zugang, Kollision, Distanzen und exklusive Vergabe',()=>{
  const s=initial(),p=s.players.a=spawn(),go=(x,z,n)=>{for(let i=0;i<n;i++)move(s,p,{x,z,yaw:0},.05)}
@@ -14,7 +14,7 @@ test('Zugang, Kollision, Distanzen und exklusive Vergabe',()=>{
  Object.assign(p,{x:-8.4,z:8});go(-1,0,20)
  assert.ok(p.x>-9.1,'Wand muss blockieren, x='+p.x)
  // Gleisbett ist tiefer als der Bahnsteig, Höhe folgt dem Boden
- Object.assign(p,{x:1.8,z:10});move(s,p,{x:0,z:0,yaw:0},.05)
+ Object.assign(p,{x:1.8,z:10});go(0,0,12)
  assert.ok(p.y<-.5)
  at(p,'gate',0,1.5)
  assert.ok(interact(s,'a','gate'))
@@ -62,4 +62,32 @@ test('Maschine patrouilliert, sieht und sucht',()=>{
  Object.assign(p,{x:-13,z:2})
  const modes=new Set();for(let i=0;i<600;i++){tick(s,.05);modes.add(s.bot.mode)}
  assert.ok(modes.has('search'),'muss suchen');assert.equal(s.bot.mode,'patrol','kehrt zur Patrouille zurück')
+})
+
+test('Vom Bahnsteig auf die Gleise fallen, mit Sprung zurück, kein Doppelsprung',()=>{
+ const s=initial(),p=s.players.a=spawn();s.bot.hold=true
+ const go=(x,z,n,jump=false)=>{for(let i=0;i<n;i++)move(s,p,{x,z,yaw:0,jump},.05)}
+ Object.assign(p,{x:-3.6,z:0,y:0})
+ go(1,0,30)
+ assert.ok(p.x>-2.5&&Math.abs(p.y-BED)<.01,'steht im Gleisbett, x='+p.x+' y='+p.y)
+ // Ohne Sprung hält die Bahnsteigkante auf
+ go(-1,0,30)
+ assert.ok(p.x>-3.3&&p.y===BED,'Kante blockiert ohne Sprung, x='+p.x)
+ // Mit Sprung kommt man hinauf
+ go(-1,0,30,true)
+ assert.ok(p.x<-3.3&&p.y>=0,'oben auf dem Bahnsteig, x='+p.x+' y='+p.y)
+ // In der Luft kein zweiter Absprung: Scheitel bleibt unter 1 m
+ Object.assign(p,{x:-6,z:0,y:0,vy:0});let top=0
+ for(let i=0;i<40;i++){move(s,p,{x:0,z:0,yaw:0,jump:true},.025);top=Math.max(top,p.y);if(i>2&&grounded(p))break}
+ assert.ok(top>.75&&top<1,'Sprunghöhe '+top)
+ // Wand bleibt auch im Sprung zu
+ Object.assign(p,{x:-8.4,z:8,y:0,vy:0});go(-1,0,20,true)
+ assert.ok(p.x>-9.1)
+})
+
+test('Im Sprung ohne oder mit kaputter Eingabe fällt man trotzdem herunter',()=>{
+ const s=initial(),p=s.players.a=spawn();Object.assign(p,{x:-6,z:0,y:0,vy:0})
+ move(s,p,{x:0,z:0,yaw:0,jump:true},.05);assert.ok(p.y>0)
+ for(let i=0;i<30;i++)move(s,p,i%2?null:{x:NaN,z:0,yaw:0},.05)
+ assert.equal(p.y,0);assert.equal(p.vy,0)
 })

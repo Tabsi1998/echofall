@@ -17,6 +17,12 @@ const back=await c.reconnect(token)
 back.onMessage('frame',()=>{})
 assert.equal(back.sessionId,b.sessionId)
 console.log('Reconnect OK')
+// Sprung über den Server: eine Eingabe mit jump, danach nichts mehr senden – der Spieler muss trotzdem wieder landen
+d.send('move',{x:0,z:0,yaw:0,jump:true})
+let top=0;for(let i=0;i<8;i++){await new Promise(r=>setTimeout(r,50));top=Math.max(top,two.players[d.sessionId].y)}
+await new Promise(r=>setTimeout(r,900))
+assert.ok(top>.3,'Sprung kommt an, Höhe '+top);assert.equal(two.players[d.sessionId].y,0)
+console.log('Jump OK')
 await Promise.all([a.leave(),back.leave(),d.leave()])
 for(const path of ['/server.cjs','/node.exe','/../package.json'])assert.equal((await fetch(base+path)).status,404)
 console.log('Web root OK')

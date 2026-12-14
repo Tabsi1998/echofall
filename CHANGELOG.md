@@ -2,6 +2,7 @@
 
 ## [Unreleased] – 0.4.0 „Erster Eindruck“
 ### Neu
+- Springen mit der Leertaste. Vom Bahnsteig kommt man jetzt überall ins Gleisfeld hinunter (man fällt), zurück geht es mit einem Sprung an der Kante oder über die Rampe.
 - Bahnhofsgebäude mit Tiefe statt glatter Wand: Fenster sitzen in Laibungen mit Steingewänden und Sohlbänken, dazu Sockel, Gesimse mit Zahnschnitt, Lisenen, Eckquader, Sparrenköpfe, Dachrinnen, Fallrohre und Kamine. Fenster jetzt auch zur Hofseite und in den Giebeln.
 - Bahnsteigdach aus echtem Wellblech (von unten sichtbar) mit gezackter Zierblende an der Traufe.
 - Wächter als echtes Modell statt Kisten: Rumpf mit Silhouette, Seitenpanzer, Lufteinlässe, glühender Kühler am Rücken, Sensorkopf mit Nebenaugen, Krallenfüße, Gelenke mit Schrauben. Abgeriebene Kanten, Schmutz in Ecken und an den Füßen, nasser Lack.

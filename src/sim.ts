@@ -98,23 +98,37 @@ function damage(s, dt, active) {
  }
 }
 const blockers = (s) => [...walls, ...props, ...(s.open ? [] : [[-10, -40, 4, .3]])]
-export function blocked(s, x: number, z: number, from?: {x: number, z: number}) {
+// Nach unten ist der Weg frei (man fällt), nach oben nur eine Stufe von 0,42 m – oder im Sprung, dann zählt die eigene Höhe.
+export const JUMP = 4.8, GRAVITY = 13, STEP = .42
+export function blocked(s, x: number, z: number, from?: {x: number, z: number, y?: number}) {
  if (x < -24 || x > 24 || z > 34 || z < -56) return true
- if (from && Math.abs(height(x, z) - height(from.x, from.z)) > .42) return true
+ if (from && height(x, z) - (from.y ?? height(from.x, from.z)) > STEP) return true
  return blockers(s).some(([a, b, w, d]) => Math.abs(x - a) < w / 2 + .29 && Math.abs(z - b) < d / 2 + .29)
 }
+// Schwerkraft und Landung. Läuft immer, auch ohne gültige Eingabe: sonst bliebe hängen, wer im Sprung nichts mehr sendet.
+function settle(p, dt) {
+ if (!Number.isFinite(p.y)) p.y = height(p.x, p.z)
+ p.vy = (Number.isFinite(p.vy) ? p.vy : 0) - GRAVITY * dt; p.y += p.vy * dt
+ const g = height(p.x, p.z)
+ if (p.y <= g) {p.y = g; p.vy = 0}
+}
 export function move(s, p, input, dt) {
- if (s.done || !Number.isFinite(input?.x) || !Number.isFinite(input?.z) || !Number.isFinite(input?.yaw)) return
+ if (s.done) return
+ if (!Number.isFinite(input?.x) || !Number.isFinite(input?.z) || !Number.isFinite(input?.yaw) || Math.abs(input.x) > 2 || Math.abs(input.z) > 2) return settle(p, dt)
  const {x: dx, z: dz} = input
- if (Math.abs(dx) > 2 || Math.abs(dz) > 2) return
  p.yaw = input.yaw % (2 * Math.PI)
+ if (!Number.isFinite(p.y)) p.y = height(p.x, p.z)
+ if (!Number.isFinite(p.vy)) p.vy = 0
+ // Absprung nur vom Boden; hoch genug für die Bahnsteigkante (0,75 m)
+ if (input.jump === true && p.vy <= 0 && p.y <= height(p.x, p.z) + .05) p.vy = JUMP
  const sprint = input.run === true && p.energy > 1 && (dx || dz)
  if (sprint) p.energy = Math.max(0, p.energy - dt * 20)
  const scale = (sprint ? 6.2 : 3.6) * dt / Math.max(1, Math.hypot(dx, dz))
  if (!blocked(s, p.x + dx * scale, p.z, p)) p.x += dx * scale
  if (!blocked(s, p.x, p.z + dz * scale, p)) p.z += dz * scale
- p.y = height(p.x, p.z)
+ settle(p, dt)
 }
+export const grounded = (p) => p.y <= height(p.x, p.z) + .05
 export function target(s) {return !s.met ? 'elena' : !s.open ? 'gate' : !s.owner ? 'cell' : !s.grid ? 'grid' : 'tower'}
 // Liefert Text-Schlüssel (src/text), keinen fertigen Text
 export function goal(s) {return 'goal.' + target(s)}
