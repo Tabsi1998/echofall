@@ -6,7 +6,7 @@ Browser-Ego-Shooter „ECHOFALL“ (Name festgelegt 14.12.2026, im Code noch „
 ## Befehle
 - Vor jedem Push: `python scripts/local_check.py` (Build, Tests, Geheimnis-Suche) muss grün sein
 - `npm ci`, `npm run build` (esbuild → `dist/`), `npm test` (node --test), `npm start` (Server 127.0.0.1:3100)
-- Bilder/FPS: `node tests/shots.cjs <ordner> <präfix>` mit `GIG_URL`, `PW_PATH`, `GIG_VIEWS`, `GIG_EVAL`, `GIG_Q`
+- Bilder/FPS: `node tests/shots.cjs <ordner> <präfix>` mit `GIG_URL`, `PW_PATH`, `GIG_VIEWS`, `GIG_EVAL`, `GIG_Q`, `GIG_SIZE`, `GIG_UNCAP`; Messwerte in `docs/LEISTUNG.md`
 - Rundgang-Video: `node tests/tour.cjs <ordner>`
 - Dev-Hooks mit `?dev=1`: `GIGDEV.cam/bot/state/face`, `window.GIGSCENE`, `GIGRAW`
 
