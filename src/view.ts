@@ -80,6 +80,8 @@ export function scene() {
  if (hero) {hero.root.visible = false; scene.add(hero.root)}
  const heroLook = new THREE.Vector3()
  let stepShake = 0, last = performance.now() / 1000, talking = false, bob = 0
+ // Live-Interaktion, vom Client je Bild gesetzt: Ziel im Blick, gehaltene Aktion und Fortschritt
+ const act = {focus: '', hold: '', v: 0, reach: 0, calm: false}, ndc = new THREE.Vector3()
  const pipe = pipeline(renderer, scene, camera, profile)
 
  ;(window as any).ECHOSCENE = {scene, renderer, camera, moon, elena, pipe, arms, hero}; (window as any).ECHOTHREE = THREE
@@ -144,13 +146,13 @@ export function scene() {
    }
   }
   for (const [k, o] of others) if (!s.players[k]) {scene.remove(o.root); others.delete(k)}
-  dress.update(dt, t, s, k => visible(s, k))
+  dress.update(dt, t, s, k => visible(s, k), act)
   pool.update(camera)
   weather.update(camera.position); streak.update(camera.position); mist.update(dt)
   // Schattenkamera folgt dem Spieler in Rasterschritten (verhindert Flimmern)
   const sx = Math.round(camera.position.x / 2) * 2, sz = Math.round(camera.position.z / 2) * 2
   moon.target.position.set(sx, 0, sz); moon.position.set(sx - 24, 38, sz - 30)
-  arms?.update(dt, t, walking, run, p.energy, s.freeze, !intro && !shot, camera.aspect)
+  arms?.update(dt, t, walking, run, p.energy, s.freeze, !intro && !shot, camera.aspect, act.reach)
   if ((window as any).ECHORAW || (window as any).GIGRAW) {renderer.setRenderTarget(null); renderer.render(scene, camera)} else pipe.render(dt)
  }
  function introCam(k: number) {
@@ -165,5 +167,7 @@ export function scene() {
    camera.lookAt(-6.6, 1.5, 4)
   }
  }
- return Object.assign(frame, {arms, setTalking(v: boolean) {if (elena && v !== talking) {talking = v; elena.talking = v}}, profile: profileKey, walkerPos: () => bot.position, strike: (k = 1) => storm.strike(k), holdFlash(v: number) {storm.fixed = v}})
+ return Object.assign(frame, {arms, act, setTalking(v: boolean) {if (elena && v !== talking) {talking = v; elena.talking = v}},
+  // Bildschirmlage (0…1) des Ankers eines Objekts, null wenn hinter der Kamera oder außerhalb des Bildes
+  project(k: string) {const a = dress.anchors[k]; if (!a) return null; ndc.copy(a).project(camera); return ndc.z > 1 || Math.abs(ndc.x) > 1 || Math.abs(ndc.y) > 1 ? null : [(ndc.x + 1) / 2, (1 - ndc.y) / 2]}, profile: profileKey, walkerPos: () => bot.position, strike: (k = 1) => storm.strike(k), holdFlash(v: number) {storm.fixed = v}})
 }

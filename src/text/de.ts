@@ -43,6 +43,10 @@ export default {
  "ending.water.text": "Die Pumpen laufen. Alle 19 Menschen aus der Schule sind in Sicherheit. Ein Junge erkennt Emmas Foto. „Sie hat mir den letzten Platz im Zug überlassen.“",
  "ending.water.title": "Land unter den Füßen",
 
+ "found.bag": "Ein Medipack mehr. H heilt dich unterwegs.",
+ "found.journal": "J   /   Im Journal nachlesen",
+ "found.tag": "FUNDSTÜCK",
+
  "goal.cell": "Berg die Energiezelle",
  "goal.elena": "Sprich mit Elena",
  "goal.gate": "Öffne Depot 07",
@@ -60,7 +64,9 @@ export default {
  "grid.water": "Pumpen · Die Schule retten",
 
  "hud.ahead": "◆  VORAUS",
+ "hud.ask": "1 – {n}   /   Antworten     ·     E   /   Erste",
  "hud.energy": "ECHO   {n}",
+ "hud.hold": "E halten   /   {what}",
  "hud.frozen": "Impuls   ·   {s} s",
  "hud.hp": "VITAL   {n}",
  "hud.items": "H  + {aid}   /   ZELLEN  {cells}",
@@ -141,7 +147,7 @@ export default {
  "net.offline": "LAN OFFLINE",
  "net.online": "● LAN ONLINE",
 
- "pause.help": "WASD laufen · Umschalt sprinten · Leertaste springen · Maus oder Pfeile umsehen · E interagieren · Q Impuls · H heilen · M Karte · J Journal",
+ "pause.help": "WASD laufen · Umschalt sprinten · Leertaste springen · Maus oder Pfeile umsehen · E interagieren (Tor, Zellen, Schaltwarte und Mast: E halten) · 1–3 antworten · Q Impuls · H heilen · M Karte · J Journal",
  "pause.leave": "Raum verlassen",
  "pause.quit": "Speichern und beenden",
  "pause.resume": "Weiterspielen",
@@ -205,8 +211,6 @@ export default {
  "talk.elena.other": "Gibt es keine andere Möglichkeit?",
  "talk.elena.tag": "ELENA VOSS   /   SANITÄTERIN",
  "talk.elena.tag2": "ELENA VOSS   /   WESTGLEIS",
- "talk.elena.title": "„Du hast sie auch gehört?“",
- "talk.elena.title2": "Ein zweiter Weg",
 
  "volume.ambience": "Umgebung",
  "volume.master": "Gesamt",

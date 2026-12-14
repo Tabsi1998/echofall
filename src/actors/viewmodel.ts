@@ -85,13 +85,13 @@ export function viewmodel(camera: THREE.Camera, src: GLTF) {
   device.position.copy(local).add(tune.pos)
   device.scale.setScalar(SCALE * .82)
  }
- let lastDraw = 0, kick = 0, bobT = 0
+ let lastDraw = 0, kick = 0, bobT = 0, reachV = 0
  const head = b('Head')
- const draw = (energy: number, freeze: number, t: number) => {
+ const draw = (energy: number, freeze: number, t: number, link = 0) => {
   const g = canvas.getContext('2d')!
   g.fillStyle = '#03100f'; g.fillRect(0, 0, 256, 384)
   g.fillStyle = '#5ff5e4'; g.font = 'bold 30px monospace'; g.fillText('ECHO', 22, 46)
-  g.font = '18px monospace'; g.fillStyle = '#2fa59a'; g.fillText(freeze > 0 ? 'IMPULS AKTIV' : energy >= 50 ? 'BEREIT' : 'LÄDT …', 22, 76)
+  g.font = '18px monospace'; g.fillStyle = '#2fa59a'; g.fillText(link > .02 ? 'KOPPELN ' + Math.round(link * 100) + ' %' : freeze > 0 ? 'IMPULS AKTIV' : energy >= 50 ? 'BEREIT' : 'LÄDT …', 22, 76)
   g.strokeStyle = '#5ff5e4'; g.lineWidth = 2; g.beginPath()
   for (let x = 0; x < 212; x += 3) {const y = 170 + Math.sin(x * .08 + t * 6) * 22 * Math.sin(x * .021 + t) + (Math.random() - .5) * 8; x ? g.lineTo(22 + x, y) : g.moveTo(22, y)}
   g.stroke()
@@ -101,7 +101,8 @@ export function viewmodel(camera: THREE.Camera, src: GLTF) {
  }
  return {
   holder, device, tune, rig,
-  update(dt: number, t: number, walking: boolean, running: boolean, energy: number, freeze: number, visible: boolean, aspect: number) {
+  // reach (0…1): gehaltene Aktion – Hand und Gerät strecken sich zum Objekt, das Display zeigt das Koppeln
+  update(dt: number, t: number, walking: boolean, running: boolean, energy: number, freeze: number, visible: boolean, aspect: number, reach = 0) {
    holder.visible = visible
    mixer.update(dt) // läuft auch verdeckt weiter, sonst zeigen die ersten Bilder nach dem Einblenden die Pose im Übergang
    if (!visible) return
@@ -109,9 +110,11 @@ export function viewmodel(camera: THREE.Camera, src: GLTF) {
    bobT += dt * (running ? 13 : walking ? 8.5 : 1.2)
    const amp = running ? .012 : walking ? .006 : .0015
    kick = Math.max(0, kick - dt * 3)
+   reachV += (reach - reachV) * Math.min(1, dt * (reach > reachV ? 7 : 5))
+   const r = reachV * reachV * (3 - 2 * reachV)
    // Wackeln und Rückstoß wirken auf den ganzen Halter
-   holder.position.set(Math.sin(bobT * .5) * amp, Math.abs(Math.cos(bobT * .5)) * amp * .8 - kick * .02, kick * .03)
-   holder.rotation.set(kick * .25, 0, Math.sin(bobT * .5) * amp * 2)
+   holder.position.set(Math.sin(bobT * .5) * amp - r * .04, Math.abs(Math.cos(bobT * .5)) * amp * .8 - kick * .02 + r * .03, kick * .03 - r * .1)
+   holder.rotation.set(kick * .25 + r * .12, r * .1, Math.sin(bobT * .5) * amp * 2 - r * .06)
    // Körper so verschieben, dass die rechte Hand im unteren rechten Bilddrittel liegt
    rig.position.set(0, 0, 0); rig.rotation.set(tune.body.x, Math.PI + tune.body.y, tune.body.z)
    holder.updateMatrixWorld(true); rig.updateMatrixWorld(true)
@@ -121,9 +124,9 @@ export function viewmodel(camera: THREE.Camera, src: GLTF) {
     rig.position.set(tune.grip.x + wide - hpos.x, tune.grip.y - hpos.y, tune.grip.z - hpos.z)
    }
    coil.visible = energy >= 50
-   ;(coil.material as THREE.MeshStandardMaterial).emissiveIntensity = freeze > 0 ? 8 : 3
+   ;(coil.material as THREE.MeshStandardMaterial).emissiveIntensity = freeze > 0 ? 8 : 3 + r * 5 * (.6 + .4 * Math.sin(t * 20))
    rig.updateMatrixWorld(true); placeDevice()
-   if (t - lastDraw > .12) {lastDraw = t; draw(energy, freeze, t)}
+   if (t - lastDraw > (reach ? .06 : .12)) {lastDraw = t; draw(energy, freeze, t, reachV)}
   },
   pulse() {kick = 1},
  }

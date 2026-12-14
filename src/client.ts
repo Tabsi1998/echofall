@@ -14,6 +14,7 @@ import * as ambience from './audio/ambience'
 import * as menuSound from './audio/menu'
 import {CAMERA} from './menu'
 import {normalize,BUSES} from './audio/mix'
+import {HOLD,holdStep,idle,choiceKey,TALK,opening,gridChoices,speakTime,FOUND} from './live'
 const $=id=>document.getElementById(id)
 // Feste Texte der Seite: data-t (Inhalt), data-t-label (aria-label), data-t-hint (Platzhalter)
 for(const e of document.querySelectorAll<HTMLElement>('[data-t]'))e.textContent=t(e.dataset.t)
@@ -87,15 +88,15 @@ poll();setInterval(poll,3200)
 // Fenster: Der Fokus wandert hinein und beim Schließen zurück zum Auslöser. back = wohin „Zurück“/Esc führt (sonst nur schließen).
 let panelBack=null,opener=null
 function closePanel(){
- panel='';panelBack=null;$('modal').hidden=true;$('modal').classList.remove('world','wide');($('menu') as any).inert=($('hud') as any).inert=false;view?.setTalking(false);keys.clear()
+ panel='';panelBack=null;$('modal').hidden=true;$('modal').classList.remove('wide');($('menu') as any).inert=($('hud') as any).inert=false;keys.clear()
  if(!active)opener?.isConnected&&opener.offsetParent?opener.focus():first()
  opener=null
 }
 function show(k,tag,title,text,choices,back=null){
- keys.clear();drag=false;document.exitPointerLock?.();if(!panel)opener=document.activeElement;panel=k;panelBack=back;
+ keys.clear();dropHold();drag=false;document.exitPointerLock?.();if(!panel)opener=document.activeElement;panel=k;panelBack=back;
  ($('menu') as any).inert=($('hud') as any).inert=true; // nichts hinter dem Fenster ist erreichbar
  $('text').className='';$('modal').classList.toggle('wide',k==='settings'||k==='credits')
- $('modal').hidden=false;$('modal').classList.toggle('world',k==='talk');if(k==='talk')view?.setTalking(true);$('tag').textContent=tag;$('title').textContent=title;$('text').textContent=text;$('choices').replaceChildren()
+ $('modal').hidden=false;$('tag').textContent=tag;$('title').textContent=title;$('text').textContent=text;$('choices').replaceChildren()
  for(const [caption,fn] of choices){
   const b=document.createElement('button');b.textContent=caption;b.onclick=()=>{closePanel();fn?.()};$('choices').append(b)
  }
@@ -170,7 +171,7 @@ function stopIntro(){
 $('skip').onclick=stopIntro
 function exit(){
  intro=0;$('intro').hidden=true
- save();active=false;closePanel();menuSound.enter();document.exitPointerLock?.();const old=room;room=null;old?.leave()
+ save();active=false;closePanel();endAsk();dropHold();$('found').hidden=true;endAt=0;menuSound.enter();document.exitPointerLock?.();const old=room;room=null;old?.leave()
  $('menu').hidden=false;$('hud').hidden=true;$('radio').hidden=true;refresh();poll();first()
 }
 function pause(){
@@ -225,26 +226,43 @@ async function leaveMenu(){
  await new Promise(r=>setTimeout(r,ms+80)) // kleine Reserve, damit die Blende sicher ganz schwarz ist
 }
 function send(cmd){if(room){if(!disconnected)room.send('use',cmd)}else if(interact(s,id,cmd))save()}
-function dialogue(){
- const first=t('line.elena.talk_first')
- const detail=t('line.elena.talk_detail')
- show('talk',t('talk.elena.tag'),t('talk.elena.title'),s.met?detail:first,s.met?[[t('talk.elena.ok')]]:[
- [t('talk.elena.accept'),()=>send('accept')],[t('talk.elena.other'),()=>show('talk',t('talk.elena.tag2'),t('talk.elena.title2'),detail,[[t('talk.elena.accept2'),()=>send('accept')],[t('back'),dialogue]])],[t('later')]])
+// Live-Interaktion (Regeln in sim.ts, Abläufe in live.ts): Gespräch und Wahl stehen als Auswahl im HUD, Tor, Zellen, Schaltwarte
+// und Mast werden mit gehaltenem E bedient (Ring ums Fadenkreuz). Kein Fenster, die Welt läuft weiter.
+let ask=null,hold=idle(),holdV=0,holdLoop=null,speakEnd=0,foundEnd=0,endAt=0,turnUntil=0
+function offer(kind,tag,line,choices,note=''){
+ ask={kind,choices}
+ $('askTag').textContent=tag;$('askLine').textContent=line;$('askNote').textContent=note
+ $('askChoices').replaceChildren(...choices.map((c,i)=>{const li=document.createElement('li'),k=document.createElement('kbd');k.textContent=String(i+1);li.append(k,t(c.text));return li}))
+ $('askHint').textContent=choices.length?t('hud.ask',{n:choices.length}):''
+ $('ask').hidden=false;$('hud').classList.add('asking')
 }
-function grid(){
- if(!s.owner)return radio('elena','line.elena.cell_first')
- if(s.grid)return
- const options=s.spare?[[t('grid.both'),()=>send('both')]]:[]
- show('grid',t('grid.tag',{n:s.spare?'02':'01'}),t('grid.title'),[room&&t('grid.team'),t('grid.sealed'),!s.spare&&t('grid.hint')].filter(Boolean).join(' '),[
- ...options,[t('grid.archive'),()=>send('archive')],[t('grid.water'),()=>send('water')],[t('grid.later')]])
+function endAsk(){if(!ask)return;ask=null;speakEnd=0;$('ask').hidden=true;$('hud').classList.remove('asking');view?.setTalking(false)}
+// Elena spricht die Zeile (Untertitel, Mundbewegung); Antworten bleiben stehen, bis man wählt oder weggeht
+function speak(tag,key,choices){const line=t(key);offer('talk',t(tag),line,choices);view?.setTalking(true);speakEnd=performance.now()+speakTime(line)*1000}
+const talk=node=>speak(TALK[node].tag,TALK[node].line,TALK[node].choices)
+function choose(i){
+ const c=ask.choices[i];menuSound.ui('ok')
+ if(c.next)return talk(c.next)
+ endAsk();if(c.cmd)send(c.cmd)
+}
+// Schaltwarte nach dem Hochfahren: Wohin mit dem Strom?
+function gridAsk(){
+ offer('grid',t('grid.tag',{n:s.spare?'02':'01'}),t('grid.title'),gridChoices(s),[room&&t('grid.team'),t('grid.sealed'),!s.spare&&t('grid.hint')].filter(Boolean).join(' '))
+}
+function dropHold(){hold=idle();holdV=0;holdLoop?.stop(.12);holdLoop=null;$('ring').hidden=true}
+// Fundstück: Einblendung am rechten Rand, nachlesen im Journal
+function foundCard(k){
+ const f=FOUND[k],c=$('found')
+ $('foundTitle').textContent=t(f.title);$('foundText').textContent=t(f.text);$('foundMore').hidden=!f.journal
+ c.hidden=true;void c.offsetWidth;c.hidden=false;foundEnd=performance.now()+7000 // neu einblenden, auch wenn noch eine Karte steht
 }
 function use(){
  const k=near(s,s.players[id])
- if(k==='elena')return dialogue()
- if(k==='grid')return grid()
+ if(k==='elena'){turnUntil=performance.now()+900;return talk(opening(s))} // kurz zu Elena drehen, Maus übernimmt sofort
+ if(k==='grid'&&!s.owner)return radio('elena','line.elena.cell_first')
  if(k==='tower'&&!s.grid)return radio('marcus','line.marcus.power_first')
  if(k==='gate'&&!s.met)return radio('marcus','line.marcus.ask_elena')
- if(k)send(k)
+ if(k&&!(k in HOLD))send(k) // Haltbares läuft über holdStep im Bild-Takt
 }
 function finish(){
  const title=t('ending.'+s.grid+'.title'),line=t('ending.'+s.grid+'.text')
@@ -293,6 +311,7 @@ onkeydown=e=>{
  if(e.code==='KeyM')return map()
  if(e.code==='KeyJ')return journal()
  keys.add(e.code)
+ if(ask){const i=choiceKey(e.code,ask.choices.length);if(i>=0)return choose(i)}
  if(e.code==='KeyE')use()
  if(e.code==='KeyH')send('aid')
  if(e.code==='KeyQ'||e.code==='KeyG'){
@@ -308,7 +327,7 @@ addEventListener('pagehide',save)
 onmousedown=e=>{if(active&&!intro&&!panel&&e.target.tagName==='CANVAS'){drag=true;e.target.requestPointerLock?.()?.catch(()=>{})}}
 onmouseup=()=>drag=false
 onmousemove=e=>{if(!active)menu.point(e.clientX/innerWidth*2-1,e.clientY/innerHeight*2-1)
- if(active&&!panel&&(drag||document.pointerLockElement)){yaw-=e.movementX*.001*opt.sense;pitch=Math.max(-1.3,Math.min(1.3,pitch-e.movementY*.001*opt.sense))}}
+ if(active&&!panel&&(drag||document.pointerLockElement)){turnUntil=0;yaw-=e.movementX*.001*opt.sense;pitch=Math.max(-1.3,Math.min(1.3,pitch-e.movementY*.001*opt.sense))}}
 const down=c=>Number(keys.has(c))
 function input(){
  const a=down('KeyD')-down('KeyA'),b=down('KeyS')-down('KeyW')
@@ -316,15 +335,19 @@ function input(){
 }
 setInterval(()=>{if(active&&room&&!disconnected)room.send('move',input())},50)
 function events(p){
- if(s.done&&panel!=='end')return finish()
- if(panel==='grid'&&s.grid||panel==='talk'&&s.met&&!previous.met)closePanel()
- if(s.met&&!previous.met)radio('elena','line.elena.gate_open')
+ // Am Mast: erst das Senden sehen und hören, dann das Ende
+ if(s.done&&!previous.done){audio.play('int.transmit');endAt=performance.now()+(calm()?300:1800);endAsk();dropHold()}
+ if(s.done&&panel!=='end'&&performance.now()>=endAt)return finish()
+ if(ask?.kind==='grid'&&s.grid)endAsk()
+ // Zusage: Elena antwortet im Gespräch selbst, sonst (Mitspieler, weiter weg) per Funk
+ if(s.met&&!previous.met){if(ask?.kind==='talk'||near(s,p)==='elena')speak('talk.elena.tag','line.elena.gate_open',[]);else radio('elena','line.elena.gate_open')}
  if(s.open&&!previous.open){audio.play('world.gate');radio('marcus','line.marcus.tape_hint')}
- if(s.owner&&!previous.owner)radio('elena','line.elena.cell_taken')
+ if(s.owner&&!previous.owner){audio.play('int.latch');radio('elena','line.elena.cell_taken')}
+ for(const k of ['note','tape','bag'])if(s[k]&&!previous[k]){audio.play('int.pickup');foundCard(k)}
  if(s.note&&!previous.note)radio('marcus','line.marcus.logbook')
  if(s.tape&&!previous.tape)radio('emma','line.emma.tape')
- if(s.spare&&!previous.spare)radio('elena','line.elena.spare')
- if(s.grid&&!previous.grid)radio('marcus','line.marcus.tower')
+ if(s.spare&&!previous.spare){audio.play('int.latch');radio('elena','line.elena.spare')}
+ if(s.grid&&!previous.grid){audio.play('int.switch');radio('marcus','line.marcus.tower')}
  if(s.freeze&&!previous.freeze)audio.play('echo.pulse')
  if(p.hp<previous.hp)audio.play('player.hit')
  if(p.hits>previous.hits)radio('elena','line.elena.rescued')
@@ -378,8 +401,24 @@ function animate(ms){
  $('direction').textContent=Math.abs(degrees)<12?t('hud.ahead'):t(degrees<0?'hud.left':'hud.right',{deg:Math.round(Math.abs(degrees))})
  $('mode').textContent=room?t('hud.mode.coop',{room:room.roomId}):t('hud.mode.solo')
  $('goal').textContent=t(goal(s));$('range').textContent=t('hud.range',{name,m:Math.ceil(dist)})
- const a=action(s,p),[mx,mz]=machine(s)
- $('prompt').textContent=a?t('hud.use',{what:t(a)}):s.freeze?t('hud.frozen',{s:Math.ceil(s.freeze)}):Math.hypot(mx-p.x,mz-p.z)<7?t('hud.pulse'):s.time<10&&ms>radEnd?t('hud.move'):''
+ const a=action(s,p),[mx,mz]=machine(s),k=near(s,p),free=!ask&&!s.done&&!!a&&!a.endsWith('.locked')
+ // Halten: E gedrückt, Ziel im Blick und frei. Der Befehl geht erst am Ende los, die Regeln prüft sim.ts.
+ const r=holdStep(hold,free&&k in HOLD?k:'',!panel&&down('KeyE'),dt);hold=r.h;holdV=r.v
+ if(r.done){if(k==='grid')gridAsk();else send(k)}
+ if(holdV>0&&!holdLoop)holdLoop=audio.loop('int.hold',{bus:'sfx',gain:.8,fade:.15})
+ else if(!holdV&&holdLoop){holdLoop.stop(.12);holdLoop=null}
+ $('ring').hidden=!holdV;if(holdV)$('ringFill').style.strokeDashoffset=String(1-holdV)
+ if(view.act)Object.assign(view.act,{focus:free?k:'',hold:ask?.kind==='grid'?'grid':holdV?hold.k:'',v:ask?.kind==='grid'?1:holdV,reach:holdV,calm:calm()})
+ // Gespräch: Sprechzeit, reine Sprechzeilen blenden aus, Weggehen beendet es
+ if(ask){
+  if(speakEnd&&performance.now()>speakEnd){view?.setTalking(false);speakEnd=0;if(!ask.choices.length)endAsk()}
+  if(ask&&k!==(ask.kind==='talk'?'elena':'grid'))endAsk()
+ }
+ if(foundEnd&&performance.now()>foundEnd){$('found').hidden=true;foundEnd=0}
+ // Hinweis am Objekt: Name und Taste über dem Ziel, sonst an der üblichen Stelle
+ const spot=free&&view.project?.(k),pr=$('prompt')
+ pr.classList.toggle('at',!!spot);if(spot){pr.style.setProperty('--x',Math.min(88,Math.max(12,spot[0]*100))+'%');pr.style.setProperty('--y',Math.min(76,Math.max(18,spot[1]*100))+'%')}
+ pr.textContent=ask?'':a?t(free&&k in HOLD?'hud.hold':'hud.use',{what:t(a)}):s.freeze?t('hud.frozen',{s:Math.ceil(s.freeze)}):Math.hypot(mx-p.x,mz-p.z)<7?t('hud.pulse'):s.time<10&&ms>radEnd?t('hud.move'):''
  $('people').textContent=disconnected?t('net.connecting'):room?t('hud.people',{n:Object.keys(s.players).length}):t('hud.solo')
  $('hp').textContent=t('hud.hp',{n:p.hp});$('life').value=p.hp;$('power').textContent=t('hud.energy',{n:Math.floor(p.energy)});$('energy').value=p.energy
  $('items').textContent=t('hud.items',{aid:p.aid,cells:s.grid?0:Number(!!s.owner)+Number(s.spare)})
@@ -387,9 +426,9 @@ function animate(ms){
  if(ms>radEnd)$('radio').hidden=true
  draw($('radar'),s,id,yaw)
  if(panel==='map')draw($('text').firstChild,s,id,yaw,true)
- $('hud').classList.toggle('calm',p.hp>=100&&p.energy>=99&&!s.freeze&&!a)
- // Im Gespräch wendet sich der Blick weich zum Gesicht der Gesprächspartnerin
- if(panel==='talk'){const ey=1.55-(p.y||0)-1.64,dx=places.elena[0]-p.x,dz=places.elena[1]-p.z,d=Math.hypot(dx,dz),wy=Math.atan2(-dx,-dz),wp=Math.atan2(ey,d)
+ $('hud').classList.toggle('calm',p.hp>=100&&p.energy>=99&&!s.freeze&&!a&&!ask)
+ // Zu Beginn des Gesprächs wendet sich der Blick weich zum Gesicht, danach ist Umsehen frei
+ if(ask?.kind==='talk'&&performance.now()<turnUntil){const ey=1.55-(p.y||0)-1.64,dx=places.elena[0]-p.x,dz=places.elena[1]-p.z,d=Math.hypot(dx,dz),wy=Math.atan2(-dx,-dz),wp=Math.atan2(ey,d)
   yaw+=Math.atan2(Math.sin(wy-yaw),Math.cos(wy-yaw))*.08;pitch+=(wp-pitch)*.08}
  view(s,id,yaw,pitch,ms/1000,walking,0,i.run&&walking)
 }
@@ -397,9 +436,10 @@ requestAnimationFrame(animate)
 // Entwicklerhaken nur mit ?dev=1: feste Kamerapunkte für reproduzierbare Vergleichsbilder.
 if(new URLSearchParams(location.search).has('dev'))(window as any).ECHODEV={
  audio,ambience,menu,menuSound,shot(v){devShot=v},strike:k=>view?.strike(k),holdFlash:v=>view?.holdFlash(v),walkerPos:()=>view?.walkerPos(),
- cam(x,z,y,pi){const p=s?.players?.[id];if(!p)return;p.x=x;p.z=z;yaw=y;pitch=pi;closePanel();radEnd=0;$('radio').hidden=true;return true},
+ cam(x,z,y,pi){const p=s?.players?.[id];if(!p)return;p.x=x;p.z=z;yaw=y;pitch=pi;closePanel();endAsk();dropHold();radEnd=0;$('radio').hidden=true;return true},
  info:()=>(window as any).ECHOINFO?.(),
- state:()=>{const p=s?.players?.[id];return p&&{x:+p.x.toFixed(2),z:+p.z.toFixed(2),y:+p.y.toFixed(2),hp:p.hp,energy:p.energy,met:s.met,freeze:+s.freeze.toFixed(1),bot:s.bot.mode,botDist:+Math.hypot(p.x-s.bot.x,p.z-s.bot.z).toFixed(1),panel}},
+ state:()=>{const p=s?.players?.[id];return p&&{x:+p.x.toFixed(2),z:+p.z.toFixed(2),y:+p.y.toFixed(2),hp:p.hp,energy:p.energy,met:s.met,freeze:+s.freeze.toFixed(1),bot:s.bot.mode,botDist:+Math.hypot(p.x-s.bot.x,p.z-s.bot.z).toFixed(1),panel,
+  time:+s.time.toFixed(2),open:s.open,owner:!!s.owner,spare:s.spare,grid:s.grid,done:s.done,note:s.note,tape:s.tape,bag:s.bag,ask:ask?.kind||'',choices:ask?.choices.length||0,hold:+holdV.toFixed(2),found:!$('found').hidden,prompt:$('prompt').textContent}},
  botpos:()=>[s.bot.x,s.bot.z],
  face(x,z){const p=s.players[id];const w=Math.atan2(-(x-p.x),-(z-p.z));yaw+=Math.atan2(Math.sin(w-yaw),Math.cos(w-yaw))*.35;pitch+=(.18-pitch)*.3},
  bot(x,z,h){if(!s?.bot)return;Object.assign(s.bot,{x,z,h,wp:1,mode:'patrol',hold:true});return true}
