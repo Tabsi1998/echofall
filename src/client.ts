@@ -1,7 +1,7 @@
 import {Client} from '@colyseus/sdk'
 import {initial,spawn,move,tick,action,near,interact,target,goal,places,machine,grounded} from './sim'
 import {t} from './text/index'
-import {texturesReady} from './render/materials'
+import {texturesReady,sharpen} from './render/materials'
 import {scene,load,events as viewEvents} from './view'
 import {draw} from './map'
 import {menuScene,approach} from './menu'
@@ -51,6 +51,7 @@ function boot(){
   // Erst zeigen, wenn alle Texturen da sind: bei langsamer Leitung stünde man sonst in einer weißen Welt
   await texturesReady((n,total)=>{progress=t('load.textures',{n,total});if(busy)$('error').textContent=progress})
   document.body.classList.add('live')
+  if(view.profile==='hoch'||view.profile==='ultra')sharpen() // scharfe Texturen kommen im Hintergrund nach
  })().catch(e=>{booting=null;throw e})
 }
 boot().catch(e=>console.warn('Menü-Szene nicht verfügbar:',e))

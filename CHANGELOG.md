@@ -9,6 +9,7 @@
 - Weiße Welt bei langsamer Leitung: Das Spiel wartet jetzt, bis alle Texturen geladen sind, und zeigt den Fortschritt.
 
 ### Neu
+- Schnellerer Start über das Netz: Große Texturen laden zuerst als 1K-Fassung, die scharfe 2K-Fassung kommt bei hoher Grafik im Hintergrund nach. Niedrig und Mittel bleiben bei 1K.
 - Interaktion live statt Pausen-Fenster (#91): Das Gespräch mit Elena läuft als Untertitel mit kleiner Antwortauswahl im HUD (Tasten 1/2/3, E nimmt die erste), die Welt läuft weiter, man kann sich umsehen, Elena spricht und schaut einen an. Weggehen beendet das Gespräch.
 - Tor, Energiezellen, Schaltwarte und Funkmast werden mit gehaltenem E bedient: Ring ums Fadenkreuz, die Hand streckt das ECHO-Gerät zum Objekt („KOPPELN“ im Display), dazu ein eigener Klang. Das Tor ruckelt an und rollt hoch, die Zelle hört auf zu kreisen und hebt sich aus der Halterung, am Pult legen sich Hebel um und Leuchten zeigen die versorgten Leitungen, am Mast blinkt das Warnlicht schneller und der Sendehebel legt sich um.
 - Stromverteilung in der Schaltwarte als Auswahl im HUD nach dem Hochfahren, ohne Pause.
