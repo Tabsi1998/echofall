@@ -76,6 +76,7 @@ MIT-Lizenztext Rocketbox: siehe `assets-src/rocketbox/LICENSE.md` (wird bei Ausl
 |---|---|---|---|---|---|
 | step_stone_1–3, step_gravel_1–3, step_wood_1–3 | opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud | TinyWorlds | CC0 | 2026-12-14 | Tonhöhe je Variante, Hochpass, Pegel, Mono |
 | drip_1–4, amb_wire | eigene Arbeit, rechnerisch erzeugt (`tools/audio/build_steps.py`) | – | – | – | – |
+| int_hold, int_latch, int_switch, int_transmit, int_pickup | eigene Arbeit, rechnerisch erzeugt (`tools/audio/build_interact.py`) | – | – | 2026-12-15 | – |
 
 ## Musik und Menü-Töne
 
