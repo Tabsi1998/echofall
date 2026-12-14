@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 908 168" role="img" aria-label="ECHOFALL" fill="none" stroke-linecap="butt" stroke-linejoin="miter">
+<title>ECHOFALL</title>
+<defs><filter id="glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="9"/></filter>
+<linearGradient id="sweep" x1="0" x2="1"><stop offset="0" stop-color="#7de3db" stop-opacity="0"/><stop offset=".5" stop-color="#7de3db"/><stop offset="1" stop-color="#7de3db" stop-opacity="0"/></linearGradient></defs><style>
+.l{animation:drop 9s steps(1) infinite}.l1{animation-duration:13s;animation-delay:-3s}.l2{animation-duration:17s;animation-delay:-8s}.l4{animation-duration:11s;animation-delay:-5s}.l5{animation-duration:7s;animation-delay:-2s}.l6{animation-duration:19s;animation-delay:-11s}.l7{animation-duration:23s;animation-delay:-4s}
+.r2,.r3{transform-box:fill-box;transform-origin:center;animation:pulse 3.4s ease-out infinite}.r3{animation-delay:.5s}
+.line{animation:wander 8s linear infinite}
+@keyframes drop{0%,100%{visibility:visible}90%{visibility:hidden}91%{visibility:visible}94%{visibility:hidden}94.6%{visibility:visible}}
+@keyframes pulse{0%{transform:scale(.8);stroke-opacity:1}70%,100%{transform:scale(1.12);stroke-opacity:0}}
+@keyframes wander{0%{transform:translateY(-62px);opacity:0}8%{opacity:1}46%{opacity:.25}50%{opacity:1}92%{opacity:1}100%{transform:translateY(52px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.l,.r2,.r3,.line{animation:none}}
+</style>
+<g stroke="#f5f4ed" stroke-width="7"><path class="l l0" transform="translate(34 34)" d="M56 0H0V100H56M0 50H45"/><path class="l l1" transform="translate(136 34)" d="M84 21A50 50 0 1 0 84 79"/><path class="l l2" transform="translate(266 34)" d="M0 0V100M60 0V100M0 50H60"/><g class="ring" stroke="#7de3db"><circle class="r3" cx="420" cy="84" r="64" stroke-width="7" opacity=".09"/><circle class="r2" cx="420" cy="84" r="54" stroke-width="7" opacity=".22"/><circle cx="420" cy="84" r="42" stroke-width="16" opacity=".35" filter="url(#glow)"/><circle cx="420" cy="84" r="42" stroke-width="8"/></g><path class="l l4" transform="translate(514 34)" d="M54 0H0V100M0 50H41"/><path class="l l5" transform="translate(614 34)" d="M0 100L34 0L68 100" opacity="0.38"/><path class="l l6" transform="translate(728 34)" d="M0 0V100H50"/><path class="l l7" transform="translate(824 34)" d="M0 0V100H50"/></g>
+<rect class="line" x="0" y="92" width="908" height="2.5" fill="url(#sweep)"/>
+</svg>

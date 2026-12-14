@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 908 168" role="img" aria-label="ECHOFALL" fill="none" stroke-linecap="butt" stroke-linejoin="miter">
+<title>ECHOFALL</title>
+<defs><filter id="glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="9"/></filter>
+<linearGradient id="sweep" x1="0" x2="1"><stop offset="0" stop-color="#7de3db" stop-opacity="0"/><stop offset=".5" stop-color="#7de3db"/><stop offset="1" stop-color="#7de3db" stop-opacity="0"/></linearGradient></defs>
+<g stroke="#f5f4ed" stroke-width="7"><path class="l l0" transform="translate(34 34)" d="M56 0H0V100H56M0 50H45"/><path class="l l1" transform="translate(136 34)" d="M84 21A50 50 0 1 0 84 79"/><path class="l l2" transform="translate(266 34)" d="M0 0V100M60 0V100M0 50H60"/><g class="ring" stroke="#7de3db"><circle class="r3" cx="420" cy="84" r="64" stroke-width="7" opacity=".09"/><circle class="r2" cx="420" cy="84" r="54" stroke-width="7" opacity=".22"/><circle cx="420" cy="84" r="42" stroke-width="16" opacity=".35" filter="url(#glow)"/><circle cx="420" cy="84" r="42" stroke-width="8"/></g><path class="l l4" transform="translate(514 34)" d="M54 0H0V100M0 50H41"/><path class="l l5" transform="translate(614 34)" d="M0 100L34 0L68 100" opacity="0.38"/><path class="l l6" transform="translate(728 34)" d="M0 0V100H50"/><path class="l l7" transform="translate(824 34)" d="M0 0V100H50"/></g>
+<rect class="line" x="0" y="92" width="908" height="2.5" fill="url(#sweep)"/>
+</svg>

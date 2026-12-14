@@ -2,6 +2,10 @@
 
 ## [Unreleased] – 0.4.0 „Erster Eindruck“
 ### Neu
+- ECHOFALL-Logo „Funksignal“: eigenes Schriftbild aus Linien, das O ist der ECHO-Ring. Einzelne Buchstaben fallen kurz aus, der Ring pulst, eine Störlinie wandert durch. Ruht bei „reduzierte Bewegung“ und lässt sich in den Einstellungen abschalten.
+- Tab-Symbol, App-Symbole (32, 180, 192, 512 px) und Web-Manifest; Seitentitel heißt ECHOFALL
+- Hauptmenü: Logo statt „GIG / Extinction Protocol“, das Kapitel steht als Zeile darunter
+- `tools/brand/build_logo.mjs` erzeugt Logo und Symbole
 - Jonas steht im Hauptmenü rechts vorn an der Bahnsteigkante, von hinten: nasse Regenjacke, Rucksack mit Schlafrolle und Emmas Plüschhase, der am Rucksack baumelt. Er atmet, verlagert das Gewicht und sein Kopf folgt dem Wächter.
 - Hauptmenü als lebende Szene: Die Welt lädt schon im Menü und läuft dahinter, Kamera unter dem Bahnsteigdach mit langsamer Fahrt und leichtem Mitgehen mit der Maus, der Wächter stapft im Gleisfeld auf und ab. Bis alles geladen ist, steht das bisherige Standbild.
 - Wetterleuchten im Menü und im Spiel: Der Himmel flackert kurz auf, Bäume und Berge stehen als Silhouette davor; der Donner folgt je nach Stärke nach 1 bis 3 Sekunden

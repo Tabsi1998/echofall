@@ -32,6 +32,13 @@ const fail=[],ok=(name,cond,info)=>{console.log((cond?'OK     ':'FEHLER ')+name+
    ok('Wächter läuft',Math.abs(c.bot-a.bot)>1,{von:+a.bot.toFixed(1),nach:+c.bot.toFixed(1)})
    ok('Maus rechts dreht den Blick nach rechts',c.rot<a.rot-.01,{von:+a.rot.toFixed(3),nach:+c.rot.toFixed(3)})
    await p.mouse.move(W*.5,H*.5)
+   // Logo, Tab-Symbol und Schalter fürs Flackern
+   const brand=await p.evaluate(async()=>{const i=document.getElementById('logo');const get=async u=>(await fetch(u)).status;return {title:document.title,src:i.getAttribute('src'),w:i.naturalWidth,box:Math.round(i.getBoundingClientRect().width),fav:await get('favicon.svg'),png:await get('icons/icon-192.png'),manifest:(await (await fetch('site.webmanifest')).json()).name}})
+   ok('Logo und Symbole sind da',brand.title==='ECHOFALL'&&brand.src==='logo.svg'&&brand.w>0&&brand.box>300&&brand.fav===200&&brand.png===200&&brand.manifest==='ECHOFALL',brand)
+   await p.click('#settings');await p.getByText('Logo-Flackern').click();await p.getByRole('button',{name:'Zurück',exact:true}).click()
+   const still=await p.evaluate(()=>({src:document.getElementById('logo').getAttribute('src'),saved:JSON.parse(localStorage.getItem('gig.grayford.03.options')).still}))
+   ok('Flackern abschaltbar und gespeichert',still.src==='logo-still.svg'&&still.saved===true,still)
+   await p.click('#settings');await p.getByText('Logo-Flackern').click();await p.getByRole('button',{name:'Zurück',exact:true}).click()
    // Jonas steht im Bild, vollständig ausgestattet, und sein Kopf folgt dem Wächter
    const hero=await p.evaluate(()=>{const h=window.GIGSCENE.hero,T=window.GIGTHREE,cam=window.GIGSCENE.camera;let meshes=0;h.root.traverse(o=>{if(o.isMesh)meshes++});const head=new T.Vector3();h.root.getObjectByName('Bip01_Head').getWorldPosition(head);const ndc=head.clone().project(cam);const fwd=new T.Vector3(0,0,1).applyQuaternion(h.root.getObjectByName('Bip01_Head').getWorldQuaternion(new T.Quaternion()));return {visible:h.root.visible,meshes,x:+ndc.x.toFixed(2),y:+ndc.y.toFixed(2),inFront:ndc.z<1,headY:+head.y.toFixed(2)}})
    ok('Jonas steht rechts im Bild, mit Ausstattung',hero.visible&&hero.meshes>30&&hero.inFront&&hero.x>.1&&hero.x<.9&&Math.abs(hero.y)<.9&&hero.headY>1.5&&hero.headY<1.9,hero)

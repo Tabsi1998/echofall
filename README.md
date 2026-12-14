@@ -1,3 +1,5 @@
+<p align="center"><img src="public/logo-still.svg" alt="ECHOFALL" width="520"></p>
+
 # ECHOFALL
 
 *(Codename im Code: GIG)*
