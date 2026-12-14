@@ -46,7 +46,7 @@ let booting=null,progress=''
 function boot(){
  return booting||=(async()=>{
   await load((n,total)=>{progress=t('load.progress',{n,total});if(busy)$('error').textContent=progress})
-  view=scene();viewEvents.step.push(ambience.walkerStep);viewEvents.flash.push(k=>ambience.thunder(k)) // das Gewitter läuft im Menü und im Spiel durch
+  view=scene();viewEvents.step.push(ambience.walkerStep);viewEvents.flash.push(k=>ambience.thunder(k));viewEvents.fight.push(ambience.fight) // das Gewitter läuft im Menü und im Spiel durch
   // Erst zeigen, wenn alle Texturen da sind: bei langsamer Leitung stünde man sonst in einer weißen Welt
   await texturesReady((n,total)=>{progress=t('load.textures',{n,total});if(busy)$('error').textContent=progress})
   document.body.classList.add('live')
@@ -326,9 +326,16 @@ function events(p){
  if(s.spare&&!previous.spare)radio('elena','line.elena.spare')
  if(s.grid&&!previous.grid)radio('marcus','line.marcus.tower')
  if(s.freeze&&!previous.freeze)audio.play('echo.pulse')
- if(p.hp<previous.hp)audio.play('player.hit')
+ if(p.hp<previous.hp){audio.play('player.hit');hurt(p)}
+ if(!coverTold&&s.bot.aim>0&&s.bot.aim<.3){coverTold=true;radio('marcus','line.marcus.cover')} // einmal: was die Warnung bedeutet
  if(p.hits>previous.hits)radio('elena','line.elena.rescued')
  previous={...s,hp:p.hp,hits:p.hits}
+}
+// Treffer: roter Rand auf der Seite, von der geschossen wurde
+let hurtUntil=0,coverTold=false
+function hurt(p){
+ const rel=Math.atan2(s.bot.x-p.x,p.z-s.bot.z)+yaw
+ $('hud').style.setProperty('--hx',(50-40*Math.sin(rel)).toFixed(0)+'%');hurtUntil=performance.now()+420
 }
 let last=0,lastIntro=0
 // Gamepad: Steuerkreuz/Stick wählen, A bestätigt, B geht zurück, Start pausiert
@@ -383,7 +390,7 @@ function animate(ms){
  $('people').textContent=disconnected?t('net.connecting'):room?t('hud.people',{n:Object.keys(s.players).length}):t('hud.solo')
  $('hp').textContent=t('hud.hp',{n:p.hp});$('life').value=p.hp;$('power').textContent=t('hud.energy',{n:Math.floor(p.energy)});$('energy').value=p.energy
  $('items').textContent=t('hud.items',{aid:p.aid,cells:s.grid?0:Number(!!s.owner)+Number(s.spare)})
- $('hud').classList.toggle('hit',p.cool>1&&p.hp<100)
+ $('hud').classList.toggle('hit',p.cool>1&&p.hp<100||ms<hurtUntil);$('hud').style.setProperty('--hurt',Math.max(0,(hurtUntil-ms)/420).toFixed(2))
  if(ms>radEnd)$('radio').hidden=true
  draw($('radar'),s,id,yaw)
  if(panel==='map')draw($('text').firstChild,s,id,yaw,true)
@@ -399,10 +406,12 @@ if(new URLSearchParams(location.search).has('dev'))(window as any).ECHODEV={
  audio,ambience,menu,menuSound,shot(v){devShot=v},strike:k=>view?.strike(k),holdFlash:v=>view?.holdFlash(v),walkerPos:()=>view?.walkerPos(),
  cam(x,z,y,pi){const p=s?.players?.[id];if(!p)return;p.x=x;p.z=z;yaw=y;pitch=pi;closePanel();radEnd=0;$('radio').hidden=true;return true},
  info:()=>(window as any).ECHOINFO?.(),
- state:()=>{const p=s?.players?.[id];return p&&{x:+p.x.toFixed(2),z:+p.z.toFixed(2),y:+p.y.toFixed(2),hp:p.hp,energy:p.energy,met:s.met,freeze:+s.freeze.toFixed(1),bot:s.bot.mode,botDist:+Math.hypot(p.x-s.bot.x,p.z-s.bot.z).toFixed(1),panel}},
+ state:()=>{const p=s?.players?.[id];return p&&{x:+p.x.toFixed(2),z:+p.z.toFixed(2),y:+p.y.toFixed(2),hp:p.hp,energy:p.energy,met:s.met,freeze:+s.freeze.toFixed(1),bot:s.bot.mode,botDist:+Math.hypot(p.x-s.bot.x,p.z-s.bot.z).toFixed(1),panel,hits:p.hits,shot:s.bot.shot,warn:s.bot.warn,aim:+(s.bot.aim||0).toFixed(2)}},
  botpos:()=>[s.bot.x,s.bot.z],
  face(x,z){const p=s.players[id];const w=Math.atan2(-(x-p.x),-(z-p.z));yaw+=Math.atan2(Math.sin(w-yaw),Math.cos(w-yaw))*.35;pitch+=(.18-pitch)*.3},
- bot(x,z,h){if(!s?.bot)return;Object.assign(s.bot,{x,z,h,wp:1,mode:'patrol',hold:true});return true}
+ // Prüfbilder von der Seite: Testfigur als Ziel, der eigene Spieler wird für den Wächter unsichtbar (nur Zuschauer)
+ decoy(x,z,y=-.75){if(!s?.players?.[id])return;s.players[id].shield=1e9;s.players.decoy=Object.assign(s.players.decoy||{...spawn(),name:'Test'},{x,z,y});return true},
+ bot(x,z,h,free=false){if(!s?.bot)return;Object.assign(s.bot,{x,z,h,wp:1,mode:'patrol',hold:!free});return true} // free: Maschine läuft und kämpft von dort weiter
 }
 // Alte Namen der Entwicklerhaken gelten weiter, mit Hinweis in der Konsole
 for(const [old,now] of [['GIGDEV','ECHODEV'],['GIGSCENE','ECHOSCENE'],['GIGTHREE','ECHOTHREE'],['GIGINFO','ECHOINFO']]){

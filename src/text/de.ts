@@ -110,6 +110,7 @@ export default {
  "line.emma.tape": "Papa, glaub der Stimme nicht, wenn sie zweimal ruft.",
  "line.marcus.ask_elena": "Elena hat den Zugang. Du findest sie südlich vom Depot.",
  "line.marcus.coop_start": "Das war Emmas Stimme. Elena wartet unter der Laterne.",
+ "line.marcus.cover": "Er hat dich im Visier! Wird sein Sensor rot, geh hinter einen Waggon oder eine Wand. Aus der Nähe legt ihn Q lahm.",
  "line.marcus.find_elena": "Elena hat Emma zuletzt gesehen. Geh zu ihr und drück E.",
  "line.marcus.logbook": "Laut Fahrtenbuch stieg Emma an der Schule aus. Ihr Gepäck fuhr weiter.",
  "line.marcus.power_first": "Schalte zuerst den Strom an der Schaltwarte im Nordosten ein.",

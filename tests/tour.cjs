@@ -34,10 +34,13 @@ const out=process.argv[2]||'tour';fs.mkdirSync(out,{recursive:true})
  // Nach rechts zum Gleis drehen und an die Bahnsteigkante gehen (Kante blockiert: Höhenstufe)
  await look(420);await p.waitForTimeout(400);await shot('05-blick-gleis')
  await hold('KeyW',1800);log.push('Am Gleis '+JSON.stringify(await state()))
- // Auf die Maschine warten, sie im Blick behalten, bei unter 11 m den ECHO-Impuls auslösen
+ // Auf die Maschine warten und sie im Blick behalten. Sie schießt aus 8–14 m und kommt mit Sichtlinie nicht näher (#90):
+ // sobald sie in Sichtweite ist, auf sie zugehen und unter 11 m den ECHO-Impuls auslösen
+ const face=()=>p.evaluate(()=>{const b=window.ECHODEV.botpos();window.ECHODEV.face(b[0],b[1])})
  let st=await state()
- for(let i=0;i<120&&st.botDist>10.5;i++){await p.waitForTimeout(500);st=await state()
-  await p.evaluate(()=>{const s=window.ECHODEV.state(),b=window.ECHODEV.botpos();window.ECHODEV.face(b[0],b[1])})}
+ for(let i=0;i<120&&st.botDist>17;i++){await p.waitForTimeout(500);await face();st=await state()}
+ log.push('Maschine in Sichtweite '+JSON.stringify(st))
+ for(let i=0;i<60&&st.botDist>10.5;i++){for(let k=0;k<4;k++)await face();await hold('KeyW',250);st=await state()}
  log.push('Maschine nah '+JSON.stringify(st));await shot('06-maschine-nah')
  await p.waitForTimeout(800);await shot('07-maschine-sucht')
  await p.keyboard.press('KeyQ');await p.waitForTimeout(900);await shot('08-impuls')
@@ -47,4 +50,7 @@ const out=process.argv[2]||'tour';fs.mkdirSync(out,{recursive:true})
  await ctx.close();await b.close()
  const vids=fs.readdirSync(out).filter(f=>f.endsWith('.webm'))
  console.log(log.join('\n'));console.log('Video:',vids.join(', '));console.log('Fehler:',JSON.stringify(errors))
+ // Der Rundgang darf nicht am Wächter scheitern: ausgeschaltet oder Impuls ohne Wirkung zählt als Fehler
+ const end=log.find(l=>l.startsWith('Nach Impuls'))||''
+ if(/"hits":[1-9]/.test(end)||!/"freeze":[1-9]/.test(end)){console.log('FEHLER: Rundgang am Wächter gescheitert');process.exitCode=1}
 })()

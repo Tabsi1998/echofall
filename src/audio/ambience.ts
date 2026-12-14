@@ -11,6 +11,8 @@ const ONE: Record<string, string[]> = {
  'player.step.stone': ['step_stone_1', 'step_stone_2', 'step_stone_3'], 'player.step.gravel': ['step_gravel_1', 'step_gravel_2', 'step_gravel_3'],
  'player.step.wood': ['step_wood_1', 'step_wood_2', 'step_wood_3'], 'drip': ['drip_1', 'drip_2', 'drip_3', 'drip_4'],
  'echo.pulse': ['echo_pulse'], 'ui.radio': ['ui_radio'], 'world.gate': ['world_gate'], 'player.hit': ['player_hit'],
+ 'walker.shot': ['walker_shot_1', 'walker_shot_2', 'walker_shot_3'], 'walker.charge': ['walker_charge'],
+ 'bullet.cover': ['bullet_impact_1', 'bullet_impact_2', 'bullet_impact_3'], 'bullet.ground': ['bullet_ground_1', 'bullet_ground_2'], 'bullet.pass': ['bullet_pass_1', 'bullet_pass_2'],
 }
 const LOOPS = {open: 'amb_rain_open', roof: 'amb_rain_roof', inside: 'amb_rain_inside', wind: 'amb_wind', wire: 'amb_wire'} as const
 type Layer = keyof typeof LOOPS
@@ -74,6 +76,15 @@ export function walkerStep(d: number) {
  const g = Math.max(0, 1 - d / 55) ** 2 * (here === 'inside' ? .5 : 1)
  if (g > .003) audio.play('walker.step', {gain: g, vary: .07})
  if (d < 22) audio.play('walker.servo', {gain: .5 * (1 - d / 22), vary: .1, delay: .12})
+}
+// Kampf des Wächters (Ereignis aus der Darstellung, d in m). Schall kommt mit 343 m/s an; drinnen dumpfer.
+export function fight(kind: string, d: number) {
+ if (off) return
+ const delay = d / 343, room = here === 'inside' ? .55 : 1, near = (r: number) => Math.max(0, 1 - d / r)
+ if (kind === 'charge') audio.play('walker.charge', {gain: (.2 + .8 * near(35)) * room, vary: 0, delay})
+ else if (kind === 'shot') audio.play('walker.shot', {gain: (.25 + .75 * near(80)) * room, vary: .06, delay})
+ else if (kind === 'cover' || kind === 'ground') {const g = near(28) ** 1.5 * room; if (g > .01) audio.play('bullet.' + kind, {gain: 1.4 * g, vary: .12, delay})}
+ else if (kind === 'pass') audio.play('bullet.pass', {gain: 1 - .6 * Math.min(1, d / 3.5), vary: .1})
 }
 // Kulisse und Wächter-Schritte abschalten, bis die Seite neu geladen wird. Für Messungen der Engine, die Stille brauchen.
 export function stop() {

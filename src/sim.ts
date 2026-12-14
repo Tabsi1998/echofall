@@ -12,12 +12,14 @@ export const walls = [
  // Stellwerk (Schaltwarte) im Osten
  [19.5, -30, 5, .3], [19.5, -24, 5, .3], [22, -27, .3, 6], [17, -29.2, .3, 1.6], [17, -24.8, .3, 1.6],
 ]
+// Bänke und der Gesprächsabstand um Elena halten auf, decken aber nicht (siehe cover)
+const benches = [[-7.6, 9.5, 1.8, .6], [-7.6, -12, 1.8, .6]], talk = [-6.6, 4, 1.5, 1.5]
 export const props = [
  [9, 12, 3, 46],          // abgestellte Wagen auf Gleis 3
  [9, -24, 3, 12],         // Güterwagen
- [-7.6, 9.5, 1.8, .6], [-7.6, -12, 1.8, .6], // Bänke
+ ...benches,              // Bänke
  [19, 16, 2.4, 2.4],      // Sendemast-Fundament
- [-6.6, 4, 1.5, 1.5],      // Elena (Abstand für Gespräch)
+ talk,                    // Elena (Abstand für Gespräch)
  [-5, -44, 2.2, 3.2],     // Werkbank im Depot
  [-14.6, -5.5, 1.2, 2.4], [-11.5, -7.4, 2, .6], // Wartungsraum: Regal, Tisch
  ...[-30, -24, -18, -12, -6, 0, 6, 12, 18, 24].map(z => [-4.1, z, .3, .3]), // Stützen Bahnsteigdach
@@ -38,63 +40,220 @@ export function height(x: number, z: number) {
  if (x > 14) return BED * (17 - x) / 3
  return BED
 }
-// Wegpunkte des Wächters im Gleisfeld
-export const route = [[1.8, 20], [1.8, -14], [5.6, -34], [12.6, -36], [12.6, -14], [5.8, -8], [5.8, 22]]
+// Wegpunkte des Wächters im Gleisfeld (alle mit Abstand R_BOT zu Wagen und Wänden erreichbar)
+export const route = [[1.8, 20], [1.8, -14], [5.6, -34], [12.6, -36], [12.6, -14], [5.8, -13], [5.8, 22]]
 export function spawn(i = 0) {return {x: -6 + (i % 2) * 1.3, z: 20 + Math.floor(i / 2), y: 0, yaw: 0, hp: 100, energy: 100, cool: 0, aid: 1, hits: 0}}
 export function initial() {
- return {open: false, owner: '', met: false, spare: false, grid: '', done: false, players: {}, time: 0, freeze: 0, patrol: 0, note: false, tape: false, bag: false,
-  bot: {x: 1.8, z: -14, h: Math.PI, wp: 1, mode: 'patrol', seen: 0, tx: 0, tz: 0, speed: 0}}
+ return {open: false, owner: '', met: false, spare: false, grid: '', done: false, players: {}, time: 0, freeze: 0, patrol: 0, note: false, tape: false, bag: false, seed: 90,
+  bot: {x: 1.8, z: -14, h: Math.PI, wp: 1, mode: 'patrol', seen: 0, tx: 0, tz: 0, speed: 0, ...arms()}}
 }
+// Waffe des Wächters: aim = Warnzeit läuft, burst = Schüsse übrig, warn/shot zählen hoch (die Darstellung erkennt daran Neues)
+function arms() {return {aim: 0, burst: 0, gap: 0, rest: 0, target: '', warn: 0, shot: 0, shots: []}}
 export function machine(s) {return [s.bot.x, s.bot.z]}
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
-// Sichtprüfung: Kegel 40°, 17 m, nicht im Gebäude/Depot.
+// Stellwerte Kampf (#90). Streuung in rad je Meter Abstand, sway zusätzlich je m/s Bewegung des Ziels.
+// Ein Treffer zählt, wenn die Kugel näher als body an der Körpermitte vorbeigeht und keine Deckung davor liegt.
+export const FIGHT = {sight: 17, warn: .8, shots: 4, gap: .13, rest: 1.6, damage: 7, spread: .036, sway: .009, body: .3, aim: .12, turn: .7, near: 8, far: 14, kick: 3, kickDamage: 25, shield: 4, muzzle: 3.6}
+// Deckung: alles, was höher als ein Mensch ist. Bänke und Elenas Gesprächsabstand nicht.
+const cover = (s) => blockers(s).filter(r => !benches.includes(r) && r !== talk)
+// Strecke gegen Rechteck (Achsen-Schnitt): Anteil der Strecke bis zum Eintritt, Infinity = verfehlt
+function enter(x0: number, z0: number, dx: number, dz: number, [a, b, w, d]: number[]) {
+ let t0 = 0, t1 = 1
+ for (const [p, q, lo, hi] of [[x0, dx, a - w / 2, a + w / 2], [z0, dz, b - d / 2, b + d / 2]]) {
+  if (Math.abs(q) < 1e-9) {if (p < lo || p > hi) return Infinity; continue}
+  let u = (lo - p) / q, v = (hi - p) / q
+  if (u > v) [u, v] = [v, u]
+  t0 = Math.max(t0, u); t1 = Math.min(t1, v)
+  if (t0 > t1) return Infinity
+ }
+ return t0
+}
+// Anteil der Strecke bis zur ersten Deckung (1 = frei). Draufsicht: Wände, Wagen und Stützen gelten als höher als Lauf und Kopf.
+export function ray(s, x0: number, z0: number, x1: number, z1: number) {
+ let t = 1
+ for (const r of cover(s)) t = Math.min(t, enter(x0, z0, x1 - x0, z1 - z0, r))
+ return t
+}
+export const clear = (s, x0: number, z0: number, x1: number, z1: number) => ray(s, x0, z0, x1, z1) >= 1
+// Sichtprüfung: Kegel 40° (in der Jagd folgt der Sensor dem Ziel, dann breiter), 17 m, freie Sichtlinie, nicht im Gebäude/Depot.
 export function sees(s, p) {
  const b = s.bot, dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz)
- if (d > 17 || p.x < -9.2 || (p.z < -40 && p.x < -4.4)) return false
+ if (d > FIGHT.sight || p.x < -9.2 || (p.z < -40 && p.x < -4.4) || p.shield > 0) return false
+ if (!clear(s, b.x, b.z, p.x, p.z)) return false
  if (d < 2.5) return true
- return Math.abs(wrap(Math.atan2(dx, dz) - b.h)) < .7
+ return Math.abs(wrap(Math.atan2(dx, dz) - b.h)) < (b.mode === 'hunt' ? 1.3 : .7)
 }
-function steer(b, tx: number, tz: number, speed: number, dt: number) {
- const want = Math.atan2(tx - b.x, tz - b.z), diff = wrap(want - b.h)
+// Wächter-Radius: so weit bleiben Rumpf und Füße von Wänden und Wagen weg
+export const R_BOT = 1.3
+export const solid = (s, x: number, z: number, r: number) => blockers(s).some(([a, b, w, d]) => Math.abs(x - a) < w / 2 + r && Math.abs(z - b) < d / 2 + r)
+// Schritt entlang der Blickrichtung; an Hindernissen entlanggleiten statt hindurch
+function stride(s, b, dt: number) {
+ const nx = Math.max(-2.2, Math.min(13.4, b.x + Math.sin(b.h) * b.speed * dt)), nz = b.z + Math.cos(b.h) * b.speed * dt
+ if (!solid(s, nx, nz, R_BOT)) {b.x = nx; b.z = nz}
+ else if (!solid(s, nx, b.z, R_BOT)) b.x = nx
+ else if (!solid(s, b.x, nz, R_BOT)) b.z = nz
+ else b.speed = 0
+}
+const turn = (b, want: number, dt: number) => {const diff = wrap(want - b.h); b.h = wrap(b.h + Math.max(-FIGHT.turn * dt, Math.min(FIGHT.turn * dt, diff))); return diff}
+function steer(s, b, tx: number, tz: number, speed: number, dt: number) {
  // Erst drehen, dann gehen: schwere Maschine, max. 0.7 rad/s
- b.h = wrap(b.h + Math.max(-.7 * dt, Math.min(.7 * dt, diff)))
+ const diff = turn(b, Math.atan2(tx - b.x, tz - b.z), dt)
  const go = Math.abs(diff) < .35 ? speed : speed * .15
  b.speed += (go - b.speed) * Math.min(1, dt * 1.4)
- b.x += Math.sin(b.h) * b.speed * dt; b.z += Math.cos(b.h) * b.speed * dt
- b.x = Math.max(-2.2, Math.min(13.4, b.x))
+ stride(s, b, dt)
+}
+// Laufgitter (1-m-Zellen im Gleisfeld) für den Weg um Wagen herum: Breitensuche vom Ziel aus, einmal je Zielzelle
+const GX = -2, GZ = -55, NX = 16, NZ = 89
+let free: Uint8Array | null = null, flowAt = -1
+const flow = new Int16Array(NX * NZ)
+const cellX = (c: number) => GX + c % NX, cellZ = (c: number) => GZ + Math.floor(c / NX)
+function cellNear(x: number, z: number) {
+ free ||= Uint8Array.from({length: NX * NZ}, (_, c) => solid({open: true}, cellX(c), cellZ(c), R_BOT) ? 0 : 1)
+ let best = -1, bd = 1e9
+ const i0 = Math.round(x - GX), j0 = Math.round(z - GZ)
+ for (let r = 0; r < 20 && best < 0; r++) for (let j = j0 - r; j <= j0 + r; j++) for (let i = i0 - r; i <= i0 + r; i++) {
+  if (i < 0 || j < 0 || i >= NX || j >= NZ || !free[j * NX + i]) continue
+  const d = Math.hypot(GX + i - x, GZ + j - z); if (d < bd) {bd = d; best = j * NX + i}
+ }
+ return best
+}
+function fill(goal: number) {
+ if (goal === flowAt) return
+ flowAt = goal; flow.fill(-1); flow[goal] = 0
+ const queue = [goal]
+ for (let q = 0; q < queue.length; q++) {
+  const c = queue[q], i = c % NX, j = Math.floor(c / NX)
+  for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+   const a = i + di, b = j + dj, n = b * NX + a
+   if ((!di && !dj) || a < 0 || b < 0 || a >= NX || b >= NZ || !free![n] || flow[n] >= 0) continue
+   if (di && dj && (!free![j * NX + a] || !free![b * NX + i])) continue // keine Ecken abschneiden
+   flow[n] = flow[c] + 1; queue.push(n)
+  }
+ }
+}
+const walkable = (s, x0: number, z0: number, x1: number, z1: number) => {
+ const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / .5)
+ for (let k = 1; k <= n; k++) if (solid(s, x0 + (x1 - x0) * k / n, z0 + (z1 - z0) * k / n, R_BOT)) return false
+ return true
+}
+// Gehen zum Ziel: direkt, wenn der Weg frei ist, sonst entlang des Gitters zur weitesten Zelle, die man gerade erreicht
+function go(s, tx: number, tz: number, speed: number, dt: number) {
+ const b = s.bot
+ tx = Math.max(-2.2, Math.min(13.4, tx))
+ let wx = tx, wz = tz
+ if (!walkable(s, b.x, b.z, tx, tz)) {
+  const goal = cellNear(tx, tz), from = cellNear(b.x, b.z)
+  if (goal >= 0 && from >= 0) {
+   fill(goal)
+   let c = from
+   for (let k = 0; k < 8 && flow[c] > 0; k++) {
+    let next = c
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+     const a = c % NX + di, z = Math.floor(c / NX) + dj, n = z * NX + a
+     if (a >= 0 && z >= 0 && a < NX && z < NZ && flow[n] >= 0 && flow[n] < flow[next]) next = n
+    }
+    if (next === c || (k && !walkable(s, b.x, b.z, cellX(next), cellZ(next)))) break
+    c = next
+   }
+   wx = cellX(c); wz = cellZ(c)
+  }
+ }
+ steer(s, b, wx, wz, speed, dt)
  return Math.hypot(tx - b.x, tz - b.z)
 }
+// Zufall aus dem Zustand (mulberry32): Server und Tests rechnen mit demselben Seed dasselbe
+function rand(s) {
+ let t = (s.seed = (s.seed + 0x6D2B79F5) | 0)
+ t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+ return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+}
+const gauss = (s) => Math.sqrt(-2 * Math.log(1 - rand(s))) * Math.cos(2 * Math.PI * rand(s))
 export function tick(s, dt) {
  if (s.done) return
  s.time += dt
- if (s.freeze > 0) {s.freeze = Math.max(0, s.freeze - dt); s.bot.speed *= .9; return damage(s, dt, false)}
- s.patrol += dt
  const b = s.bot
+ if (!Array.isArray(b.shots)) Object.assign(b, arms()) // Spielstände von vor #90
+ if (!Number.isFinite(s.seed)) s.seed = 90
+ if (s.freeze > 0) {s.freeze = Math.max(0, s.freeze - dt); b.speed *= .9; b.aim = b.burst = 0; return damage(s, dt, false)}
+ s.patrol += dt
  if (b.hold) return // nur Entwicklerkamera: Maschine steht still
- const players = Object.values(s.players) as any[]
- const seen = players.filter(p => sees(s, p)).sort((a, c) => Math.hypot(a.x - b.x, a.z - b.z) - Math.hypot(c.x - b.x, c.z - b.z))[0]
- if (seen) {b.mode = 'hunt'; b.seen = 5; b.tx = seen.x; b.tz = seen.z}
- else if (b.mode === 'hunt' && (b.seen -= dt) <= 0) {b.mode = 'search'; b.look = 8}
- if (b.mode === 'hunt' || b.mode === 'search') {
-  const d = steer(b, Math.max(-2, b.tx), b.tz, b.mode === 'hunt' ? 2.1 : 1.1, dt)
-  // Am letzten Sichtpunkt: umsehen, erst nach Ablauf zurück zur Patrouille
-  if (b.mode === 'search' && d < 1.5) {b.h = wrap(b.h + .55 * dt * Math.sign(Math.sin(s.time * .4) + .01)); if ((b.look -= dt) <= 0) {b.mode = 'patrol'; b.wp = nearest(b)}}
- } else {
-  const [tx, tz] = route[b.wp]
-  if (steer(b, tx, tz, 1.25, dt) < 1.2) b.wp = (b.wp + 1) % route.length
+ const seen = (Object.entries(s.players) as [string, any][]).filter(([, p]) => sees(s, p)).sort(([, a], [, c]) => Math.hypot(a.x - b.x, a.z - b.z) - Math.hypot(c.x - b.x, c.z - b.z))[0]
+ if (seen) {b.mode = 'hunt'; b.seen = 5; b.tx = seen[1].x; b.tz = seen[1].z; fight(s, seen[0], seen[1], dt)}
+ else {
+  b.aim = 0 // Ziel in Deckung: Warnung bricht ab, die nächste beginnt von vorn
+  if (b.mode === 'hunt' && (b.seen -= dt) <= 0) {b.mode = 'search'; b.look = 12}
+  if (b.mode === 'hunt' || b.mode === 'search') {
+   // Ohne Sichtlinie rückt er zum letzten Sichtpunkt nach
+   const d = go(s, b.tx, b.tz, b.mode === 'hunt' ? 2.1 : 1.1, dt)
+   // Suche: am Sichtpunkt umsehen; die Zeit läuft auch, wenn der Punkt unerreichbar ist (Bahnsteig)
+   if (b.mode === 'search') {
+    if (d < 1.5) b.h = wrap(b.h + .55 * dt * Math.sign(Math.sin(s.time * .4) + .01))
+    if ((b.look -= dt) <= 0) {b.mode = 'patrol'; b.wp = nearest(b)}
+   }
+  } else {
+   const [tx, tz] = route[b.wp]
+   if (go(s, tx, tz, 1.25, dt) < 1.2) b.wp = (b.wp + 1) % route.length
+  }
  }
+ volley(s, dt)
  damage(s, dt, true)
+}
+// Mit Sichtlinie: stehen bleiben, ausrichten, warnen, schießen. Zu nah: zurückweichen. Nachrücken nur ohne Sichtlinie.
+function fight(s, id: string, p, dt: number) {
+ const b = s.bot, F = FIGHT, d = Math.hypot(p.x - b.x, p.z - b.z)
+ const diff = turn(b, Math.atan2(p.x - b.x, p.z - b.z), dt)
+ b.speed += ((d < F.near ? -.9 : 0) - b.speed) * Math.min(1, dt * 1.4)
+ stride(s, b, dt)
+ if (b.burst > 0 || b.rest > 0) return
+ // Warnung läuft nur, solange er ausgerichtet ist; die volle Zeit muss verstreichen, bevor der erste Schuss fällt
+ if (Math.abs(diff) < F.aim) {
+  // Beginn zählt ab diesem Takt, die Zeit ab dem nächsten: so liegen zwischen Warnbeginn und Schuss volle 0,8 s
+  if (b.aim === 0) {b.warn++; b.aim = 1e-6} else b.aim += dt
+  if (b.aim >= F.warn - 1e-9) {b.aim = 0; b.burst = F.shots; b.gap = 0; b.target = id}
+ }
+}
+function volley(s, dt: number) {
+ const b = s.bot
+ b.rest = Math.max(0, b.rest - dt)
+ if (b.burst <= 0) return
+ const p = s.players[b.target]
+ if (!p) {b.burst = 0; return}
+ if ((b.gap -= dt) > 1e-9) return
+ shoot(s, b.target, p); b.gap = FIGHT.gap
+ if (--b.burst === 0) b.rest = FIGHT.rest
+}
+// Ein Schuss: Streuung quer zur Schussrichtung, Weiterflug bis zum Boden, Deckung davor fängt ihn ab.
+function shoot(s, id: string, p) {
+ const b = s.bot, F = FIGHT
+ const dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz) || 1
+ const off = gauss(s) * d * (F.spread + F.sway * Math.min(8, p.v || 0))
+ const ax = p.x - dz / d * off, az = p.z + dx / d * off
+ const y0 = height(b.x, b.z) + F.muzzle, y1 = (Number.isFinite(p.y) ? p.y : height(p.x, p.z)) + 1.2
+ // k: wie weit die Linie Lauf -> Ziel verlängert werden muss, bis sie den Boden trifft (höchstens bis 4-fach)
+ const k = Math.min(4, Math.max(1, (y0 - height(ax, az)) / Math.max(.3, y0 - y1)))
+ const ex = b.x + (ax - b.x) * k, ez = b.z + (az - b.z) * k, t = ray(s, b.x, b.z, ex, ez)
+ const hit = Math.abs(off) < F.body && t * k >= 1
+ const f = hit ? 1 / k : t, at = (n: number, m: number) => n + (m - n) * f
+ b.shots.push({n: ++b.shot, t: s.time, x: at(b.x, ex), z: at(b.z, ez), y: y0 + (y1 - y0) * f * k, k: hit ? 'hit' : t < 1 ? 'cover' : 'ground', to: id})
+ if (b.shots.length > 6) b.shots.shift()
+ if (hit) hurt(s, p, F.damage)
+}
+function hurt(s, p, n: number) {
+ p.hp -= n
+ if (p.hp <= 0) {const hits = p.hits + 1; Object.assign(p, spawn(), {hits, aid: p.aid, cool: 4, shield: FIGHT.shield}); s.bot.burst = s.bot.aim = 0}
 }
 function nearest(b) {let best = 0, d = 1e9; route.forEach(([x, z], i) => {const e = Math.hypot(x - b.x, z - b.z); if (e < d) {d = e; best = i}}); return best}
 function damage(s, dt, active) {
  const b = s.bot
  for (const p of Object.values(s.players) as any[]) {
   p.cool = Math.max(0, p.cool - dt)
+  p.shield = Math.max(0, (p.shield || 0) - dt)
   p.energy = Math.min(100, p.energy + dt * 6)
-  if (active && Math.hypot(p.x - b.x, p.z - b.z) < 3.6 && p.cool === 0) {
-   p.hp -= 25; p.cool = 1.6
-   if (p.hp <= 0) {const hits = p.hits + 1; Object.assign(p, spawn(), {hits, aid: p.aid, cool: 4})}
-  }
+  // Tempo des Spielers (geglättet) für die Streuung
+  const v = Number.isFinite(p.px) ? Math.min(8, Math.hypot(p.x - p.px, p.z - p.pz) / Math.max(dt, 1e-3)) : 0
+  p.v = (p.v || 0) + (v - (p.v || 0)) * Math.min(1, dt * 6); p.px = p.x; p.pz = p.z
+  // Tritt nur, wenn man ihm direkt vor die Füße läuft, und nicht durch Wand oder Stütze hindurch
+  if (active && Math.hypot(p.x - b.x, p.z - b.z) < FIGHT.kick && p.cool === 0 && clear(s, b.x, b.z, p.x, p.z)) {p.cool = 1.6; hurt(s, p, FIGHT.kickDamage)}
  }
 }
 const blockers = (s) => [...walls, ...props, ...(s.open ? [] : [[-10, -40, 4, .3]])]

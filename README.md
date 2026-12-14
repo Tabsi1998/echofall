@@ -44,11 +44,14 @@ Danach läuft das Spiel auf `http://<server>:3100` und startet nach einem Neusta
 ## Steuerung
 Menüs: Pfeiltasten oder Steuerkreuz wählen · Enter oder A bestätigen · Esc oder B zurück · links/rechts stellt Regler
 
+Der Wächter schießt, sobald er dich sieht: Wird sein Sensor rot, hast du 0,8 s, um hinter Wagen, Wände oder Stützen zu kommen. Bewegung und Abstand machen ihn ungenauer, aus der Nähe (unter 12 m) legt ihn der ECHO-Impuls 5 s lahm.
+
 WASD laufen · Shift rennen · Leertaste springen · Maus umsehen · E benutzen/sprechen · Q/G ECHO-Impuls · H Erste Hilfe · M Karte · J Journal · Esc Menü
 
 ## Tests und Aufnahmen
 - `python scripts/local_check.py` – Pflicht vor jedem Push: Build, Tests, Geheimnis-Suche (gitleaks, sonst einfache Mustersuche). Log in `logs/`.
 - `npm test` – Logiktests (Simulation, Kollision, Wächter-KI)
+- `tests/fight_check.cjs` – Begegnung mit dem Wächter als Video plus Bilder (Warnung, Salve, Deckung, Treffer, Impuls)
 - `tests/audio_check.cjs` – prüft die Audio-Engine im Browser (Pegel, Regler, Knackser bei Schleifen)
 - `tests/menu_check.cjs` – prüft das Hauptmenü als lebende Szene in allen Grafikprofilen
 - `tests/audio_tour.cjs` – Rundgang durch die Hörzonen, nimmt ein Video mit Ton auf

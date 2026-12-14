@@ -58,3 +58,5 @@ body.calm *,body.calm *::before,body.calm *::after{animation-duration:.01ms!impo
 @media(max-width:720px),(max-height:540px){#hint{display:none}#start button{padding:7px 12px 7px 16px;font-size:16px}.rows{grid-template-columns:1fr}.rows small{grid-column:1}}
 /* Texte kommen aus src/text: u trägt nur den Text eines Knopfes, Zeilenumbrüche im Anreißer bleiben erhalten */
 u{text-decoration:none}main p{white-space:pre-line}
+/* Treffer: roter Rand auf der Seite des Schützen, Stärke --hurt setzt client.ts je Bild */
+#hud::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 75% 110% at var(--hx,50%) 50%,transparent 42%,#d3261aa8 100%);opacity:var(--hurt,0)}

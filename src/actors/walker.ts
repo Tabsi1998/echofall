@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type {GLTF} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {pbr} from '../render/materials'
-import {height} from '../sim'
+import {height, FIGHT} from '../sim'
 
 // Wächter: zweibeiniger Läufer aus starren Teilen. Die Teile kommen aus Blender (tools/models/build_walker.py),
 // je Gelenk ein Netz. Beine werden per analytischer Zwei-Knochen-IK auf geplante Fußpunkte gestellt.
@@ -34,8 +34,21 @@ function materials() {
  const heat = new THREE.MeshStandardMaterial({color: 0x1a0803, emissive: 0xff4a12, emissiveIntensity: 2.2})
  const lamp = new THREE.MeshStandardMaterial({color: 0x2a1404, emissive: 0xff7a1a, emissiveIntensity: 3})
  const barrel = new THREE.MeshStandardMaterial({color: 0x2c3236, metalness: .6, roughness: .45})
- return {hull, plate, steel, warn, chrome, rubber, eye, heat, lamp, barrel}
+ const gunmetal = new THREE.MeshStandardMaterial({color: 0x23272a, metalness: .75, roughness: .38})
+ return {hull, plate, steel, warn, chrome, rubber, eye, heat, lamp, barrel, gunmetal}
 }
+
+// Weicher Lichtfleck (Mündungsfeuer, Funken, Laserpunkt), einmal erzeugt
+let glowTex: THREE.Texture | null = null
+export function glow() {
+ if (glowTex) return glowTex
+ const c = document.createElement('canvas'); c.width = c.height = 64
+ const g = c.getContext('2d')!, r = g.createRadialGradient(32, 32, 0, 32, 32, 32)
+ r.addColorStop(0, '#fff'); r.addColorStop(.25, '#fffc'); r.addColorStop(.6, '#fff3'); r.addColorStop(1, '#fff0')
+ g.fillStyle = r; g.fillRect(0, 0, 64, 64)
+ return glowTex = new THREE.CanvasTexture(c)
+}
+type Fight = {aim?: number, tx?: number, tz?: number, burst?: number}
 
 export function walker(scene: THREE.Scene, spotShadow: boolean, model: GLTF) {
  const M = materials()
@@ -65,6 +78,30 @@ export function walker(scene: THREE.Scene, spotShadow: boolean, model: GLTF) {
  })
  const coneGeo = new THREE.ConeGeometry(4.9, 14, 32, 1, true); coneGeo.translate(0, -7, 0); coneGeo.rotateX(-Math.PI / 2)
  const cone = new THREE.Mesh(coneGeo, coneMat); cone.position.z = .32; cone.rotation.x = Math.atan2(.55, 5.7); sensor.add(cone)
+ // Waffe: Zwillingslauf unter dem Sensorkopf, schwenkt mit ihm. Mündungsfeuer nur emissiv (Bloom), kein Echtzeitlicht.
+ const gun = new THREE.Group(); gun.position.set(-.05, -.34, .18); sensor.add(gun)
+ const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, rx = 0) => {const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.x = rx; m.castShadow = true; gun.add(m); return m}
+ add(new THREE.BoxGeometry(.4, .3, .78), M.plate, 0, 0, .1)
+ add(new THREE.BoxGeometry(.3, .12, .5), M.gunmetal, 0, -.18, .02)
+ add(new THREE.BoxGeometry(.12, .2, .26), M.warn, .25, .02, -.05) // Munitionszufuhr
+ for (const x of [-.085, .085]) {
+  add(new THREE.CylinderGeometry(.045, .052, 1.05, 12), M.gunmetal, x, .02, .95, Math.PI / 2)
+  add(new THREE.CylinderGeometry(.068, .068, .16, 12), M.steel, x, .02, 1.42, Math.PI / 2) // Mündungsbremse
+ }
+ const muzzle = new THREE.Object3D(); muzzle.position.set(0, .02, 1.56); gun.add(muzzle)
+ const hot = new THREE.Color().setRGB(9, 5.2, 1.8)
+ const flashMat = new THREE.SpriteMaterial({map: glow(), color: hot, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true})
+ const flash = new THREE.Sprite(flashMat); flash.visible = false; muzzle.add(flash)
+ // Feuerzunge nach vorn: zwei gekreuzte Flächen
+ const tongueMat = new THREE.MeshBasicMaterial({map: glow(), color: hot, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, side: THREE.DoubleSide})
+ const tongue = new THREE.Group(); tongue.visible = false; muzzle.add(tongue)
+ for (const r of [0, Math.PI / 2]) {const q = new THREE.Mesh(new THREE.PlaneGeometry(.42, 1.1), tongueMat); q.rotation.set(Math.PI / 2, r, 0); q.position.z = .45; tongue.add(q)}
+ // Zielstrahl während der Warnung: dünner roter Faden vom Lauf zum Ziel
+ const laserMat = new THREE.MeshBasicMaterial({color: new THREE.Color().setRGB(4, .15, .08), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0})
+ const laserGeo = new THREE.CylinderGeometry(.008, .008, 1, 4, 1, true); laserGeo.rotateX(Math.PI / 2); laserGeo.translate(0, 0, .5)
+ const laser = new THREE.Mesh(laserGeo, laserMat); laser.visible = false; laser.frustumCulled = false; muzzle.add(laser)
+ let flashT = 0, recoil = 0
+ const goal = V(), from = V(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), straight = new THREE.Quaternion()
  // Warnleuchten
  const warns: THREE.Mesh[] = []
  for (const [x, y, z] of [[-.95, 1.3, -1.05], [.95, 1.3, -1.05], [0, 1.24, .88]]) {const w = new THREE.Mesh(new THREE.SphereGeometry(.07, 10, 8), M.lamp); w.position.set(x, y, z); body.add(w); warns.push(w)}
@@ -121,7 +158,14 @@ export function walker(scene: THREE.Scene, spotShadow: boolean, model: GLTF) {
  return {
   root, body, spot, onStep,
   get position() {return bodyPos},
-  update(dt: number, t: number, x: number, z: number, h: number, freeze: number, mode: string) {
+  // Schuss: Mündungsfeuer und Rückstoß, liefert die Mündung in Weltkoordinaten (Start der Leuchtspur)
+  fire() {
+   flashT = .055; recoil = 1
+   flash.material.rotation = Math.random() * Math.PI; flash.scale.setScalar(.8 + Math.random() * .5)
+   tongue.rotation.z = Math.random() * Math.PI; tongue.scale.set(1, 1, .8 + Math.random() * .6)
+   return muzzle.getWorldPosition(V())
+  },
+  update(dt: number, t: number, x: number, z: number, h: number, freeze: number, mode: string, fight: Fight = {}) {
    const target = V(x, 0, z)
    // Erster Aufruf oder Sprung (Wechsel zwischen Menü-Szene und Spiel, Neustart): hinstellen statt hingleiten
    if (bodyPos.distanceToSquared(target) > 25) first = true
@@ -168,17 +212,39 @@ export function walker(scene: THREE.Scene, spotShadow: boolean, model: GLTF) {
     if (l.moving) l.fy = l.fy0 + Math.atan2(Math.sin(l.yaw - l.fy0), Math.cos(l.yaw - l.fy0)) * l.t
     l.foot.position.copy(l.plant); l.foot.rotation.set(l.moving ? -Math.sin(l.t * Math.PI) * .25 : 0, l.fy, 0, 'YXZ')
    }
-   // Sensor sucht: Patrouille schwenkt, Jagd fixiert
-   const sweep = mode === 'patrol' ? Math.sin(t * .6) * .55 : mode === 'search' ? Math.sin(t * 1.4) * .8 : 0
-   sensor.rotation.y += (sweep - sensor.rotation.y) * Math.min(1, dt * 2)
-   sensor.rotation.x = .12 + Math.sin(t * .4) * .04
-   const blink = Math.sin(t * (mode === 'hunt' ? 14 : 3)) > 0
+   // Sensor sucht: Patrouille schwenkt, Jagd richtet Kopf und Waffe auf das Ziel
+   const hunt = mode === 'hunt' && Number.isFinite(fight.tx)
+   const dx = (fight.tx ?? 0) - bodyPos.x, dz = (fight.tz ?? 0) - bodyPos.z, dist = Math.hypot(dx, dz)
+   const rel = hunt ? Math.max(-.6, Math.min(.6, Math.atan2(Math.sin(Math.atan2(dx, dz) - heading), Math.cos(Math.atan2(dx, dz) - heading)))) : 0
+   const sweep = mode === 'patrol' ? Math.sin(t * .6) * .55 : mode === 'search' ? Math.sin(t * 1.4) * .8 : rel
+   sensor.rotation.y += (sweep - sensor.rotation.y) * Math.min(1, dt * (hunt ? 5 : 2))
+   const tilt = hunt ? Math.max(.04, Math.atan2(2.4, Math.max(2, dist)) - .03) : .12 + Math.sin(t * .4) * .04
+   sensor.rotation.x += (tilt - sensor.rotation.x) * Math.min(1, dt * 4)
+   // Warnung: Sensor glüht rot auf, Leuchten blinken schneller, Zielstrahl wird dichter
+   const warnK = frozen < .5 && fight.aim ? Math.min(1, fight.aim / FIGHT.warn) : 0
+   const firing = frozen < .5 && (fight.burst ?? 0) > 0
+   const blink = Math.sin(t * (warnK ? 30 : mode === 'hunt' ? 14 : 3)) > 0
    for (const w of warns) w.visible = blink && frozen < .5
    const flicker = frozen > .5 ? (Math.random() < .3 ? .2 : 0) : 1
    spot.intensity = 260 * flicker * (mode === 'hunt' ? 1.25 : 1)
    coneMat.uniforms.strength.value = .4 * flicker
-   M.eye.emissive.set(frozen > .5 ? 0x45fff0 : mode === 'hunt' ? 0xff4a1a : 0xffc56a)
-   coneMat.uniforms.color.value.set(mode === 'hunt' ? 0xff9a70 : 0xffcf90)
+   M.eye.emissive.set(frozen > .5 ? 0x45fff0 : warnK || firing ? 0xff1a0c : mode === 'hunt' ? 0xff4a1a : 0xffc56a)
+   M.eye.emissiveIntensity = 12 + (warnK ? (14 + 24 * warnK) * (.75 + .25 * Math.sin(t * 40)) : firing ? 20 : 0)
+   coneMat.uniforms.color.value.set(warnK || firing ? 0xff5a40 : mode === 'hunt' ? 0xff9a70 : 0xffcf90)
+   spot.color.set(warnK || firing ? 0xff8a70 : 0xffd7a0)
+   // Mündungsfeuer verlischt nach einem Bild oder zwei, Rückstoß federt zurück
+   flashT -= dt; flash.visible = tongue.visible = flashT > 0
+   recoil = Math.max(0, recoil - dt * 9); gun.position.z = .18 - .14 * recoil * recoil
+   // Lauf zielt aus der eigenen Lage auf die Brust des Ziels (der Kopf sitzt seitlich am Rumpf, paralleles Zielen ginge daneben)
+   sensor.updateMatrixWorld(true)
+   if (hunt) {
+    goal.set(fight.tx!, height(fight.tx!, fight.tz!) + 1.3, fight.tz!)
+    qa.copy(gun.quaternion); gun.lookAt(goal); qb.copy(gun.quaternion)
+    gun.quaternion.copy(qa).slerp(qb, Math.min(1, dt * 8))
+   } else gun.quaternion.slerp(straight, Math.min(1, dt * 3))
+   gun.updateMatrixWorld(true)
+   laser.visible = warnK > 0
+   if (laser.visible) {laser.scale.set(1, 1, Math.max(1, muzzle.getWorldPosition(from).distanceTo(goal))); laserMat.opacity = .25 + .75 * warnK}
   },
  }
 }
