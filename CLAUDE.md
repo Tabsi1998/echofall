@@ -4,6 +4,7 @@
 Browser-Ego-Shooter „ECHOFALL“ (Name festgelegt 14.12.2026, im Code noch „GIG“). Ziel: fesselndes ~20-h-Spiel, photorealistische Stimmung, solo → Koop → später PvP-Modus, später zusätzlich Desktop-Installation mit Crossplay.
 
 ## Befehle
+- Vor jedem Push: `python scripts/local_check.py` (Build, Tests, Geheimnis-Suche) muss grün sein
 - `npm ci`, `npm run build` (esbuild → `dist/`), `npm test` (node --test), `npm start` (Server 127.0.0.1:3100)
 - Bilder/FPS: `node tests/shots.cjs <ordner> <präfix>` mit `GIG_URL`, `PW_PATH`, `GIG_VIEWS`, `GIG_EVAL`, `GIG_Q`
 - Rundgang-Video: `node tests/tour.cjs <ordner>`
