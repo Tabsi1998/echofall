@@ -7,7 +7,7 @@ Stand: 2026-12-14. Jede Quelle mit Lizenz, Urheber, Abrufdatum und Änderungen.
 | Asset | Quelle | Urheber | Lizenz | Änderungen |
 |---|---|---|---|---|
 | Elena (Medical_Female_01_facial) + 10 Animationen | github.com/microsoft/Microsoft-Rocketbox | Microsoft | MIT | Kleidung olivgrün umgefärbt, PBR-Materialien, Retargeting der Clips (A-/T-Pose), GLB+Meshopt+WebP |
-| Daniel (Gardener_Male_01) + 5 Animationen | github.com/microsoft/Microsoft-Rocketbox | Microsoft | MIT | PBR-Materialien, Retargeting, GLB+Meshopt+WebP; Ego-Arme abgeleitet |
+| Daniel (Gardener_Male_01) + 5 Animationen | github.com/microsoft/Microsoft-Rocketbox | Microsoft | MIT | PBR-Materialien, Retargeting, GLB+Meshopt+WebP; Ego-Arme abgeleitet; für Jonas im Hauptmenü zur Laufzeit umgefärbt (Jacke, Handschuhe), Rucksack und Plüschhase sind eigener Code (`src/actors/jonas.ts`) |
 
 MIT-Lizenztext Rocketbox: siehe `assets-src/rocketbox/LICENSE.md` (wird bei Auslieferung als `public/licenses/rocketbox.txt` beigelegt).
 

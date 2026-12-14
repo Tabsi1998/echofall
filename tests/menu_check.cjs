@@ -32,6 +32,9 @@ const fail=[],ok=(name,cond,info)=>{console.log((cond?'OK     ':'FEHLER ')+name+
    ok('Wächter läuft',Math.abs(c.bot-a.bot)>1,{von:+a.bot.toFixed(1),nach:+c.bot.toFixed(1)})
    ok('Maus rechts dreht den Blick nach rechts',c.rot<a.rot-.01,{von:+a.rot.toFixed(3),nach:+c.rot.toFixed(3)})
    await p.mouse.move(W*.5,H*.5)
+   // Jonas steht im Bild, vollständig ausgestattet, und sein Kopf folgt dem Wächter
+   const hero=await p.evaluate(()=>{const h=window.GIGSCENE.hero,T=window.GIGTHREE,cam=window.GIGSCENE.camera;let meshes=0;h.root.traverse(o=>{if(o.isMesh)meshes++});const head=new T.Vector3();h.root.getObjectByName('Bip01_Head').getWorldPosition(head);const ndc=head.clone().project(cam);const fwd=new T.Vector3(0,0,1).applyQuaternion(h.root.getObjectByName('Bip01_Head').getWorldQuaternion(new T.Quaternion()));return {visible:h.root.visible,meshes,x:+ndc.x.toFixed(2),y:+ndc.y.toFixed(2),inFront:ndc.z<1,headY:+head.y.toFixed(2)}})
+   ok('Jonas steht rechts im Bild, mit Ausstattung',hero.visible&&hero.meshes>30&&hero.inFront&&hero.x>.1&&hero.x<.9&&Math.abs(hero.y)<.9&&hero.headY>1.5&&hero.headY<1.9,hero)
    // Wetterleuchten: Bild wird kurz deutlich heller und danach wieder dunkel
    const luma=async()=>{const buf=await p.screenshot({clip:{x:W*.5,y:0,width:W*.5,height:H*.35}});return p.evaluate(async d=>{const img=await createImageBitmap(await (await fetch('data:image/png;base64,'+d)).blob());const c=new OffscreenCanvas(64,32),g=c.getContext('2d');g.drawImage(img,0,0,64,32);const px=g.getImageData(0,0,64,32).data;let s=0;for(let i=0;i<px.length;i+=4)s+=px[i]+px[i+1]+px[i+2];return +(s/px.length*4/3).toFixed(1)},buf.toString('base64'))}
    const hold=async v=>{await p.evaluate(v=>window.GIGDEV.holdFlash(v),v);await p.waitForTimeout(150)}
@@ -47,6 +50,7 @@ const fail=[],ok=(name,cond,info)=>{console.log((cond?'OK     ':'FEHLER ')+name+
    const fov=await p.evaluate(()=>window.GIGSCENE.camera.fov)
    const gap=await p.evaluate(()=>{const [x,z]=window.GIGDEV.botpos(),b=window.GIGDEV.walkerPos();return +Math.hypot(b.x-x,b.z-z).toFixed(2)})
    ok('Wächter steht im Spiel sofort an seinem Platz',gap<1.5,{gap})
+   ok('Im Spiel ist Jonas ausgeblendet',!(await p.evaluate(()=>window.GIGSCENE.hero.root.visible)))
    ok('Im Spiel wieder Spielkamera',fov===72&&!!(await p.evaluate(()=>window.GIGDEV.state())),{fov})
    await p.screenshot({path:path.join(out,'menu-danach-spiel.png')})
    await p.keyboard.press('Escape');await p.getByText('Speichern und beenden').click();await p.locator('#menu').waitFor();await p.waitForTimeout(800)

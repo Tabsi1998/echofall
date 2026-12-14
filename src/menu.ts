@@ -5,6 +5,8 @@ import type {Shot} from './view.ts'
 
 // Standort der Kamera: Südende des Bahnsteigs, Blick nach Norden über Bahnsteig und Gleise
 export const CAMERA = {pos: [-4.3, 1.72, 23.2], look: [.6, 2.35, -6], fov: 58} as const
+// Jonas steht rechts vorn an der Bahnsteigkante und schaut ins Gleisfeld: [x, z, Drehung]
+export const FIGURE = [-3.15, 20.4, Math.PI - .2] as const
 const TURNS = [[1.8, 7], [1.8, -34]] // Wendepunkte des Wächters zwischen den Gleisen
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 
@@ -32,7 +34,7 @@ export function menuScene() {
    return {
     pos: [CAMERA.pos[0] + sway * .18 + px * .22, CAMERA.pos[1] + Math.sin(t * .23) * .015 - py * .06, CAMERA.pos[2] - drift * .7],
     look: [CAMERA.look[0] + px * 1.1, CAMERA.look[1] - py * .5, CAMERA.look[2]],
-    fov: CAMERA.fov,
+    fov: CAMERA.fov, figure: [...FIGURE],
    }
   },
  }
