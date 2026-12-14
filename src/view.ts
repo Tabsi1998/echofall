@@ -68,7 +68,10 @@ export function scene() {
  // Figuren
  const elena = lib.elena ? human(lib.elena, {idle: ['f_hold_bag_idle_01', 'f_idle_breathe_01', 'f_idle_look_around_01', 'f_idle_nervous_01'], talk: ['f_hold_bag_talk', 'f_gestic_talk_nervous_01'], bag: true}) : null
  if (elena) {elena.root.position.set(places.elena[0] as number, 0, places.elena[1] as number); elena.root.rotation.y = Math.PI * .85; scene.add(elena.root)}
- const bot = walker(scene, profile.lampShadows > 0)
+ // Fehlt eine Stufe des Modells, nimmt der Wächter die andere; ohne Modell gibt es eine klare Meldung statt eines Folgefehlers
+ const botModel = (profileKey === 'niedrig' ? lib.walker_low : lib.walker) || lib.walker || lib.walker_low
+ if (!botModel) throw new Error('Wächter-Modell fehlt (assets/actors/walker.glb)')
+ const bot = walker(scene, profile.lampShadows > 0, botModel)
  bot.onStep.push(p => {const d = camera.position.distanceTo(p); events.step.forEach(f => f(d)); stepShake = Math.max(stepShake, Math.max(0, 1 - d / 22))})
  const arms = lib.daniel ? viewmodel(camera, lib.daniel) : null
  const others = new Map<string, Human>()

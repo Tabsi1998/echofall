@@ -64,6 +64,12 @@ MIT-Lizenztext Rocketbox: siehe `assets-src/rocketbox/LICENSE.md` (wird bei Ausl
 | Colyseus 0.18 (core, sdk, ws-transport) | MIT |
 | esbuild 0.28, @gltf-transform/cli 4.5 (nur Werkzeuge, nicht ausgeliefert) | MIT |
 
+## Wächter-Modell
+
+| Dateien | Quelle | Urheber | Lizenz |
+|---|---|---|---|
+| actors/walker.glb, actors/walker_low.glb | eigene Arbeit, per Skript in Blender gebaut (`tools/models/build_walker.py`) | – | – |
+
 ## Schritte, Tropfen, Oberleitung
 
 | Dateien | Quelle | Urheber | Lizenz | Abruf | Änderungen |

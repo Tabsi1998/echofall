@@ -14,7 +14,7 @@ export const propList = ['fern_02', 'weed_plant_02', 'painted_wooden_bench', 'ba
  'portable_generator', 'metal_office_desk', 'wooden_bookshelf_worn', 'plastic_monobloc_chair_01', 'concrete_road_barrier']
 // Lädt alle Modelle parallel, meldet Fortschritt.
 export async function loadAll(report: (n: number, total: number) => void) {
- const jobs: [string, string][] = [['elena', 'assets/actors/elena.glb'], ['daniel', 'assets/actors/daniel.glb'], ...propList.map(p => [p, 'assets/props/' + p + '.glb'] as [string, string])]
+ const jobs: [string, string][] = [['elena', 'assets/actors/elena.glb'], ['daniel', 'assets/actors/daniel.glb'], ['walker', 'assets/actors/walker.glb'], ['walker_low', 'assets/actors/walker_low.glb'], ...propList.map(p => [p, 'assets/props/' + p + '.glb'] as [string, string])]
  let n = 0
  const out: Record<string, GLTF> = {}
  await Promise.all(jobs.map(async ([k, p]) => {
