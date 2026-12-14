@@ -1,16 +1,21 @@
 import {Client} from '@colyseus/sdk'
-import {initial,spawn,move,tick,action,near,interact,target,goal,places,machine,endings} from './sim'
+import {initial,spawn,move,tick,action,near,interact,target,goal,places,machine} from './sim'
+import {t} from './text/index'
 import {scene,load,events as viewEvents} from './view'
 import {draw} from './map'
 import {menuScene,approach} from './menu'
 import {parse} from './ui/markdown'
 import * as nav from './ui/nav'
-import {profiles,order,remember} from './render/quality'
+import {order,remember} from './render/quality'
 import {KEYS,migrate} from './store'
 import * as audio from './audio/engine'
 import * as ambience from './audio/ambience'
-import {normalize,next,BUSES,LABELS} from './audio/mix'
+import {normalize,BUSES} from './audio/mix'
 const $=id=>document.getElementById(id)
+// Feste Texte der Seite: data-t (Inhalt), data-t-label (aria-label), data-t-hint (Platzhalter)
+for(const e of document.querySelectorAll<HTMLElement>('[data-t]'))e.textContent=t(e.dataset.t)
+for(const e of document.querySelectorAll<HTMLElement>('[data-t-label]'))e.setAttribute('aria-label',t(e.dataset.tLabel))
+for(const e of document.querySelectorAll<HTMLInputElement>('[data-t-hint]'))e.placeholder=t(e.dataset.tHint)
 try{migrate(localStorage)}catch{} // alte Spielstände (gig.*) einmalig übernehmen
 const saveKey=KEYS.save
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}}
@@ -37,31 +42,31 @@ const menu=menuScene()
 let booting=null,progress=''
 function boot(){
  return booting||=(async()=>{
-  await load((n,total)=>{progress='Grayford   /   '+n+' von '+total;if(busy)$('error').textContent=progress})
+  await load((n,total)=>{progress=t('load.progress',{n,total});if(busy)$('error').textContent=progress})
   view=scene();viewEvents.step.push(ambience.walkerStep);viewEvents.flash.push(k=>{if(active)ambience.thunder(k)}) // Blitze im Menü donnern nicht ins nächste Spiel
   document.body.classList.add('live')
  })().catch(e=>{booting=null;throw e})
 }
 boot().catch(e=>console.warn('Menü-Szene nicht verfügbar:',e))
 function saved(){const v=read(saveKey);return v?.s?.players?.solo&&Number.isFinite(v.yaw)?v:null}
-function refresh(){const v=saved();$('resume').hidden=!v;if(v)$('resumeInfo').textContent='Grayford · '+Math.floor((v.s.time||0)/60)+' min'}
+function refresh(){const v=saved();$('resume').hidden=!v;if(v)$('resumeInfo').textContent=t('menu.resume.info',{min:Math.floor((v.s.time||0)/60)})}
 refresh()
 const first=()=>nav.items($('menu'))[0]?.focus()
 first()
 function save(){
- if(!room&&active&&id==='solo')if(!put(saveKey,{s,yaw,pitch}))$('mode').textContent='Speichern nicht möglich'
+ if(!room&&active&&id==='solo')if(!put(saveKey,{s,yaw,pitch}))$('mode').textContent=t('save.failed')
 }
 async function poll(){
  if(active)return
  try{
   const rooms=await (await fetch('/rooms',{signal:AbortSignal.timeout(3500)})).json()
-  $('status').textContent='● LAN ONLINE'
+  $('status').textContent=t('net.online')
   $('list').replaceChildren()
-  if(!rooms.length)$('list').textContent='Noch kein Raum geöffnet.'
+  if(!rooms.length)$('list').textContent=t('rooms.none')
   for(const r of rooms){
-   const b=document.createElement('button');b.textContent=r.leader+' · '+r.n+'/8'+(r.done?' · Beendet':' →');b.disabled=r.n>=8||r.done;b.onclick=()=>start(r.id);$('list').append(b)
+   const b=document.createElement('button');b.textContent=t(r.done?'rooms.entry.done':'rooms.entry',{leader:r.leader,n:r.n});b.disabled=r.n>=8||r.done;b.onclick=()=>start(r.id);$('list').append(b)
   }
- }catch{$('status').textContent='LAN OFFLINE';$('list').textContent='Server nicht erreichbar.'}
+ }catch{$('status').textContent=t('net.offline');$('list').textContent=t('rooms.unreachable')}
 }
 poll();setInterval(poll,3200)
 // Fenster: Der Fokus wandert hinein und beim Schließen zurück zum Auslöser. back = wohin „Zurück“/Esc führt (sonst nur schließen).
@@ -83,7 +88,7 @@ function show(k,tag,title,text,choices,back=null){
 }
 function settings(){
  const back=active?pause:null
- show('settings','ECHOFALL   /   OPTIONEN','Einstellungen','',[['Zurück',back]],back)
+ show('settings',t('settings.tag'),t('settings.title'),'',[[t('back'),back]],back)
  const box=$('text');box.className='rows'
  const keep=()=>put(saveKey+'.options',opt)
  const head=t=>{const h=document.createElement('h4');h.textContent=t;box.append(h)}
@@ -104,26 +109,26 @@ function settings(){
   }
   row(name,g,note)
  }
- head('GRAFIK')
+ head(t('settings.graphics'))
  const now=view?.profile||read(KEYS.graphics)||'hoch'
- pick('Qualität',order.map(k=>[k,profiles[k].name]),now,k=>{remember(k);apply.hidden=k===now},'Wirkt nach dem Neuladen. Der Solo-Spielstand bleibt erhalten.')
- head('TON')
- for(const k of ['master',...BUSES])range(LABELS[k],0,100,5,Math.round(opt.volumes[k]*100),v=>v+' %',v=>{opt.volumes[k]=v/100;audio.volumes(opt.volumes)})
- head('BEDIENUNG')
- range('Mausempfindlichkeit',.5,4,.25,opt.sense,v=>v.toFixed(2).replace('.',','),v=>{opt.sense=v})
- head('DARSTELLUNG')
- pick('Untertitel',[['normal','Normal'],['big','Groß']],opt.subs==='big'?'big':'normal',k=>{opt.subs=k;look()})
- pick('Bewegung',[['system','Wie System'],['reduced','Reduziert']],opt.motion==='reduced'?'reduced':'system',k=>{opt.motion=k;look()},'Reduziert: kein Flackern, keine Kamerafahrt im Menü, kurze Übergänge.')
+ pick(t('settings.quality'),order.map(k=>[k,t('quality.'+k)]),now,k=>{remember(k);apply.hidden=k===now},t('settings.quality.note'))
+ head(t('settings.sound'))
+ for(const k of ['master',...BUSES])range(t('volume.'+k),0,100,5,Math.round(opt.volumes[k]*100),v=>t('percent',{v}),v=>{opt.volumes[k]=v/100;audio.volumes(opt.volumes)})
+ head(t('settings.controls'))
+ range(t('settings.sense'),.5,4,.25,opt.sense,v=>v.toFixed(2).replace('.',t('decimal')),v=>{opt.sense=v})
+ head(t('settings.display'))
+ pick(t('settings.subs'),[['normal',t('settings.subs.normal')],['big',t('settings.subs.big')]],opt.subs==='big'?'big':'normal',k=>{opt.subs=k;look()})
+ pick(t('settings.motion'),[['system',t('settings.motion.system')],['reduced',t('settings.motion.reduced')]],opt.motion==='reduced'?'reduced':'system',k=>{opt.motion=k;look()},t('settings.motion.note'))
  // Neues Grafikprofil gilt erst nach dem Neuladen; ein ?q= in der Adresse würde die Wahl sonst überstimmen
- const apply=document.createElement('button');apply.textContent='Neu laden und anwenden';apply.hidden=true
+ const apply=document.createElement('button');apply.textContent=t('settings.apply');apply.hidden=true
  apply.onclick=()=>{save();const u=new URL(location.href);u.searchParams.delete('q');location.href=u.href};$('choices').prepend(apply)
  nav.items(box)[0]?.focus()
 }
 async function credits(){
- show('credits','ECHOFALL   /   CREDITS','Credits','Lade …',[['Zurück']])
+ show('credits',t('credits.tag'),t('credits.title'),t('credits.loading'),[[t('back')]])
  let blocks
  try{const r=await fetch('CREDITS.md');if(!r.ok)throw new Error(String(r.status));blocks=parse(await r.text())}
- catch{if(panel==='credits')$('text').textContent='Die Credits konnten nicht geladen werden.';return}
+ catch{if(panel==='credits')$('text').textContent=t('credits.failed');return}
  if(panel!=='credits')return
  const box=$('text');box.className='doc';box.replaceChildren()
  // Text kommt immer als Textknoten ins Dokument, nie als Markup
@@ -140,12 +145,12 @@ $('settings').onclick=settings;$('credits').onclick=credits
 $('start').onmouseover=$('choices').onmouseover=e=>(e.target as HTMLElement).closest?.('button')?.focus()
 $('lan').onclick=()=>{$('start').hidden=true;$('rooms').hidden=false;poll();$('name').focus()}
 $('back').onclick=()=>{$('start').hidden=false;$('rooms').hidden=true;$('lan').focus()}
-$('solo').onclick=()=>saved()?show('confirm','SOLO','Neu beginnen?','Der bisherige Solo-Spielstand wird ersetzt.',[['Neue Geschichte',()=>start('')],['Abbrechen']]):start('')
+$('solo').onclick=()=>saved()?show('confirm',t('confirm.tag'),t('confirm.title'),t('confirm.text'),[[t('menu.new'),()=>start('')],[t('cancel')]]):start('')
 $('resume').onclick=()=>start('',saved())
 $('create').onclick=()=>start('+')
 function stopIntro(){
  intro=0;$('intro').hidden=true;$('hud').hidden=false
- radio('Marcus','Elena hat Emma zuletzt gesehen. Geh zu ihr und drück E.')
+ radio('marcus','line.marcus.find_elena')
 }
 $('skip').onclick=stopIntro
 function exit(){
@@ -155,17 +160,19 @@ function exit(){
 }
 function pause(){
  if(s.done)return finish()
- show('pause',room?'LAN   /   Die Welt läuft weiter':'SOLO   /   PAUSE','Letztes Signal','WASD laufen · Umschalt sprinten · Maus oder Pfeile umsehen · E interagieren · Q Impuls · H heilen · M Karte · J Journal',[
- ['Weiterspielen'],['Einstellungen',settings],[room?'Raum verlassen':'Speichern und beenden',exit]])
+ show('pause',room?t('pause.tag.coop'):t('pause.tag.solo'),t('chapter.01.title'),t('pause.help'),[
+ [t('pause.resume')],[t('settings.title'),settings],[room?t('pause.leave'):t('pause.quit'),exit]])
 }
 $('exit').onclick=pause
-function radio(who,line){
- $('speaker').textContent=who.toUpperCase()+'   /   FUNK';$('line').textContent=line;$('radio').hidden=false
+// who und key sind IDs: Sprecher aus who.*, Zeile aus line.* (dieselbe ID bekommt später die Tonaufnahme)
+function radio(who,key){
+ const line=t(key)
+ $('speaker').textContent=t('radio.tag',{who:t('who.'+who).toUpperCase()});$('line').textContent=line;$('radio').hidden=false
  radEnd=performance.now()+Math.max(6200,line.length*72);audio.play('ui.radio',{bus:'voice'})
 }
 async function start(code,v=null){
  if(busy||active)return
- busy=true;$('error').textContent=progress||'Grayford wird geladen …'
+ busy=true;$('error').textContent=progress||t('load.start')
  try{
  audio.start(opt.volumes);audio.hush(false);const sounds=ambience.init();await boot()
  await sounds // sonst gingen die ersten Klänge (Funk, Tor) verloren, wenn die Grafik schon im Cache liegt
@@ -177,7 +184,7 @@ async function start(code,v=null){
   r.onMessage('frame',f=>{if(room===r)s=f})
   r.onDrop(()=>{if(room===r)disconnected=true})
   r.onReconnect(()=>{if(room===r)disconnected=false})
-  r.onLeave(()=>{if(room===r){exit();$('error').textContent='Raum verlassen.'}})
+  r.onLeave(()=>{if(room===r){exit();$('error').textContent=t('rooms.left')}})
  }
  s.players[id]??=spawn()
  previous={...s,hp:s.players[id].hp,hits:s.players[id].hits}
@@ -187,9 +194,9 @@ async function start(code,v=null){
  if(s.done)finish()
  else if(!v&&!room){
   intro=.001;lastIntro=0;sceneLine=0;$('intro').hidden=false;$('hud').hidden=true
- }else if(!v)radio('Marcus','Das war Emmas Stimme. Elena wartet unter der Laterne.')
+ }else if(!v)radio('marcus','line.marcus.coop_start')
  save()
- }catch(e){exit();$('error').textContent='Start fehlgeschlagen · '+e.message;console.error(e)}
+ }catch(e){exit();$('error').textContent=t('start.failed',{reason:e.message});console.error(e)}
  finally{busy=false;leaveAt=0;document.body.classList.remove('leaving')}
 }
 // Übergang ins Spiel: Das Menü weicht, die Kamera fährt an Jonas heran, kurz vor ihm wird es schwarz.
@@ -203,43 +210,43 @@ async function leaveMenu(){
 }
 function send(cmd){if(room){if(!disconnected)room.send('use',cmd)}else if(interact(s,id,cmd))save()}
 function dialogue(){
- const first='Jonas, die Schule läuft voll Wasser. Im Depot liegt noch eine Zelle. Sie reicht für die Pumpen oder für das Archiv mit Emmas Funkspruch.'
- const detail='Am Westgleis steht der letzte Zug. Vielleicht ist noch Reserve im Wartebereich. Die Maschine reagiert auf Nähe. Q friert sie kurz ein, solange du genug Energie hast.'
- show('talk','ELENA VOSS   /   SANITÄTERIN','„Du hast sie auch gehört?“',s.met?detail:first,s.met?[['Verstanden']]:[
- ['Gib mir den Zugang zum Depot.',()=>send('accept')],['Gibt es keine andere Möglichkeit?',()=>show('talk','ELENA VOSS   /   WESTGLEIS','Ein zweiter Weg',detail,[['Ich suche die Reserve.',()=>send('accept')],['Zurück',dialogue]])],['Später']])
+ const first=t('line.elena.talk_first')
+ const detail=t('line.elena.talk_detail')
+ show('talk',t('talk.elena.tag'),t('talk.elena.title'),s.met?detail:first,s.met?[[t('talk.elena.ok')]]:[
+ [t('talk.elena.accept'),()=>send('accept')],[t('talk.elena.other'),()=>show('talk',t('talk.elena.tag2'),t('talk.elena.title2'),detail,[[t('talk.elena.accept2'),()=>send('accept')],[t('back'),dialogue]])],[t('later')]])
 }
 function grid(){
- if(!s.owner)return radio('Elena','Erst die Zelle aus Depot 07. Das liegt nördlich von mir.')
+ if(!s.owner)return radio('elena','line.elena.cell_first')
  if(s.grid)return
- const options=s.spare?[['Beide Leitungen versorgen',()=>send('both')]]:[]
- show('grid','SCHALTWARTE   /   '+(s.spare?'02':'01')+' ZELLEN','Wohin mit dem Strom?',(room?'Die erste Wahl im Team gilt für alle. ':'')+'Nach dem Einschalten ist der Stromkreis versiegelt. '+(!s.spare?'Vielleicht liegt am Gütergleis noch eine Reservezelle.':''),[
- ...options,['Archiv · Emmas Signal retten',()=>send('archive')],['Pumpen · Die Schule retten',()=>send('water')],['Weiter erkunden']])
+ const options=s.spare?[[t('grid.both'),()=>send('both')]]:[]
+ show('grid',t('grid.tag',{n:s.spare?'02':'01'}),t('grid.title'),[room&&t('grid.team'),t('grid.sealed'),!s.spare&&t('grid.hint')].filter(Boolean).join(' '),[
+ ...options,[t('grid.archive'),()=>send('archive')],[t('grid.water'),()=>send('water')],[t('grid.later')]])
 }
 function use(){
  const k=near(s,s.players[id])
  if(k==='elena')return dialogue()
  if(k==='grid')return grid()
- if(k==='tower'&&!s.grid)return radio('Marcus','Schalte zuerst den Strom an der Schaltwarte im Nordosten ein.')
- if(k==='gate'&&!s.met)return radio('Marcus','Elena hat den Zugang. Du findest sie südlich vom Depot.')
+ if(k==='tower'&&!s.grid)return radio('marcus','line.marcus.power_first')
+ if(k==='gate'&&!s.met)return radio('marcus','line.marcus.ask_elena')
  if(k)send(k)
 }
 function finish(){
- const [title,line]=endings[s.grid]
+ const title=t('ending.'+s.grid+'.title'),line=t('ending.'+s.grid+'.text')
  const trophies=Number(s.tape)+Number(s.note)
- show('end','KAPITEL 01   /   ABGESCHLOSSEN',title,line+'\n\n'+trophies+' von 2 Spuren · '+Math.floor(s.time/60)+' min '+Math.floor(s.time%60)+' s · '+s.players[id].hits+' Rettungen\n\nNächste Spur   /   Blackwood Forest', [['Zum Hauptmenü',exit]])
+ show('end',t('end.tag'),title,line+'\n\n'+t('end.stats',{found:trophies,min:Math.floor(s.time/60),sec:Math.floor(s.time%60),hits:s.players[id].hits})+'\n\n'+t('end.next'),[[t('end.menu'),exit]])
 }
 function map(){
- show('map','M   /   GRAYFORD','Sektor 07','Gold · Ziel     Rot · Maschine     Grün · Du     Blau · Team',[['Zurück']])
+ show('map',t('map.tag'),t('map.title'),t('map.legend'),[[t('back')]])
  const c=document.createElement('canvas');c.width=c.height=640;$('text').prepend(c);draw(c,s,id,yaw,true)
 }
 function journal(){
- const notes=['Jonas Falk  /  2. Februar 2048','Emmas Stimme kam aus einem stillgelegten Zug. Warum heute?',goal(s)+' · '+places[target(s)][2]]
- if(s.met)notes.push('Elena hat Depot 07 freigegeben. Am Westgleis könnte eine zweite Zelle liegen.')
- if(s.note)notes.push('Zug 46 · Eintrag 04:17  /  Emma stieg an der Schule aus. Ihr Gepäck fuhr weiter.')
- if(s.tape)notes.push('Band 7 · „Papa, glaub der Stimme nicht, wenn sie zweimal ruft.“')
- if(s.grid)notes.push('Versorgung · '+({both:'Archiv und Schule',water:'Schule',archive:'Archiv'}[s.grid]))
- if(room)notes.push('Team · '+Object.values(s.players).map(p=>p.name).join(' / '))
- show('journal','J   /   '+(Number(s.note)+Number(s.tape))+' VON 2 SPUREN','Feldjournal',notes.join('\n\n'),[['Zurück'],['Karte',map]])
+ const notes=[t('journal.head'),t('journal.start'),t(goal(s))+' · '+t('place.'+target(s))]
+ if(s.met)notes.push(t('journal.met'))
+ if(s.note)notes.push(t('journal.note'))
+ if(s.tape)notes.push(t('journal.tape'))
+ if(s.grid)notes.push(t('journal.grid',{what:t('journal.grid.'+s.grid)}))
+ if(room)notes.push(t('journal.team',{names:Object.values(s.players).map(p=>p.name).join(' / ')}))
+ show('journal',t('journal.tag',{found:Number(s.note)+Number(s.tape)}),t('journal.title'),notes.join('\n\n'),[[t('back')],[t('journal.map'),map]])
 }
 $('map').onclick=map;$('journal').onclick=journal
 // Zurück: Zwischensequenz überspringen, Fenster schließen, im Menü eine Ebene hoch, im Spiel pausieren
@@ -273,7 +280,7 @@ onkeydown=e=>{
  if(e.code==='KeyH')send('aid')
  if(e.code==='KeyQ'||e.code==='KeyG'){
   const p=s.players[id],m=machine(s)
-  if(p.energy<50||Math.hypot(p.x-m[0],p.z-m[1])>=12)return radio('System',p.energy<50?'Impuls braucht 50 Energie.':'Maschine außerhalb der Reichweite von 12 Metern.')
+  if(p.energy<50||Math.hypot(p.x-m[0],p.z-m[1])>=12)return radio('system',p.energy<50?'line.system.no_energy':'line.system.out_of_range')
   send('pulse');view?.arms?.pulse()
  }
 }
@@ -293,16 +300,16 @@ setInterval(()=>{if(active&&room&&!disconnected)room.send('move',input())},50)
 function events(p){
  if(s.done&&panel!=='end')return finish()
  if(panel==='grid'&&s.grid||panel==='talk'&&s.met&&!previous.met)closePanel()
- if(s.met&&!previous.met)radio('Elena','Tor freigegeben. Bleib von der Maschine weg. Q stoppt sie für fünf Sekunden.')
- if(s.open&&!previous.open){audio.play('world.gate');radio('Marcus','Da drin ist ein altes Tonband. Rechts hinten. Nimm es mit, wenn du kannst.')}
- if(s.owner&&!previous.owner)radio('Elena','Zelle gesichert. Schaltwarte im Nordosten. Mit M siehst du die Karte.')
- if(s.note&&!previous.note)radio('Marcus','Laut Fahrtenbuch stieg Emma an der Schule aus. Ihr Gepäck fuhr weiter.')
- if(s.tape&&!previous.tape)radio('Emma','Papa, glaub der Stimme nicht, wenn sie zweimal ruft.')
- if(s.spare&&!previous.spare)radio('Elena','Eine zweite Zelle! Wir können beide Leitungen versorgen.')
- if(s.grid&&!previous.grid)radio('Marcus','Der Mast im Südosten ist online. Sende das Signal.')
+ if(s.met&&!previous.met)radio('elena','line.elena.gate_open')
+ if(s.open&&!previous.open){audio.play('world.gate');radio('marcus','line.marcus.tape_hint')}
+ if(s.owner&&!previous.owner)radio('elena','line.elena.cell_taken')
+ if(s.note&&!previous.note)radio('marcus','line.marcus.logbook')
+ if(s.tape&&!previous.tape)radio('emma','line.emma.tape')
+ if(s.spare&&!previous.spare)radio('elena','line.elena.spare')
+ if(s.grid&&!previous.grid)radio('marcus','line.marcus.tower')
  if(s.freeze&&!previous.freeze)audio.play('echo.pulse')
  if(p.hp<previous.hp)audio.play('player.hit')
- if(p.hits>previous.hits)radio('Elena','Ich habe dich zurück zum Bahnhof gebracht. Die Zellen sind sicher.')
+ if(p.hits>previous.hits)radio('elena','line.elena.rescued')
  previous={...s,hp:p.hp,hits:p.hits}
 }
 let last=0,lastIntro=0
@@ -329,8 +336,8 @@ function animate(ms){
   const n=intro<4.2?1:2
   if(sceneLine!==n){
    sceneLine=n
-   const line=n===1?'Papa? Wenn du das hörst … ich bin schon auf der anderen Seite.':'Jonas, dieser Zug steht seit November still. Woher kommt das Signal?'
-   $('subtitle').textContent=(n===1?'EMMA    /    ':'MARCUS    /    ')+line
+   const who=n===1?'emma':'marcus'
+   $('subtitle').textContent=t('intro.tag',{who:t('who.'+who).toUpperCase(),line:t('intro.'+who)})
   }
   view(s,id,0,0,ms/1000,false,intro)
   intro+=Math.min(.5,(ms-(lastIntro||ms))/1000);lastIntro=ms
@@ -344,16 +351,16 @@ function animate(ms){
  if(panel==='end')return
  if(panel&&!room&&panel!=='map')return
  if(walking&&ms-lastStep>(i.run?265:445)){audio.play('player.step',{gain:i.run?.9:.6,vary:.12});lastStep=ms}
- const [x,z,name]=places[target(s)],dist=Math.hypot(p.x-x,p.z-z),bearing=Math.atan2(x-p.x,p.z-z)+yaw
+ const [x,z]=places[target(s)],name=t('place.'+target(s)),dist=Math.hypot(p.x-x,p.z-z),bearing=Math.atan2(x-p.x,p.z-z)+yaw
  const degrees=Math.atan2(Math.sin(bearing),Math.cos(bearing))*180/Math.PI
- $('direction').textContent=Math.abs(degrees)<12?'◆  VORAUS':(degrees<0?'◀  LINKS':'RECHTS  ▶')+'   '+Math.round(Math.abs(degrees))+'°'
- $('mode').textContent=room?'KOOP   /   '+room.roomId:'01   /   GRAYFORD'
- $('goal').textContent=goal(s);$('range').textContent=name+'   /   '+Math.ceil(dist)+' m'
+ $('direction').textContent=Math.abs(degrees)<12?t('hud.ahead'):t(degrees<0?'hud.left':'hud.right',{deg:Math.round(Math.abs(degrees))})
+ $('mode').textContent=room?t('hud.mode.coop',{room:room.roomId}):t('hud.mode.solo')
+ $('goal').textContent=t(goal(s));$('range').textContent=t('hud.range',{name,m:Math.ceil(dist)})
  const a=action(s,p),[mx,mz]=machine(s)
- $('prompt').textContent=a?'E   /   '+a:s.freeze?'Impuls   ·   '+Math.ceil(s.freeze)+' s':Math.hypot(mx-p.x,mz-p.z)<7?'Q   /   Impuls':s.time<10&&ms>radEnd?'WASD   /   Bewegen     ·     Klick   /   Umsehen':''
- $('people').textContent=disconnected?'VERBINDE …':room?Object.keys(s.players).length+' / 8 IM RAUM':'SOLO'
- $('hp').textContent='VITAL   '+p.hp;$('life').value=p.hp;$('power').textContent='ECHO   '+Math.floor(p.energy);$('energy').value=p.energy
- $('items').textContent='H  + '+p.aid+'   /   ZELLEN  '+(s.grid?0:Number(!!s.owner)+Number(s.spare))
+ $('prompt').textContent=a?t('hud.use',{what:t(a)}):s.freeze?t('hud.frozen',{s:Math.ceil(s.freeze)}):Math.hypot(mx-p.x,mz-p.z)<7?t('hud.pulse'):s.time<10&&ms>radEnd?t('hud.move'):''
+ $('people').textContent=disconnected?t('net.connecting'):room?t('hud.people',{n:Object.keys(s.players).length}):t('hud.solo')
+ $('hp').textContent=t('hud.hp',{n:p.hp});$('life').value=p.hp;$('power').textContent=t('hud.energy',{n:Math.floor(p.energy)});$('energy').value=p.energy
+ $('items').textContent=t('hud.items',{aid:p.aid,cells:s.grid?0:Number(!!s.owner)+Number(s.spare)})
  $('hud').classList.toggle('hit',p.cool>1&&p.hp<100)
  if(ms>radEnd)$('radio').hidden=true
  draw($('radar'),s,id,yaw)

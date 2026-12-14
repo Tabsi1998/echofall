@@ -2,6 +2,7 @@
 
 ## [Unreleased] – 0.4.0 „Erster Eindruck“
 ### Neu
+- Alle sichtbaren Texte liegen in `src/text/de.ts` (185 Schlüssel). Im Code stehen nur noch Schlüssel; Englisch lässt sich als zweite Datei ergänzen. Gesprochene Zeilen haben eine feste ID für die spätere Tonaufnahme.
 - Hauptmenü neu: Fortsetzen (mit Spielzeit), Neue Geschichte, Koop, Einstellungen, Credits. Einträge erscheinen gestaffelt, die Auswahl gleitet mit Markierung.
 - Bedienung komplett ohne Maus: Pfeiltasten, Enter, Esc; Gamepad mit Steuerkreuz/Stick, A, B und Start (Pause).
 - Einstellungen als eigenes Fenster: Grafikqualität, Lautstärke je Kanal als Regler, Mausempfindlichkeit, Untertitelgröße, reduzierte Bewegung.

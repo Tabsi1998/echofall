@@ -1,4 +1,5 @@
 import {places,visible,machine,target,walls,props,tracks} from './sim'
+import {t} from './text/index'
 export function draw(canvas,s,id,yaw,full=false){
  const c=canvas.getContext('2d'),p=s.players[id],w=canvas.width,half=w/2,k=w/(full?98:52)
  c.clearRect(0,0,w,w);c.save();c.translate(half,half)
@@ -12,13 +13,13 @@ export function draw(canvas,s,id,yaw,full=false){
  for(const [x,z,a,b] of [...walls,...props])rect(x,z,a,b,'#657985')
  function dot(x,z,r,color){c.beginPath();c.arc(x*k,z*k,r,0,Math.PI*2);c.fillStyle=color;c.fill()}
  const [mx,mz]=machine(s);dot(mx,mz,k*3.3,'#fc64412d');dot(mx,mz,6,s.freeze?'#8ffeff':'#ff634e')
- for(const [key,[x,z,name]] of Object.entries(places) as any){
+ for(const [key,[x,z]] of Object.entries(places) as any){
   const main=key===target(s)
   if(!visible(s,key)||(!main&&!full))continue
   if(key==='cell'&&!s.open)continue
   const color=main?'#ffbf56':'#c3dbe1'
   dot(x,z,main?8:4,color)
-  if(full){c.font='bold 17px Arial';c.fillStyle=color;c.textAlign=x>10?'right':'left';c.fillText(name,x*k+(x>10?-11:10),z*k+5)}
+  if(full){c.font='bold 17px Arial';c.fillStyle=color;c.textAlign=x>10?'right':'left';c.fillText(t('place.'+key),x*k+(x>10?-11:10),z*k+5)}
  }
  for(const q of Object.values(s.players) as any[])if(q!==p)dot(q.x,q.z,6,'#89e9ff')
  c.translate(p.x*k,p.z*k);c.rotate(-yaw);c.fillStyle='#81ffcf';c.beginPath();c.moveTo(0,-12);c.lineTo(9,8);c.lineTo(0,5);c.lineTo(-9,8);c.fill();c.restore()

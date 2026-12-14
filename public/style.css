@@ -56,3 +56,5 @@ body.bigsubs #radio{font-size:19px;width:min(620px,72vw)}body.bigsubs #intro p{f
 body.calm *,body.calm *::before,body.calm *::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
 @media(max-width:720px),(max-height:540px){#hint{display:none}#start button{padding:7px 12px 7px 16px;font-size:16px}.rows{grid-template-columns:1fr}.rows small{grid-column:1}}
+/* Texte kommen aus src/text: u trägt nur den Text eines Knopfes, Zeilenumbrüche im Anreißer bleiben erhalten */
+u{text-decoration:none}main p{white-space:pre-line}
