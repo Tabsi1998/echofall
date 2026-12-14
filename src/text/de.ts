@@ -119,6 +119,7 @@ export default {
  "line.system.out_of_range": "Maschine außerhalb der Reichweite von 12 Metern.",
 
  "load.progress": "Grayford   /   {n} von {total}",
+ "load.textures": "Texturen {n} / {total}",
  "load.start": "Grayford wird geladen …",
 
  "map.legend": "Gold · Ziel     Rot · Maschine     Grün · Du     Blau · Team",

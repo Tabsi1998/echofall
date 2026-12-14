@@ -1,6 +1,9 @@
 # Changelog
 
 ## [Unreleased] – 0.4.0 „Erster Eindruck“
+### Behoben
+- Weiße Welt bei langsamer Leitung: Das Spiel wartet jetzt, bis alle Texturen geladen sind, und zeigt den Fortschritt.
+
 ### Neu
 - Springen mit der Leertaste. Vom Bahnsteig kommt man jetzt überall ins Gleisfeld hinunter (man fällt), zurück geht es mit einem Sprung an der Kante oder über die Rampe.
 - Bahnhofsgebäude mit Tiefe statt glatter Wand: Fenster sitzen in Laibungen mit Steingewänden und Sohlbänken, dazu Sockel, Gesimse mit Zahnschnitt, Lisenen, Eckquader, Sparrenköpfe, Dachrinnen, Fallrohre und Kamine. Fenster jetzt auch zur Hofseite und in den Giebeln.
