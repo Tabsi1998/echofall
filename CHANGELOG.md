@@ -2,6 +2,8 @@
 
 ## [Unreleased] – 0.4.0 „Erster Eindruck“
 ### Neu
+- Menü-Ton: erste eigene Musikstimmung in d-Moll (dunkle Fläche, tiefe Schläge, Klavier-Thema), dazu Regen und Gewitter wie im Spiel, Funkstörungen als Emmas Signal und Töne beim Wählen, Bestätigen und Zurück. Startet nach der ersten Eingabe, blendet beim Spielstart aus. Alles über die Regler Musik, Umgebung, Stimmen und Effekte steuerbar.
+- `tools/audio/build_menu.py` erzeugt Musik, Menü-Töne und Funkstörungen rechnerisch (keine fremden Aufnahmen).
 - Alle sichtbaren Texte liegen in `src/text/de.ts` (185 Schlüssel). Im Code stehen nur noch Schlüssel; Englisch lässt sich als zweite Datei ergänzen. Gesprochene Zeilen haben eine feste ID für die spätere Tonaufnahme.
 - Hauptmenü neu: Fortsetzen (mit Spielzeit), Neue Geschichte, Koop, Einstellungen, Credits. Einträge erscheinen gestaffelt, die Auswahl gleitet mit Markierung.
 - Bedienung komplett ohne Maus: Pfeiltasten, Enter, Esc; Gamepad mit Steuerkreuz/Stick, A, B und Start (Pause).
