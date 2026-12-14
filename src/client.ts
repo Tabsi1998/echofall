@@ -198,7 +198,7 @@ async function start(code,v=null){
   const r=room=await(code==='+'?client.create('grayford02',{name:opt.name}):client.joinById(code,{name:opt.name}))
   id=r.sessionId
   r.onMessage('frame',f=>{if(room===r)s=f})
-  r.onDrop(()=>{if(room===r)disconnected=true})
+  r.onDrop(()=>{if(room===r){disconnected=true;endAsk();dropHold()}}) // ohne Verbindung käme kein Befehl mehr an
   r.onReconnect(()=>{if(room===r)disconnected=false})
   r.onLeave(()=>{if(room===r){exit();$('error').textContent=t('rooms.left')}})
  }
@@ -322,7 +322,7 @@ onkeydown=e=>{
 }
 // Leertaste springt: im Spiel darf sie keinen Knopf auslösen, der noch den Fokus hat
 onkeyup=e=>{keys.delete(e.code);if(e.code==='Space'&&active&&!panel)e.preventDefault()}
-onblur=()=>{keys.clear();drag=false;save()}
+onblur=()=>{keys.clear();dropHold();drag=false;save()}
 addEventListener('pagehide',save)
 onmousedown=e=>{if(active&&!intro&&!panel&&e.target.tagName==='CANVAS'){drag=true;e.target.requestPointerLock?.()?.catch(()=>{})}}
 onmouseup=()=>drag=false
