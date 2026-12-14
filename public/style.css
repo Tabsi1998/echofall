@@ -69,3 +69,5 @@ u{text-decoration:none}main p{white-space:pre-line}
 #found label{color:var(--ice)}#foundTitle{display:block;font:20px Anton;margin:2px 0}#foundText{margin:4px 0 8px;font-size:14px;line-height:1.45}
 @keyframes slide{from{opacity:0;transform:translateX(26px)}}@keyframes askin{from{opacity:0;transform:translate(-50%,12px)}}
 @media(max-width:720px),(max-height:540px){#ask{bottom:20vh;width:92vw}#found{top:14vh;width:60vw}}
+/* Treffer: roter Rand auf der Seite des Schützen, Stärke --hurt setzt client.ts je Bild */
+#hud::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 75% 110% at var(--hx,50%) 50%,transparent 42%,#d3261aa8 100%);opacity:var(--hurt,0)}

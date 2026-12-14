@@ -2,6 +2,7 @@
 
 ## [Unreleased] – 0.4.0 „Erster Eindruck“
 ### Behoben
+- Wächter lief bei Jagd und Suche durch Requisiten, auf der Patrouille schnitt er die Ecke der abgestellten Wagen (#86). Er bewegt sich jetzt mit Kollision (Radius 1,3 m) und findet über ein Laufgitter um Wagen herum.
 - Weiße Welt bei langsamer Leitung: Das Spiel wartet jetzt, bis alle Texturen geladen sind, und zeigt den Fortschritt.
 
 ### Neu
@@ -13,6 +14,11 @@
 - Nach dem Senden am Mast sieht und hört man kurz das Signal, dann erst kommt das Ende.
 - Eigene Klänge für Halten, Zelle, Schalter, Senden und Fundstück aus `tools/audio/build_interact.py` (rechnerisch erzeugt).
 - Rundgang-Test `tests/tour.cjs` spielt Kapitel 01 jetzt bis zum Ende und meldet Fehler mit Exit-Code; Logiktests in `tests/live.test.mjs`.
+- Der Wächter kämpft mit Waffe statt hinzulaufen (#90): Sieht er dich (Sichtlinie, Wände, Wagen und Stützen decken), dreht er sich zu dir, warnt 0,8 s lang (Sensor glüht rot, roter Zielstrahl, ansteigender Ton) und feuert eine Salve aus vier Schüssen mit Mündungsfeuer und Leuchtspur. Treffer hängen von Abstand und Bewegung ab, hinter Deckung trifft nichts; Kugeln schlagen mit Funken, Staub und Klang in Wagen, Wänden und Boden ein. Er hält 8–14 m Abstand, weicht zurück, wenn man ihm zu nahe kommt, und rückt nur ohne Sichtlinie nach. Getreten wird nur, wer ihm direkt vor die Füße läuft.
+- Treffer-Rückmeldung: roter Rand auf der Seite des Schützen, kurzer Ruck der Kamera, Treffer-Ton; Vorbeiflug knapp am Kopf ist hörbar. Marcus erklärt beim ersten Mal per Funk, was die rote Warnung bedeutet.
+- Nach dem Ausschalten 4 s Schutz am Startpunkt, damit man nicht sofort wieder unter Beschuss steht.
+- Eigene Kampfklänge (Schuss in drei Varianten, Warnton, Einschläge, Vorbeiflug), rechnerisch erzeugt mit `tools/audio/build_combat.py`.
+- `tests/fight_check.cjs`: Begegnung als Video mit Bildern (Warnung, Salve, Deckung, Treffer, Impuls), aus eigener Sicht und von der Seite mit Testfigur (`ECHODEV.decoy`).
 - Springen mit der Leertaste. Vom Bahnsteig kommt man jetzt überall ins Gleisfeld hinunter (man fällt), zurück geht es mit einem Sprung an der Kante oder über die Rampe.
 - Bahnhofsgebäude mit Tiefe statt glatter Wand: Fenster sitzen in Laibungen mit Steingewänden und Sohlbänken, dazu Sockel, Gesimse mit Zahnschnitt, Lisenen, Eckquader, Sparrenköpfe, Dachrinnen, Fallrohre und Kamine. Fenster jetzt auch zur Hofseite und in den Giebeln.
 - Bahnsteigdach aus echtem Wellblech (von unten sichtbar) mit gezackter Zierblende an der Traufe.

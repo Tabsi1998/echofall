@@ -78,6 +78,10 @@ MIT-Lizenztext Rocketbox: siehe `assets-src/rocketbox/LICENSE.md` (wird bei Ausl
 | drip_1–4, amb_wire | eigene Arbeit, rechnerisch erzeugt (`tools/audio/build_steps.py`) | – | – | – | – |
 | int_hold, int_latch, int_switch, int_transmit, int_pickup | eigene Arbeit, rechnerisch erzeugt (`tools/audio/build_interact.py`) | – | – | 2026-12-15 | – |
 
+## Kampfklänge
+
+Eigene Arbeit, rechnerisch erzeugt mit `tools/audio/build_combat.py` (keine fremden Aufnahmen oder Samples): `walker_shot_1`–`3`, `walker_charge`, `bullet_impact_1`–`3`, `bullet_ground_1`–`2`, `bullet_pass_1`–`2`.
+
 ## Musik und Menü-Töne
 
 Eigene Arbeit, rechnerisch erzeugt mit `tools/audio/build_menu.py` (keine fremden Aufnahmen oder Samples): `music_menu_bed`, `music_menu_theme`, `ui_move`, `ui_ok`, `ui_back`, `radio_static_1`–`3`.

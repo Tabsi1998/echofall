@@ -64,13 +64,15 @@ const out=process.argv[2]||'tour';fs.mkdirSync(out,{recursive:true})
  await look(420);await p.waitForTimeout(400);await shot('07-blick-gleis')
  await hold('KeyW',1800);log.push('Am Gleis '+JSON.stringify(await state()))
  check((await state()).ask==='','Weggehen beendet das Gespräch')
- // Auf die Maschine warten, sie im Blick behalten, bei unter 11 m den ECHO-Impuls auslösen
+ // Auf die Maschine warten und sie im Blick behalten. Sie schießt aus 8–14 m und kommt mit Sichtlinie nicht näher (#90):
+ // sobald sie in Sichtweite ist, auf sie zugehen und unter 11 m den ECHO-Impuls auslösen
+ const face=()=>p.evaluate(()=>{const b=window.ECHODEV.botpos();window.ECHODEV.face(b[0],b[1])})
  st=await state()
- for(let i=0;i<120&&st.botDist>10.5;i++){await p.waitForTimeout(500);st=await state()
-  await p.evaluate(()=>{const b=window.ECHODEV.botpos();window.ECHODEV.face(b[0],b[1])})}
+ for(let i=0;i<120&&st.botDist>17;i++){await p.waitForTimeout(500);await face();st=await state()}
+ for(let i=0;i<60&&st.botDist>10.5;i++){for(let k=0;k<4;k++)await face();await hold('KeyW',250);st=await state()}
  log.push('Maschine nah '+JSON.stringify(st));await shot('08-maschine-nah')
  await p.keyboard.press('KeyQ');await p.waitForTimeout(900);await shot('09-impuls')
- st=await state();log.push('Nach Impuls '+JSON.stringify(st));check(st.freeze>0,'ECHO-Impuls friert die Maschine ein')
+ st=await state();log.push('Nach Impuls '+JSON.stringify(st));check(st.freeze>0,'ECHO-Impuls friert die Maschine ein');check(!st.hits,'Jonas wird am Wächter nicht ausgeschaltet')
  // Für die Stationen die Maschine fern im Süden festhalten
  await p.evaluate(()=>window.ECHODEV.bot(12.6,31,Math.PI))
  // Depot 07: Tor hochhalten
