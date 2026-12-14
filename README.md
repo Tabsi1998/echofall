@@ -37,4 +37,4 @@ WASD laufen · Shift rennen · Maus umsehen · E benutzen/sprechen · Q/G ECHO-I
 `src/render` Pipeline, Licht, Himmel, Profile · `src/world` Bahnhof, Natur, Atmosphäre, Ausstattung · `src/actors` Menschen, Wächter, Ego-Arme · `src/sim.ts` Spiellogik (Server und Client) · `tools/assets` Asset-Pipeline (Blender headless, Poly Haven) · `public/assets` fertige Modelle/Texturen
 
 ## Lizenzen
-Fremd-Assets und Bibliotheken: siehe [public/CREDITS.md](public/CREDITS.md) und `public/licenses/`. Eigener Code: alle Rechte vorbehalten (Lizenz noch nicht festgelegt).
+Erlaubt sind CC0, CC-BY und MIT, bei Ton zusätzlich lizenzfreie Spiel-Lizenzen (Details in `CLAUDE.md`). Fremd-Assets und Bibliotheken: siehe [public/CREDITS.md](public/CREDITS.md) und `public/licenses/`. Eigener Code: alle Rechte vorbehalten (Lizenz noch nicht festgelegt).

@@ -2,10 +2,13 @@
 
 ## [Unreleased] – 0.4.0 „Erster Eindruck“
 ### Neu
+- Lizenzregel für Ton erweitert (lizenzfreie Spiel-Lizenzen), CREDITS mit Abschnitten für Geräusche, Musik, Stimmen und Schriften
 - `scripts/local_check.py`: lokale Prüfung vor jedem Push (Build, Tests, Geheimnis-Suche)
 - Issue-Vorlagen (Fehler, Wunsch) und PR-Vorlage
 - `docs/LEISTUNG.md`: Messwerte aller Grafikprofile auf der RTX 5080 in 900p, 1440p und 4K
 - `tests/shots.cjs`: `GIG_SIZE` (Auflösung) und `GIG_UNCAP` (ohne Bildratenbegrenzung), Bildzeit in ms im Bericht
+### Behoben
+- CREDITS: Spalte „Art“ gefüllt; Schrift Anton (OFL) nachgetragen
 
 ## [0.3.0-dev] - 2026-12-14
 ### Neu
