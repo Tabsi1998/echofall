@@ -40,3 +40,16 @@ Erkenntnisse:
 | Niedrig | 31–40 |
 
 Quelle: Messung aus Meilenstein 1 auf dem früheren Rechner, übernommen aus dem Changelog. Mittel bis Ultra wurden dort nicht gemessen. Auf diesem PC ist nur die AMD-Onboard-Grafik des Ryzen als schwaches Gegenstück vorhanden; eine Messung darauf steht aus.
+
+## Hauptmenü (14.12.2026)
+
+Die Menü-Szene kostet etwa so viel wie das Spiel an derselben Stelle. Messung mit `GIG_UNCAP=1 node tests/menu_check.cjs`, RTX 5080, Durchschnitt über 4 s.
+
+| Profil | 1600×900 | 3840×2160 |
+|---|---|---|
+| Niedrig | 530 | 533 |
+| Mittel | 337 | 235 |
+| Hoch | 308 | 140 |
+| Ultra | 258 | 92 |
+
+Onboard-Grafik ist auf diesem PC nicht messbar. Ersatzwert: Niedrig lag im Spiel auf Intel UHD bei 31–40 FPS (M1); das Menü zeigt dieselbe Welt mit demselben Profil, gemessen ist es dort aber nicht.

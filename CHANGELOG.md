@@ -2,6 +2,9 @@
 
 ## [Unreleased] – 0.4.0 „Erster Eindruck“
 ### Neu
+- Hauptmenü als lebende Szene: Die Welt lädt schon im Menü und läuft dahinter, Kamera unter dem Bahnsteigdach mit langsamer Fahrt und leichtem Mitgehen mit der Maus, der Wächter stapft im Gleisfeld auf und ab. Bis alles geladen ist, steht das bisherige Standbild.
+- Wetterleuchten im Menü und im Spiel: Der Himmel flackert kurz auf, Bäume und Berge stehen als Silhouette davor; der Donner folgt je nach Stärke nach 1 bis 3 Sekunden
+- `tests/menu_check.cjs`: prüft die Menü-Szene in allen Grafikprofilen (FPS, Wächter, Maus, Wetterleuchten, Start und Rückkehr)
 - Klangkulisse Grayford aus echten Aufnahmen: Regen in drei Schichten (im Freien, unter dem Blechdach, in Räumen) mit Überblenden je Standort, Wind, Donner in drei Varianten, ferne Glocke
 - Wächter-Schritte als schwerer Aufprall in vier Varianten plus Antrieb aus der Nähe; echte Klänge für Impuls, Tor, Treffer und Funk
 - `tools/audio/build_grayford.py` schneidet die Spielklänge aus den Rohaufnahmen; `tests/audio_tour.cjs` prüft die Zonen und nimmt einen Rundgang mit Ton auf
@@ -16,6 +19,7 @@
 ### Entfernt
 - Synthetische Platzhaltertöne (Rauschen, Sinustöne) und die Sprachausgabe des Browsers. Stimmen und eigene Schritte fehlen noch.
 ### Behoben
+- Ego-Arme standen in den ersten Bildern nach dem Einblenden in einer falschen Pose
 - CREDITS: Spalte „Art“ gefüllt; Schrift Anton (OFL) nachgetragen
 
 ## [0.3.0-dev] - 2026-12-14
