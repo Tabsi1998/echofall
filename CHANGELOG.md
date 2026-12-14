@@ -2,6 +2,7 @@
 
 ## [Unreleased] – 0.4.0 „Erster Eindruck“
 ### Neu
+- Jonas steht im Hauptmenü rechts vorn an der Bahnsteigkante, von hinten: nasse Regenjacke, Rucksack mit Schlafrolle und Emmas Plüschhase, der am Rucksack baumelt. Er atmet, verlagert das Gewicht und sein Kopf folgt dem Wächter.
 - Hauptmenü als lebende Szene: Die Welt lädt schon im Menü und läuft dahinter, Kamera unter dem Bahnsteigdach mit langsamer Fahrt und leichtem Mitgehen mit der Maus, der Wächter stapft im Gleisfeld auf und ab. Bis alles geladen ist, steht das bisherige Standbild.
 - Wetterleuchten im Menü und im Spiel: Der Himmel flackert kurz auf, Bäume und Berge stehen als Silhouette davor; der Donner folgt je nach Stärke nach 1 bis 3 Sekunden
 - `tests/menu_check.cjs`: prüft die Menü-Szene in allen Grafikprofilen (FPS, Wächter, Maus, Wetterleuchten, Start und Rückkehr)

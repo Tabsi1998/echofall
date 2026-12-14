@@ -13,6 +13,7 @@ import {lightning} from './world/lightning'
 import {LightPool} from './render/lights'
 import {human, Human} from './actors/human'
 import {walker} from './actors/walker'
+import {jonas} from './actors/jonas'
 import {viewmodel} from './actors/viewmodel'
 import {places, visible, height} from './sim'
 
@@ -20,7 +21,8 @@ let lib: Record<string, GLTF> = {}
 export async function load(report: (n: number, total: number) => void) {lib = await loadAll(report)}
 export const events = {step: [] as ((d: number) => void)[], flash: [] as ((strength: number) => void)[]}
 // Feste Kameraeinstellung (Hauptmenü): Standort, Blickziel, Brennweite
-export type Shot = {pos: [number, number, number], look: [number, number, number], fov?: number}
+// figure: Jonas im Bild, [x, z, Drehung]
+export type Shot = {pos: [number, number, number], look: [number, number, number], fov?: number, figure?: [number, number, number]}
 
 export function scene() {
  heightFog()
@@ -70,10 +72,14 @@ export function scene() {
  bot.onStep.push(p => {const d = camera.position.distanceTo(p); events.step.forEach(f => f(d)); stepShake = Math.max(stepShake, Math.max(0, 1 - d / 22))})
  const arms = lib.daniel ? viewmodel(camera, lib.daniel) : null
  const others = new Map<string, Human>()
+ // Jonas von hinten, nur in festen Einstellungen (Hauptmenü). Im Spiel ist er der Spieler selbst.
+ const hero = lib.daniel ? jonas(lib.daniel) : null
+ if (hero) {hero.root.visible = false; scene.add(hero.root)}
+ const heroLook = new THREE.Vector3()
  let stepShake = 0, last = performance.now() / 1000, talking = false, bob = 0
  const pipe = pipeline(renderer, scene, camera, profile)
 
- ;(window as any).GIGSCENE = {scene, renderer, camera, moon, elena, pipe, arms}; (window as any).GIGTHREE = THREE
+ ;(window as any).GIGSCENE = {scene, renderer, camera, moon, elena, pipe, arms, hero}; (window as any).GIGTHREE = THREE
  ;(window as any).GIGINFO = () => ({profile: profileKey, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs?.length, trees})
  renderer.info.autoReset = false
  const eye = new THREE.Vector3()
@@ -125,6 +131,14 @@ export function scene() {
    o.root.rotation.y = q.yaw + Math.PI
    o.walking(dist > .02)
    o.update(dt, t, null)
+  }
+  if (hero) {
+   hero.root.visible = !!shot?.figure
+   if (shot?.figure) {
+    const [x, z, ry] = shot.figure
+    hero.root.position.set(x, height(x, z), z); hero.root.rotation.y = ry
+    hero.update(dt, t, heroLook.copy(bot.position).setY(2.6))
+   }
   }
   for (const [k, o] of others) if (!s.players[k]) {scene.remove(o.root); others.delete(k)}
   dress.update(dt, t, s, k => visible(s, k))

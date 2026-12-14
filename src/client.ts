@@ -202,12 +202,13 @@ function events(p){
  previous={...s,hp:p.hp,hits:p.hits}
 }
 let last=0,lastIntro=0
+let devShot=null // nur mit ?dev=1: feste Einstellung fürs Menü, für Nahaufnahmen in Prüfbildern
 function animate(ms){
  requestAnimationFrame(animate)
  const dt=Math.min(.09,(ms-last)/1000);last=ms
  if(!active||!s?.players[id]){
   // Hauptmenü: lebende Szene mit eigener Kamera
-  if(view&&!active&&!document.hidden){menu.step(dt);view(menu.s,menu.id,0,0,ms/1000,false,0,false,menu.shot(ms/1000,dt*2.5))}
+  if(view&&!active&&!document.hidden){menu.step(dt);view(menu.s,menu.id,0,0,ms/1000,false,0,false,devShot||menu.shot(ms/1000,dt*2.5))}
   return
  }
  yaw+=dt*1.6*(down('ArrowLeft')-down('ArrowRight'))
@@ -254,7 +255,7 @@ function animate(ms){
 requestAnimationFrame(animate)
 // Entwicklerhaken nur mit ?dev=1: feste Kamerapunkte für reproduzierbare Vergleichsbilder.
 if(new URLSearchParams(location.search).has('dev'))(window as any).GIGDEV={
- audio,ambience,menu,strike:k=>view?.strike(k),holdFlash:v=>view?.holdFlash(v),walkerPos:()=>view?.walkerPos(),
+ audio,ambience,menu,shot(v){devShot=v},strike:k=>view?.strike(k),holdFlash:v=>view?.holdFlash(v),walkerPos:()=>view?.walkerPos(),
  cam(x,z,y,pi){const p=s?.players?.[id];if(!p)return;p.x=x;p.z=z;yaw=y;pitch=pi;closePanel();radEnd=0;$('radio').hidden=true;return true},
  info:()=>(window as any).GIGINFO?.(),
  state:()=>{const p=s?.players?.[id];return p&&{x:+p.x.toFixed(2),z:+p.z.toFixed(2),y:+p.y.toFixed(2),hp:p.hp,energy:p.energy,met:s.met,freeze:+s.freeze.toFixed(1),bot:s.bot.mode,botDist:+Math.hypot(p.x-s.bot.x,p.z-s.bot.z).toFixed(1),panel}},
