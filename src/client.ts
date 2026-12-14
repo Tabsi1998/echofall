@@ -2,7 +2,10 @@ import {Client} from '@colyseus/sdk'
 import {initial,spawn,move,tick,action,near,interact,target,goal,places,machine,endings} from './sim'
 import {scene,load,events as viewEvents} from './view'
 import {draw} from './map'
-import {menuScene} from './menu'
+import {menuScene,approach} from './menu'
+import {parse} from './ui/markdown'
+import * as nav from './ui/nav'
+import {profiles,order,remember} from './render/quality'
 import {KEYS,migrate} from './store'
 import * as audio from './audio/engine'
 import * as ambience from './audio/ambience'
@@ -18,9 +21,16 @@ const client=new Client(location.origin)
 const stored=read(saveKey+'.options')
 const opt=stored&&typeof stored==='object'&&!Array.isArray(stored)?stored:{name:'',sense:2} // kaputte Einträge dürfen den Start nicht verhindern
 opt.volumes=normalize(opt);delete opt.audio;delete opt.voice
-// Flackern des Logos abschaltbar; „reduzierte Bewegung“ im System beruhigt es ohnehin
-const logo=()=>{($('logo') as HTMLImageElement).src=opt.still?'logo-still.svg':'logo.svg'}
-logo()
+if(opt.still){opt.motion='reduced';delete opt.still} // alter Schalter „Logo-Flackern aus“
+opt.sense=Number.isFinite(opt.sense)?Math.min(4,Math.max(.5,opt.sense)):2
+// Reduzierte Bewegung: per Einstellung oder vom System. Dann steht das Logo still, das Menü fährt nicht, Übergänge sind kurz.
+const system=matchMedia('(prefers-reduced-motion: reduce)')
+const calm=()=>opt.motion==='reduced'||system.matches
+function look(){
+ document.body.classList.toggle('calm',opt.motion==='reduced');document.body.classList.toggle('bigsubs',opt.subs==='big')
+ const src=calm()?'logo-still.svg':'logo.svg',img=$('logo') as HTMLImageElement;if(img.getAttribute('src')!==src)img.src=src
+}
+look();system.onchange=look
 $('name').value=opt.name
 // Die Welt lädt schon im Hauptmenü und läuft dort als Hintergrund. Schlägt das fehl, bleibt das Standbild und der Start versucht es erneut.
 const menu=menuScene()
@@ -34,8 +44,10 @@ function boot(){
 }
 boot().catch(e=>console.warn('Menü-Szene nicht verfügbar:',e))
 function saved(){const v=read(saveKey);return v?.s?.players?.solo&&Number.isFinite(v.yaw)?v:null}
-function refresh(){$('resume').hidden=!saved()}
+function refresh(){const v=saved();$('resume').hidden=!v;if(v)$('resumeInfo').textContent='Grayford · '+Math.floor((v.s.time||0)/60)+' min'}
 refresh()
+const first=()=>nav.items($('menu'))[0]?.focus()
+first()
 function save(){
  if(!room&&active&&id==='solo')if(!put(saveKey,{s,yaw,pitch}))$('mode').textContent='Speichern nicht möglich'
 }
@@ -52,24 +64,82 @@ async function poll(){
  }catch{$('status').textContent='LAN OFFLINE';$('list').textContent='Server nicht erreichbar.'}
 }
 poll();setInterval(poll,3200)
-function closePanel(){panel='';$('modal').hidden=true;$('modal').classList.remove('world');view?.setTalking(false);keys.clear()}
-function show(k,tag,title,text,choices){
- keys.clear();drag=false;document.exitPointerLock?.();panel=k
+// Fenster: Der Fokus wandert hinein und beim Schließen zurück zum Auslöser. back = wohin „Zurück“/Esc führt (sonst nur schließen).
+let panelBack=null,opener=null
+function closePanel(){
+ panel='';panelBack=null;$('modal').hidden=true;$('modal').classList.remove('world','wide');($('menu') as any).inert=($('hud') as any).inert=false;view?.setTalking(false);keys.clear()
+ if(!active)opener?.isConnected&&opener.offsetParent?opener.focus():first()
+ opener=null
+}
+function show(k,tag,title,text,choices,back=null){
+ keys.clear();drag=false;document.exitPointerLock?.();if(!panel)opener=document.activeElement;panel=k;panelBack=back;
+ ($('menu') as any).inert=($('hud') as any).inert=true; // nichts hinter dem Fenster ist erreichbar
+ $('text').className='';$('modal').classList.toggle('wide',k==='settings'||k==='credits')
  $('modal').hidden=false;$('modal').classList.toggle('world',k==='talk');if(k==='talk')view?.setTalking(true);$('tag').textContent=tag;$('title').textContent=title;$('text').textContent=text;$('choices').replaceChildren()
  for(const [caption,fn] of choices){
   const b=document.createElement('button');b.textContent=caption;b.onclick=()=>{closePanel();fn?.()};$('choices').append(b)
  }
+ $('choices').querySelector('button')?.focus()
 }
 function settings(){
- // Lautstärke je Bus in Stufen von 25 %, wirkt sofort und wird gespeichert
- const volume=k=>[LABELS[k]+' · '+Math.round(opt.volumes[k]*100)+' %',()=>{opt.volumes[k]=next(opt.volumes[k]);audio.volumes(opt.volumes);put(saveKey+'.options',opt);settings()}]
- show('settings','ECHOFALL  /  OPTIONEN','Einstellungen','Lautstärken wirken sofort. Untertitel bleiben eingeblendet.',[
- ...['master',...BUSES].map(volume),
- ['Logo-Flackern · '+(opt.still?'Aus':'An'),()=>{opt.still=!opt.still;logo();put(saveKey+'.options',opt);settings()}],['Mausempfindlichkeit · '+opt.sense,()=>{opt.sense=opt.sense%4+1;put(saveKey+'.options',opt);settings()}],['Zurück']])
+ const back=active?pause:null
+ show('settings','ECHOFALL   /   OPTIONEN','Einstellungen','',[['Zurück',back]],back)
+ const box=$('text');box.className='rows'
+ const keep=()=>put(saveKey+'.options',opt)
+ const head=t=>{const h=document.createElement('h4');h.textContent=t;box.append(h)}
+ const row=(name,control,note='')=>{const l=document.createElement('label');l.textContent=name;box.append(l,control);if(note){const n=document.createElement('small');n.textContent=note;box.append(n)}}
+ // Regler: wirkt beim Ziehen sofort und wird gespeichert
+ const range=(name,min,max,by,value,text,set)=>{
+  const w=document.createElement('div'),i=document.createElement('input'),o=document.createElement('output')
+  w.className='range';i.type='range';i.min=min;i.max=max;i.step=by;i.value=value;i.setAttribute('aria-label',name);o.textContent=text(+i.value)
+  i.oninput=()=>{o.textContent=text(+i.value);set(+i.value);keep()};w.append(i,o);row(name,w)
+ }
+ // Auswahl: eine Option ist aktiv, links/rechts wechselt
+ const pick=(name,options,value,set,note='')=>{
+  const g=document.createElement('div');g.className='seg';g.setAttribute('role','radiogroup');g.setAttribute('aria-label',name)
+  for(const [key,label] of options){
+   const b=document.createElement('button'),mark=on=>{b.setAttribute('aria-checked',String(on));b.tabIndex=on?0:-1}
+   b.textContent=label;b.setAttribute('role','radio');mark(key===value);(b as any).mark=mark
+   b.onclick=()=>{for(const o of g.children)(o as any).mark(o===b);b.focus();set(key);keep()};g.append(b)
+  }
+  row(name,g,note)
+ }
+ head('GRAFIK')
+ const now=view?.profile||read(KEYS.graphics)||'hoch'
+ pick('Qualität',order.map(k=>[k,profiles[k].name]),now,k=>{remember(k);apply.hidden=k===now},'Wirkt nach dem Neuladen. Der Solo-Spielstand bleibt erhalten.')
+ head('TON')
+ for(const k of ['master',...BUSES])range(LABELS[k],0,100,5,Math.round(opt.volumes[k]*100),v=>v+' %',v=>{opt.volumes[k]=v/100;audio.volumes(opt.volumes)})
+ head('BEDIENUNG')
+ range('Mausempfindlichkeit',.5,4,.25,opt.sense,v=>v.toFixed(2).replace('.',','),v=>{opt.sense=v})
+ head('DARSTELLUNG')
+ pick('Untertitel',[['normal','Normal'],['big','Groß']],opt.subs==='big'?'big':'normal',k=>{opt.subs=k;look()})
+ pick('Bewegung',[['system','Wie System'],['reduced','Reduziert']],opt.motion==='reduced'?'reduced':'system',k=>{opt.motion=k;look()},'Reduziert: kein Flackern, keine Kamerafahrt im Menü, kurze Übergänge.')
+ // Neues Grafikprofil gilt erst nach dem Neuladen; ein ?q= in der Adresse würde die Wahl sonst überstimmen
+ const apply=document.createElement('button');apply.textContent='Neu laden und anwenden';apply.hidden=true
+ apply.onclick=()=>{save();const u=new URL(location.href);u.searchParams.delete('q');location.href=u.href};$('choices').prepend(apply)
+ nav.items(box)[0]?.focus()
 }
-$('settings').onclick=settings
-$('lan').onclick=()=>{$('start').hidden=true;$('rooms').hidden=false;poll()}
-$('back').onclick=()=>{$('start').hidden=false;$('rooms').hidden=true}
+async function credits(){
+ show('credits','ECHOFALL   /   CREDITS','Credits','Lade …',[['Zurück']])
+ let blocks
+ try{const r=await fetch('CREDITS.md');if(!r.ok)throw new Error(String(r.status));blocks=parse(await r.text())}
+ catch{if(panel==='credits')$('text').textContent='Die Credits konnten nicht geladen werden.';return}
+ if(panel!=='credits')return
+ const box=$('text');box.className='doc';box.replaceChildren()
+ // Text kommt immer als Textknoten ins Dokument, nie als Markup
+ const el=(tag,spans=[])=>{const e=document.createElement(tag);for(const sp of spans){if(sp.href){const a=document.createElement('a');a.href=sp.href;a.target='_blank';a.rel='noopener noreferrer';a.textContent=sp.text;e.append(a)}else e.append(sp.text)}return e}
+ for(const b of blocks){
+  if(b.type==='h'){if(b.level>1)box.append(el('h4',b.spans))}
+  else if(b.type==='p')box.append(el('p',b.spans))
+  else if(b.type==='ul'){const u=el('ul');for(const i of b.items)u.append(el('li',i));box.append(u)}
+  else{const t=el('table'),h=el('tr');for(const c of b.head)h.append(el('th',c));t.append(h);for(const r of b.rows){const tr=el('tr');for(const c of r)tr.append(el('td',c));t.append(tr)}box.append(t)}
+ }
+}
+$('settings').onclick=settings;$('credits').onclick=credits
+// Die Auswahl folgt der Maus: ein Eintrag ist markiert, egal womit man bedient
+$('start').onmouseover=$('choices').onmouseover=e=>(e.target as HTMLElement).closest?.('button')?.focus()
+$('lan').onclick=()=>{$('start').hidden=true;$('rooms').hidden=false;poll();$('name').focus()}
+$('back').onclick=()=>{$('start').hidden=false;$('rooms').hidden=true;$('lan').focus()}
 $('solo').onclick=()=>saved()?show('confirm','SOLO','Neu beginnen?','Der bisherige Solo-Spielstand wird ersetzt.',[['Neue Geschichte',()=>start('')],['Abbrechen']]):start('')
 $('resume').onclick=()=>start('',saved())
 $('create').onclick=()=>start('+')
@@ -81,7 +151,7 @@ $('skip').onclick=stopIntro
 function exit(){
  intro=0;$('intro').hidden=true
  save();active=false;closePanel();audio.hush(true);document.exitPointerLock?.();const old=room;room=null;old?.leave()
- $('menu').hidden=false;$('hud').hidden=true;$('radio').hidden=true;refresh();poll()
+ $('menu').hidden=false;$('hud').hidden=true;$('radio').hidden=true;refresh();poll();first()
 }
 function pause(){
  if(s.done)return finish()
@@ -111,14 +181,25 @@ async function start(code,v=null){
  }
  s.players[id]??=spawn()
  previous={...s,hp:s.players[id].hp,hits:s.players[id].hits}
- $('menu').hidden=true;$('hud').hidden=false;active=true;$('error').textContent=''
+ $('error').textContent='';await leaveMenu()
+ if(code&&!room)return // Raum wurde während des Übergangs geschlossen, exit() hat schon aufgeräumt
+ $('menu').hidden=true;$('hud').hidden=false;active=true
  if(s.done)finish()
  else if(!v&&!room){
   intro=.001;lastIntro=0;sceneLine=0;$('intro').hidden=false;$('hud').hidden=true
  }else if(!v)radio('Marcus','Das war Emmas Stimme. Elena wartet unter der Laterne.')
  save()
  }catch(e){exit();$('error').textContent='Start fehlgeschlagen · '+e.message;console.error(e)}
- finally{busy=false}
+ finally{busy=false;leaveAt=0;document.body.classList.remove('leaving')}
+}
+// Übergang ins Spiel: Das Menü weicht, die Kamera fährt an Jonas heran, kurz vor ihm wird es schwarz.
+let leaveAt=0
+const LEAVE=1250
+async function leaveMenu(){
+ if(!view||document.hidden)return
+ const ms=calm()?300:LEAVE
+ leaveAt=performance.now();document.body.style.setProperty('--leave',ms+'ms');document.body.classList.add('leaving')
+ await new Promise(r=>setTimeout(r,ms+80)) // kleine Reserve, damit die Blende sicher ganz schwarz ist
 }
 function send(cmd){if(room){if(!disconnected)room.send('use',cmd)}else if(interact(s,id,cmd))save()}
 function dialogue(){
@@ -161,11 +242,29 @@ function journal(){
  show('journal','J   /   '+(Number(s.note)+Number(s.tape))+' VON 2 SPUREN','Feldjournal',notes.join('\n\n'),[['Zurück'],['Karte',map]])
 }
 $('map').onclick=map;$('journal').onclick=journal
+// Zurück: Zwischensequenz überspringen, Fenster schließen, im Menü eine Ebene hoch, im Spiel pausieren
+function back(){
+ if(leaveAt)return // während des Übergangs ins Spiel ist das Menü gesperrt
+ if(intro)return stopIntro()
+ if(panel){if(panel!=='end'){const b=panelBack;closePanel();b?.()}return}
+ if(active)return pause()
+ if(!$('rooms').hidden)$('back').click()
+}
+const scope=()=>leaveAt?null:panel?$('modal'):active?null:$('menu')
+function menuMove(dir){
+ const sc=scope();if(!sc)return
+ if(panel==='credits')return $('modal').firstElementChild.scrollBy({top:dir*140,behavior:calm()?'auto':'smooth'}) // Credits blättern statt Fokus
+ nav.move(sc,dir)
+}
 onkeydown=e=>{
+ if(scope()&&!intro){
+  if(e.code==='ArrowDown'||e.code==='ArrowUp'){e.preventDefault();return menuMove(e.code==='ArrowDown'?1:-1)}
+  if((e.code==='ArrowLeft'||e.code==='ArrowRight')&&!(document.activeElement instanceof HTMLInputElement)){if(nav.side(e.code==='ArrowRight'?1:-1))e.preventDefault();return}
+ }
  if(e.repeat)return
  if(intro){if(e.code==='Escape'||e.code==='Space')stopIntro();return}
- if(panel){if(panel!=='end'&&(e.code==='Escape'||(panel==='map'&&e.code==='KeyM')||(panel==='journal'&&e.code==='KeyJ')))closePanel();return}
- if(!active)return
+ if(panel){if(e.code==='Escape')back();else if((panel==='map'&&e.code==='KeyM')||(panel==='journal'&&e.code==='KeyJ'))closePanel();return}
+ if(!active){if(e.code==='Escape')back();return}
  if(e.code==='Escape')return pause()
  if(e.code==='KeyM')return map()
  if(e.code==='KeyJ')return journal()
@@ -207,13 +306,21 @@ function events(p){
  previous={...s,hp:p.hp,hits:p.hits}
 }
 let last=0,lastIntro=0
+// Gamepad: Steuerkreuz/Stick wählen, A bestätigt, B geht zurück, Start pausiert
+const pad={move:menuMove,side:d=>{if(scope()&&!intro)nav.side(d)},back:()=>{if(scope()||intro)back()},menu:()=>{if(active&&!panel&&!intro)pause()},
+ ok(){if(intro)return stopIntro();const sc=scope(),e=document.activeElement as HTMLElement;if(sc)sc.contains(e)?e.click():nav.move(sc,1)}}
 let devShot=null // nur mit ?dev=1: feste Einstellung fürs Menü, für Nahaufnahmen in Prüfbildern
 function animate(ms){
  requestAnimationFrame(animate)
  const dt=Math.min(.09,(ms-last)/1000);last=ms
+ nav.gamepad(ms,pad)
  if(!active||!s?.players[id]){
   // Hauptmenü: lebende Szene mit eigener Kamera
-  if(view&&!active&&!document.hidden){menu.step(dt);view(menu.s,menu.id,0,0,ms/1000,false,0,false,devShot||menu.shot(ms/1000,dt*2.5))}
+  if(view&&!active&&!document.hidden){
+   menu.step(dt);let sh=devShot||menu.shot(ms/1000,dt*2.5,calm())
+   if(leaveAt&&!calm())sh=approach(sh,(ms-leaveAt)/LEAVE)
+   view(menu.s,menu.id,0,0,ms/1000,false,0,false,sh)
+  }
   return
  }
  yaw+=dt*1.6*(down('ArrowLeft')-down('ArrowRight'))

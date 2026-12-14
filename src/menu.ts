@@ -28,7 +28,9 @@ export function menuScene() {
    if (Math.hypot(tx - b.x, tz - b.z) < 1.5) goal = 1 - goal
   },
   // Langsame Fahrt (vor und zurück, leichtes Schwanken) plus Parallax; ease glättet die Maus
-  shot(t: number, ease = 1): Shot {
+  // calm (reduzierte Bewegung): Kamera steht still
+  shot(t: number, ease = 1, calm = false): Shot {
+   if (calm) return {pos: [...CAMERA.pos], look: [...CAMERA.look], fov: CAMERA.fov, figure: [...FIGURE]}
    px += (mx - px) * Math.min(1, ease); py += (my - py) * Math.min(1, ease)
    const drift = Math.sin(t * .11), sway = Math.sin(t * .07 + 1.3)
    return {
@@ -40,3 +42,10 @@ export function menuScene() {
  }
 }
 let px = 0, py = 0
+// Übergang ins Spiel: Die Kamera fährt von hinten an Jonas heran (k 0..1), der Bildausschnitt wird enger.
+// Kurz vor seinem Kopf blendet das Menü ins Schwarz, danach beginnt das Spiel aus seiner Sicht.
+export const HEAD = [FIGURE[0], 1.62, FIGURE[1] + .55] as const
+export function approach(shot: Shot, k: number): Shot {
+ k = Math.max(0, Math.min(1, k)); const e = k * k * (3 - 2 * k)
+ return {...shot, pos: shot.pos.map((v, i) => v + (HEAD[i] - v) * e) as Shot['pos'], fov: (shot.fov || CAMERA.fov) - 12 * e}
+}
