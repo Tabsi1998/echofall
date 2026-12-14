@@ -66,6 +66,19 @@ const fail=[],ok=(name,cond,info)=>{console.log((cond?'OK     ':'FEHLER ')+name+
  await p.evaluate(()=>localStorage.setItem('gig.grayford.03.options',JSON.stringify({name:'',audio:false,voice:true,sense:2})));await p.reload();await p.click('#settings')
  const old=await p.locator('#choices button').filter({hasText:'Gesamt'}).textContent()
  ok('Alter Schalter „Ton aus“ wird zu Gesamt 0 %',old.includes('0 %')&&!old.includes('50 %')&&!old.includes('100 %'),old)
+ // Kaputter Eintrag im Speicher darf den Start nicht verhindern
+ for(const junk of ['true','"x"','42','[]']){await p.evaluate(j=>localStorage.setItem('gig.grayford.03.options',j),junk);await p.reload();await p.click('#settings');ok('Start trotz kaputtem Speicher '+junk,(await p.locator('#choices button').filter({hasText:'Gesamt'}).textContent()).includes('75 %'));}
+ // Stumm bleibt stumm, auch wenn im Menü ein Regler bewegt wird; laden vor/nach Fehlern wird nicht festgeschrieben
+ await p.evaluate(()=>localStorage.clear());await p.reload();await enter()
+ const r=await p.evaluate(async()=>{const a=window.GIGDEV.audio,c=a.dev.ctx,buf=c.createBuffer(1,c.sampleRate,c.sampleRate),d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=.5*Math.sin(2*Math.PI*220*i/c.sampleRate)
+  a.register('t',buf);const l=a.loop('t',{fade:.05});await new Promise(r=>setTimeout(r,400));a.hush(true);await new Promise(r=>setTimeout(r,900));a.volumes({master:1,ambience:1,sfx:1,voice:1,music:1});await new Promise(r=>setTimeout(r,600))
+  const hushed=a.dev.level().rms;a.hush(false);await new Promise(r=>setTimeout(r,700));const back=a.dev.level().rms;l.stop(.05)
+  let neg='ok';try{a.loop('t',{cross:-.1}).stop(.05)}catch(e){neg=String(e)}
+  await a.load('fehlt','/gibt-es-nicht.ogg');const cached=a.dev.has('fehlt');await a.load('fehlt','/gibt-es-nicht.ogg')
+  return {hushed,back,neg,cached,requests:performance.getEntriesByType('resource').filter(e=>e.name.includes('gibt-es-nicht')).length}})
+ ok('Stumm bleibt stumm bei Reglerbewegung, danach wieder hörbar',r.hushed<1e-3&&r.back>.05,r)
+ ok('Negatives Überblenden wirft keinen Fehler',r.neg==='ok',r.neg)
+ ok('Fehlgeschlagenes Laden wird erneut versucht',!r.cached&&r.requests===2,r)
  ok('Keine Seitenfehler',errors.length===0,errors)
  await b.close()
  console.log(fail.length?'\n'+fail.length+' FEHLER':'\nAlles OK');process.exit(fail.length?1:0)

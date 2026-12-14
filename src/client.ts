@@ -11,7 +11,8 @@ const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catc
 let intro=0,sceneLine=0
 let view,room,s,id,active=false,busy=false,yaw=0,pitch=0,keys=new Set(),drag=false,panel='',radEnd=0,lastSave=0,lastStep=0,previous={},disconnected=false
 const client=new Client(location.origin)
-const opt=read(saveKey+'.options')||{name:'',sense:2}
+const stored=read(saveKey+'.options')
+const opt=stored&&typeof stored==='object'&&!Array.isArray(stored)?stored:{name:'',sense:2} // kaputte Einträge dürfen den Start nicht verhindern
 opt.volumes=normalize(opt);delete opt.audio;delete opt.voice
 $('name').value=opt.name
 function saved(){const v=read(saveKey);return v?.s?.players?.solo&&Number.isFinite(v.yaw)?v:null}

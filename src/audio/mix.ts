@@ -13,10 +13,10 @@ export const gain = (v: number) => clamp(v, 0) ** 2
 export function normalize(saved: any): Volumes {
  const v = saved?.volumes || {}, out = {} as Volumes
  for (const k of ['master', ...BUSES] as const) out[k] = clamp(v[k], defaults[k])
- if (!saved?.volumes) {
-  if (saved?.audio === false) out.master = 0
-  if (saved?.voice === false) out.voice = 0
- }
+ // Alte Schalter gelten nur dort, wo kein gültiger neuer Wert steht
+ const missing = (k: string) => typeof v[k] !== 'number' || !Number.isFinite(v[k])
+ if (saved?.audio === false && missing('master')) out.master = 0
+ if (saved?.voice === false && missing('voice')) out.voice = 0
  return out
 }
 // Reglerstufen im Menü: 0, 25, 50, 75, 100 %

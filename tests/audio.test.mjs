@@ -14,6 +14,9 @@ test('Einstellungen: Vorgaben, alte Spielstände, kaputte Werte',()=>{
  assert.equal(v.master,.5,'neue Werte gehen vor alten Schaltern')
  assert.equal(v.music,defaults.music);assert.equal(v.sfx,1)
  for(const b of BUSES)assert.ok(b in v)
+ assert.equal(normalize({audio:false,volumes:{master:'kaputt'}}).master,0,'kaputter neuer Wert: alter Schalter gilt weiter')
+ assert.equal(normalize({voice:false,volumes:{master:.5}}).voice,0)
+ for(const junk of [true,'x',42,[]])assert.deepEqual(normalize(junk),defaults)
 })
 test('Reglerstufen laufen 0 → 100 % und wieder von vorn',()=>{
  let v=0;const seen=[]

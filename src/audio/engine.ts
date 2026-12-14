@@ -6,7 +6,7 @@ import {BUSES, Bus, Volumes, defaults, gain, pick} from './mix'
 let ctx: AudioContext | null = null, master: GainNode, tap: AnalyserNode
 const bus = {} as Record<Bus, GainNode>
 const buffers = new Map<string, AudioBuffer[]>(), last = new Map<string, number>(), loading = new Map<string, Promise<void>>()
-let current: Volumes = {...defaults}
+let current: Volumes = {...defaults}, hushed = false
 const RAMP = .08 // s, kurz genug für „sofort“, lang genug gegen Knackser
 
 // Erst nach einer Eingabe des Spielers aufrufen (Browser erlauben vorher keinen Ton).
@@ -29,23 +29,25 @@ export function volumes(v: Volumes) {
  current = {...v}
  if (!ctx) return
  const t = ctx.currentTime
- master.gain.setTargetAtTime(gain(v.master), t, RAMP / 3)
+ if (!hushed) master.gain.setTargetAtTime(gain(v.master), t, RAMP / 3)
  for (const b of BUSES) bus[b].gain.setTargetAtTime(gain(v[b]), t, RAMP / 3)
 }
 // Pause-Menü und Spielende: alles sanft stumm, ohne Quellen zu verlieren.
-export function hush(on: boolean) {if (ctx) master.gain.setTargetAtTime(on ? 0 : gain(current.master), ctx.currentTime, .15)}
+// Bleibt stumm, auch wenn währenddessen ein Regler bewegt wird.
+export function hush(on: boolean) {hushed = on; if (ctx) master.gain.setTargetAtTime(on ? 0 : gain(current.master), ctx.currentTime, .15)}
 
 export function register(name: string, ...variants: AudioBuffer[]) {buffers.set(name, variants)}
 // Eine Aufnahme oder mehrere Varianten desselben Klangs laden. Fehler brechen das Spiel nicht ab.
 export function load(name: string, urls: string | string[]) {
  if (loading.has(name)) return loading.get(name)!
+ if (!ctx) return Promise.resolve() // vor start(): nichts merken, späterer Aufruf lädt wirklich
  const job = (async () => {
-  if (!ctx) return
   const list = await Promise.all([urls].flat().map(async u => {
    try {return await ctx!.decodeAudioData(await (await fetch(u)).arrayBuffer())} catch {console.warn('Ton fehlt:', u); return null}
   }))
   const ok = list.filter(Boolean) as AudioBuffer[]
   if (ok.length) buffers.set(name, ok)
+  if (ok.length < list.length) loading.delete(name) // Fehler nicht festschreiben: nächster Aufruf versucht es erneut
  })()
  loading.set(name, job)
  return job
@@ -80,8 +82,10 @@ export function loop(name: string, {bus: b = 'ambience', gain: g = 1, fade = 1.5
  const sources = new Set<AudioBufferSourceNode>()
  out.gain.value = 0; out.connect(bus[b])
  out.gain.setTargetAtTime(g, c.currentTime, Math.max(.01, fade / 3))
- cross = Math.min(cross, buffer.duration / 3)
+ cross = Math.max(0, Math.min(cross, buffer.duration / 3))
  const one = (at: number) => {
+  // War der Tab gedrosselt, liegt der geplante Zeitpunkt in der Vergangenheit: dann jetzt neu ansetzen statt nachzuholen
+  at = Math.max(at, c.currentTime + .02)
   const src = c.createBufferSource(); src.buffer = buffer; sources.add(src)
   if (!cross) {src.loop = true; src.connect(out); src.start(at); return}
   const amp = c.createGain(), end = at + buffer.duration
@@ -100,7 +104,7 @@ export function loop(name: string, {bus: b = 'ambience', gain: g = 1, fade = 1.5
    if (stopped) return
    stopped = true; clearTimeout(timer)
    out.gain.setTargetAtTime(0, c.currentTime, Math.max(.01, seconds / 3))
-   setTimeout(() => {for (const s of sources) try {s.stop()} catch {} out.disconnect()}, seconds * 1000 + 300)
+   setTimeout(() => {for (const s of sources) try {s.stop()} catch {} sources.clear(); out.disconnect()}, seconds * 1000 + 300)
   },
  }
 }
