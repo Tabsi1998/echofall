@@ -115,11 +115,12 @@ function curve(up: boolean) {
  return curves[k]
 }
 // Nur für Tests und Entwicklerhaken: Zugriff auf Kontext und Pegel am Ausgang.
+let recorder: MediaStreamAudioDestinationNode | null = null
 export const dev = {
  get ctx() {return ctx},
  has: (name: string) => buffers.has(name),
  // Ausgang als Stream abgreifen, z. B. um ein Rundgang-Video mit Ton aufzunehmen
- capture() {const d = ctx!.createMediaStreamDestination(); tap.connect(d); return d.stream},
+ capture() {if (!recorder) {recorder = ctx!.createMediaStreamDestination(); tap.connect(recorder)} return recorder.stream},
  // Effektivwert und größter Sprung zwischen zwei Abtastwerten (Knackser zeigen sich als großer Sprung)
  level() {
   if (!ctx) return null

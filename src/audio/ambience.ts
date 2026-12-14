@@ -19,18 +19,22 @@ const BED = 1.8
 const between = (a: number, b: number) => a + Math.random() * (b - a)
 
 // Nach audio.start() aufrufen. Lädt alles einmal und startet die Schleifen stumm; update() blendet sie ein.
+// Fehlt danach etwas (Netzfehler), versucht der nächste Aufruf es erneut.
 export function init() {
  return ready ||= (async () => {
-  await Promise.all([
+  await Promise.allSettled([
    ...Object.entries(ONE).map(([name, files]) => audio.load(name, files.map(f => A + f + '.ogg'))),
    ...Object.values(LOOPS).map(f => audio.load(f, A + f + '.ogg')),
   ])
   for (const k of Object.keys(LOOPS) as Layer[]) {
    if (off) return
+   if (layers[k]) continue
    const l = audio.loop(LOOPS[k], {bus: 'ambience', gain: 0, fade: .1, cross: 2})
    if (l) layers[k] = l
   }
   here = ''
+  const all = [...Object.keys(ONE), ...Object.values(LOOPS)]
+  if (!all.every(audio.dev.has)) ready = null
  })()
 }
 // Jeden Frame mit der Position des Spielers. Zonenwechsel blendet in knapp einer Sekunde um.

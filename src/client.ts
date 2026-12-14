@@ -80,7 +80,8 @@ async function start(code,v=null){
  if(busy||active)return
  busy=true;$('error').textContent='Grayford wird geladen …'
  try{
- audio.start(opt.volumes);audio.hush(false);ambience.init();if(!view){await load((n,total)=>$('error').textContent='Grayford   /   '+n+' von '+total);view=scene();viewEvents.step.push(ambience.walkerStep)}
+ audio.start(opt.volumes);audio.hush(false);const sounds=ambience.init();if(!view){await load((n,total)=>$('error').textContent='Grayford   /   '+n+' von '+total);view=scene();viewEvents.step.push(ambience.walkerStep)}
+ await sounds // sonst gingen die ersten Klänge (Funk, Tor) verloren, wenn die Grafik schon im Cache liegt
  s=v?.s||initial();yaw=v?.yaw||0;pitch=v?.pitch||0;id='solo';disconnected=false
  if(code){
   opt.name=$('name').value.trim().slice(0,16);put(saveKey+'.options',opt)

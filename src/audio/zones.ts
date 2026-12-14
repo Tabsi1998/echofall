@@ -2,8 +2,8 @@
 export type Zone = 'open' | 'roof' | 'inside'
 const within = (x: number, z: number, x0: number, x1: number, z0: number, z1: number) => x > x0 && x < x1 && z > z0 && z < z1
 export function zone(x: number, z: number): Zone {
- // Wartungsraum im Bahnhofsgebäude, Depot 07, Stellwerk
- if (within(x, z, -17, -9, -8, 8) || within(x, z, -16, -4.6, -52, -40) || within(x, z, 17, 22, -30, -24)) return 'inside'
+ // Wartungsraum im Bahnhofsgebäude (z -8…2, der Rest des Gebäudes ist nicht begehbar), Depot 07, Stellwerk
+ if (within(x, z, -17, -9, -8, 2) || within(x, z, -16, -4.6, -52, -40) || within(x, z, 17, 22, -30, -24)) return 'inside'
  // Bahnsteigdach: Mitte x -5.9, Breite 6.75, Mitte z -3.5, Länge 59
  if (within(x, z, -9.3, -2.5, -33, 26)) return 'roof'
  return 'open'
