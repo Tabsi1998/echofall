@@ -108,3 +108,10 @@ test('Wächter läuft weder auf Patrouille noch bei Jagd und Suche durch Requisi
  run(u,14,()=>assert.ok(!inside(u)&&u.bot.x>=-2.2))
  assert.equal(u.bot.mode,'patrol')
 })
+
+test('Kein Tritt durch eine Stütze hindurch',()=>{
+ const {s,p}=setup(-4.55,0,-2.2,0)
+ assert.ok(!clear(s,s.bot.x,s.bot.z,p.x,p.z),'Stütze steht dazwischen')
+ tick(s,.05)
+ assert.equal(p.hp,100)
+})
