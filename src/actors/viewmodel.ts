@@ -48,7 +48,8 @@ export function viewmodel(camera: THREE.Camera, src: GLTF) {
   const copy = c.clone()
   // Kopf/Nacken-Spuren entfernen (Kamera ist der Kopf), Becken ruhig halten
   copy.tracks = copy.tracks.filter(t => !/(Head|Neck|Pelvis\.position|Eye)/.test(t.name))
-  hold = mixer.clipAction(copy); hold.play()
+  // Nur die ruhige Phase (3–12 s) vor und zurück: gegen Ende des Clips kommt die linke Hand leer ins Bild
+  hold = mixer.clipAction(THREE.AnimationUtils.subclip(copy, 'hold', 90, 360, 30)); hold.setLoop(THREE.LoopPingPong, Infinity); hold.play()
  }
  // ECHO-Gerät: robustes Handgerät mit Gummikanten, Spule, Antenne und Display
  const device = new THREE.Group()

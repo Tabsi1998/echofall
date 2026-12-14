@@ -61,7 +61,7 @@ export function dressing(scene: THREE.Scene, root: THREE.Object3D, lib: Lib, M: 
  kit.box(M.cyan, -13, 3.12, -3, 1.2, .04, .12)
  // Depot innen, Stellwerkspult, Mast
  pool.add({kind: 'point', pos: new THREE.Vector3(-10, 5, -46), color: 0x8fd8ff, intensity: 14, distance: 14})
- const console = pool.add({kind: 'point', pos: new THREE.Vector3(17, 1.3, -27), color: 0x40f0e6, intensity: 3, distance: 4})
+ const console = pool.add({kind: 'point', pos: new THREE.Vector3(17, 1.3, -27), color: 0x40f0e6, intensity: 1.1, distance: 4})
  const mastLight = pool.add({kind: 'point', pos: new THREE.Vector3(19, 27, 16), color: 0xff2a10, intensity: 8, distance: 10})
  kit.build(root)
  // Rolltor Depot 07
@@ -160,7 +160,7 @@ export function dressing(scene: THREE.Scene, root: THREE.Object3D, lib: Lib, M: 
    for (const k in items) items[k].visible = vis(k)
    flick -= dt
    if (flick < 0) {room.intensity = Math.random() < .12 ? 1.5 : 9; flick = .05 + Math.random() * .4}
-   console.intensity = s.grid ? 0 : 3 + held('grid') * 1.5
+   console.intensity = s.grid ? 0 : 1.1 + held('grid') * 1.5
    // Mast: Warnlicht blinkt beim Senden schneller, Hebel legt sich um
    const send = held('tower')
    mastLight.intensity = Math.sin(t * (2.2 + send * 12)) > .6 ? 10 : 0
