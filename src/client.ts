@@ -3,6 +3,7 @@ import {initial,spawn,move,tick,action,near,interact,target,goal,places,machine,
 import {scene,load,events as viewEvents} from './view'
 import {draw} from './map'
 import * as audio from './audio/engine'
+import * as ambience from './audio/ambience'
 import {normalize,next,BUSES,LABELS} from './audio/mix'
 const $=id=>document.getElementById(id)
 const saveKey='gig.grayford.03'
@@ -79,7 +80,7 @@ async function start(code,v=null){
  if(busy||active)return
  busy=true;$('error').textContent='Grayford wird geladen …'
  try{
- audio.start(opt.volumes);audio.hush(false);if(!view){await load((n,total)=>$('error').textContent='Grayford   /   '+n+' von '+total);view=scene();viewEvents.step.push(d=>audio.play('walker.step',{gain:Math.max(0,1-d/40)**2}))}
+ audio.start(opt.volumes);audio.hush(false);ambience.init();if(!view){await load((n,total)=>$('error').textContent='Grayford   /   '+n+' von '+total);view=scene();viewEvents.step.push(ambience.walkerStep)}
  s=v?.s||initial();yaw=v?.yaw||0;pitch=v?.pitch||0;id='solo';disconnected=false
  if(code){
   opt.name=$('name').value.trim().slice(0,16);put(saveKey+'.options',opt)
@@ -207,6 +208,7 @@ function animate(ms){
  }
  if(!room&&!panel){for(let left=dt;left>0;left-=.025){const t=Math.min(left,.025);move(s,p,i,t);tick(s,t)}}
  if(ms-lastSave>2000){save();lastSave=ms}
+ ambience.update(dt,p.x,p.z)
  events(p)
  if(panel==='end')return
  if(panel&&!room&&panel!=='map')return
@@ -234,7 +236,7 @@ function animate(ms){
 requestAnimationFrame(animate)
 // Entwicklerhaken nur mit ?dev=1: feste Kamerapunkte für reproduzierbare Vergleichsbilder.
 if(new URLSearchParams(location.search).has('dev'))(window as any).GIGDEV={
- audio,
+ audio,ambience,
  cam(x,z,y,pi){const p=s?.players?.[id];if(!p)return;p.x=x;p.z=z;yaw=y;pitch=pi;closePanel();radEnd=0;$('radio').hidden=true;return true},
  info:()=>(window as any).GIGINFO?.(),
  state:()=>{const p=s?.players?.[id];return p&&{x:+p.x.toFixed(2),z:+p.z.toFixed(2),y:+p.y.toFixed(2),hp:p.hp,energy:p.energy,met:s.met,freeze:+s.freeze.toFixed(1),bot:s.bot.mode,botDist:+Math.hypot(p.x-s.bot.x,p.z-s.bot.z).toFixed(1),panel}},

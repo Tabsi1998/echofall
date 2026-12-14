@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {zone,LEVELS} from '../src/audio/zones.ts'
+import {spawn,places} from '../src/sim.ts'
 import {gain,normalize,next,pick,defaults,BUSES} from '../src/audio/mix.ts'
 test('Regler: quadratische Kennlinie, begrenzt',()=>{
  assert.equal(gain(0),0);assert.equal(gain(1),1);assert.equal(gain(.5),.25)
@@ -30,4 +32,16 @@ test('Varianten: nie zweimal dieselbe hintereinander',()=>{
   const i=pick(count,last,r)
   assert.ok(i>=0&&i<count);assert.notEqual(i,last)
  }
+})
+test('Hörzonen: Bahnsteig unter Dach, Gleisfeld offen, Räume innen',()=>{
+ const p=spawn()
+ assert.equal(zone(p.x,p.z),'roof','Startpunkt liegt unter dem Bahnsteigdach')
+ assert.equal(zone(places.elena[0],places.elena[1]),'roof')
+ assert.equal(zone(1.8,-14),'open','Gleisfeld')
+ assert.equal(zone(places.tower[0],places.tower[1]-3),'open')
+ assert.equal(zone(places.tape[0],places.tape[1]),'inside','Wartungsraum')
+ assert.equal(zone(places.cell[0],places.cell[1]),'inside','Depot')
+ assert.equal(zone(-6,28),'open','Rampe südlich des Dachs')
+ for(const z of ['open','roof','inside'])for(const v of Object.values(LEVELS[z]))assert.ok(v>=0&&v<=1)
+ assert.ok(LEVELS.roof.roof>LEVELS.open.roof&&LEVELS.open.open>LEVELS.roof.open&&LEVELS.inside.open<LEVELS.roof.open)
 })

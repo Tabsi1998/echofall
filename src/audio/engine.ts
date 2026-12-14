@@ -118,6 +118,8 @@ function curve(up: boolean) {
 export const dev = {
  get ctx() {return ctx},
  has: (name: string) => buffers.has(name),
+ // Ausgang als Stream abgreifen, z. B. um ein Rundgang-Video mit Ton aufzunehmen
+ capture() {const d = ctx!.createMediaStreamDestination(); tap.connect(d); return d.stream},
  // Effektivwert und größter Sprung zwischen zwei Abtastwerten (Knackser zeigen sich als großer Sprung)
  level() {
   if (!ctx) return null

@@ -72,10 +72,23 @@ MIT-Lizenztext Rocketbox: siehe `assets-src/rocketbox/LICENSE.md` (wird bei Ausl
 
 ## Geräusche
 
-Noch keine. Je Datei: Quelle, Urheber, Lizenz, Abrufdatum, Änderungen.
+Alle Dateien in `assets/audio/`. Quelle: Sonniss #GameAudioGDC Bundle 2026 (https://sonniss.com/gameaudiogdc). Die Lizenz erlaubt die Nutzung in Spielen, auch kommerziell und ohne Namensnennung; die Klänge dürfen nicht für sich verkauft und nicht zum Training von KI verwendet werden. Rohaufnahmen liegen nicht im Repo. Geschnitten mit `tools/audio/build_grayford.py`.
 
 | Datei | Quelle | Urheber | Lizenz | Abruf | Änderungen |
 |---|---|---|---|---|---|
+| `amb_rain_open.ogg` | Sonniss #GameAudioGDC Bundle 2026: Back Garden Storm, StormAmbience11 | InMotionAudio | Sonniss GDC (`licenses/sonniss-gdc.txt`) | 14.12.2026 | Ausschnitt 32 s, Hochpass, lauter; Opus |
+| `amb_rain_roof.ogg` | Sonniss #GameAudioGDC Bundle 2026: Interior Window Storm, Heavy Rain on Window | Jake Fielding | Sonniss GDC (`licenses/sonniss-gdc.txt`) | 14.12.2026 | Ausschnitt 24 s, Hoch-/Tiefpass; Opus |
+| `amb_rain_inside.ogg` | Sonniss #GameAudioGDC Bundle 2026: City Rain, Rain Light Interior | The Noisery | Sonniss GDC (`licenses/sonniss-gdc.txt`) | 14.12.2026 | Ausschnitt 30 s, Tiefpass, lauter; Opus |
+| `amb_wind.ogg` | Sonniss #GameAudioGDC Bundle 2026: Extreme Winds Vol. 1, Eye Of The Storm | 344 Audio | Sonniss GDC (`licenses/sonniss-gdc.txt`) | 14.12.2026 | Ausschnitt 36 s, Hochpass, leiser; Opus |
+| `amb_bell_far.ogg` | Sonniss #GameAudioGDC Bundle 2026: Church Bells, Far Distance (25) | Ivo Vicic | Sonniss GDC (`licenses/sonniss-gdc.txt`) | 14.12.2026 | Ausschnitt 24 s, Hochpass, lauter; Opus |
+| `thunder_1.ogg`, `thunder_2.ogg` | Sonniss #GameAudioGDC Bundle 2026: Public Spaces, Texas Rain Thunder Storm 01 | Epic Stock Media | Sonniss GDC (`licenses/sonniss-gdc.txt`) | 14.12.2026 | zwei Ausschnitte, lauter; Opus |
+| `thunder_3.ogg` | Sonniss #GameAudioGDC Bundle 2026: Interior Window Storm, Interior Thunder Rumble | Jake Fielding | Sonniss GDC (`licenses/sonniss-gdc.txt`) | 14.12.2026 | Ausschnitt 12 s, Tiefpass; Opus |
+| `walker_step_1.ogg` bis `_4.ogg` | Sonniss #GameAudioGDC Bundle 2026: Haunting Ambiences Vol. 3, Wooden Hit Dark Heavy + Moaning Metal, Metal Hit Thud Thump Low | 344 Audio + The Noisery | Sonniss GDC (`licenses/sonniss-gdc.txt`) | 14.12.2026 | vier Schläge, tiefer gestimmt, mit Metallschlag gemischt; Opus |
+| `walker_servo.ogg` | Sonniss #GameAudioGDC Bundle 2026: Tower Defense Game, Robot Motor Servo Whine 04 | Epic Stock Media | Sonniss GDC (`licenses/sonniss-gdc.txt`) | 14.12.2026 | tiefer gestimmt, leiser; Opus |
+| `echo_pulse.ogg` | Sonniss #GameAudioGDC Bundle 2026: Elemental Magic, Impact Electric Tonal Deep 01 | Epic Stock Media | Sonniss GDC (`licenses/sonniss-gdc.txt`) | 14.12.2026 | leiser; Opus |
+| `ui_radio.ogg` | Sonniss #GameAudioGDC Bundle 2026: Fake Adverts, Radio Ham Loop Static 01 | Epic Stock Media | Sonniss GDC (`licenses/sonniss-gdc.txt`) | 14.12.2026 | Ausschnitt 0,45 s, Bandpass; Opus |
+| `world_gate.ogg` | Sonniss #GameAudioGDC Bundle 2026: USA Hotel, StairWellDoor01 | InMotionAudio | Sonniss GDC (`licenses/sonniss-gdc.txt`) | 14.12.2026 | lauter; Opus |
+| `player_hit.ogg` | Sonniss #GameAudioGDC Bundle 2026: Cinematic Fight Vol. 1, 4 x Punch Body 02 | 344 Audio | Sonniss GDC (`licenses/sonniss-gdc.txt`) | 14.12.2026 | ein Schlag ausgeschnitten; Opus |
 
 ## Musik
 
