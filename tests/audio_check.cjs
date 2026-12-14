@@ -8,7 +8,9 @@ const fail=[],ok=(name,cond,info)=>{console.log((cond?'OK     ':'FEHLER ')+name+
  const p=await b.newPage({viewport:{width:1280,height:720}})
  const errors=[];p.on('pageerror',e=>errors.push(e.message))
  p.setDefaultTimeout(60000)
- const enter=async()=>{await p.click('#solo, #resume:not([hidden])');await p.locator('#skip').waitFor();await p.click('#skip');await p.locator('#hud').waitFor()}
+ const enter=async()=>{await p.click('#solo, #resume:not([hidden])');await p.locator('#skip').waitFor();await p.click('#skip');await p.locator('#hud').waitFor()
+  // Die Klangkulisse würde die Pegelmessungen stören
+  await p.waitForFunction(()=>window.GIGDEV.ambience.dev.layers().length===4);await p.evaluate(()=>window.GIGDEV.ambience.stop());await p.waitForTimeout(300)}
  await p.goto(url+'/?dev=1&q=niedrig');await p.evaluate(()=>localStorage.clear());await p.reload();await enter()
  // Testtöne im Browser erzeugen: Sinus mit krummer Frequenz (harte Schleife würde knacksen) und mit glatter (nahtlos).
  await p.evaluate(()=>{

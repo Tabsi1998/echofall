@@ -1,0 +1,70 @@
+// Klangkulisse Grayford: Regen in Schichten je nach Standort, Wind, Donner, ferne Glocke.
+import * as audio from './engine'
+import {zone, LEVELS, Zone} from './zones'
+
+const A = 'assets/audio/'
+const ONE: Record<string, string[]> = {
+ 'thunder': ['thunder_1', 'thunder_2', 'thunder_3'],
+ 'bell.far': ['amb_bell_far'],
+ 'walker.step': ['walker_step_1', 'walker_step_2', 'walker_step_3', 'walker_step_4'],
+ 'walker.servo': ['walker_servo'],
+ 'echo.pulse': ['echo_pulse'], 'ui.radio': ['ui_radio'], 'world.gate': ['world_gate'], 'player.hit': ['player_hit'],
+}
+const LOOPS = {open: 'amb_rain_open', roof: 'amb_rain_roof', inside: 'amb_rain_inside', wind: 'amb_wind'} as const
+type Layer = keyof typeof LOOPS
+let layers: Partial<Record<Layer, NonNullable<ReturnType<typeof audio.loop>>>> = {}
+let ready: Promise<void> | null = null, here: Zone | '' = '', thunderIn = 14, bellIn = 150, off = false
+// Grundpegel der Schleifen: Regen liegt bei den Standardreglern um -29 dBFS, darüber bleibt Platz für Donner und Schritte
+const BED = 1.8
+const between = (a: number, b: number) => a + Math.random() * (b - a)
+
+// Nach audio.start() aufrufen. Lädt alles einmal und startet die Schleifen stumm; update() blendet sie ein.
+// Fehlt danach etwas (Netzfehler), versucht der nächste Aufruf es erneut.
+export function init() {
+ return ready ||= (async () => {
+  await Promise.allSettled([
+   ...Object.entries(ONE).map(([name, files]) => audio.load(name, files.map(f => A + f + '.ogg'))),
+   ...Object.values(LOOPS).map(f => audio.load(f, A + f + '.ogg')),
+  ])
+  for (const k of Object.keys(LOOPS) as Layer[]) {
+   if (off) return
+   if (layers[k]) continue
+   const l = audio.loop(LOOPS[k], {bus: 'ambience', gain: 0, fade: .1, cross: 2})
+   if (l) layers[k] = l
+  }
+  here = ''
+  const all = [...Object.keys(ONE), ...Object.values(LOOPS)]
+  if (!all.every(audio.dev.has)) ready = null
+ })()
+}
+// Jeden Frame mit der Position des Spielers. Zonenwechsel blendet in knapp einer Sekunde um.
+export function update(dt: number, x: number, z: number) {
+ if (off) return
+ const now = zone(x, z), L = LEVELS[now]
+ if (now !== here) {
+  here = now
+  for (const k of Object.keys(layers) as Layer[]) layers[k]!.gain(L[k] * BED, .9)
+ }
+ if ((thunderIn -= dt) <= 0) {
+  thunderIn = between(22, 70)
+  audio.play('thunder', {bus: 'ambience', gain: between(.45, 1) * L.far, vary: .08})
+ }
+ if ((bellIn -= dt) <= 0) {
+  bellIn = between(240, 420)
+  audio.play('bell.far', {bus: 'ambience', gain: .5 * L.far, vary: 0})
+ }
+}
+// Schritt des Wächters in d Metern Entfernung: Aufprall, aus der Nähe zusätzlich der Antrieb
+export function walkerStep(d: number) {
+ if (off) return
+ const g = Math.max(0, 1 - d / 55) ** 2 * (here === 'inside' ? .5 : 1)
+ if (g > .003) audio.play('walker.step', {gain: g, vary: .07})
+ if (d < 22) audio.play('walker.servo', {gain: .5 * (1 - d / 22), vary: .1, delay: .12})
+}
+// Kulisse und Wächter-Schritte abschalten, bis die Seite neu geladen wird. Für Messungen der Engine, die Stille brauchen.
+export function stop() {
+ off = true
+ for (const l of Object.values(layers)) l.stop(.05)
+ layers = {}
+}
+export const dev = {get zone() {return here}, layers: () => Object.keys(layers)}

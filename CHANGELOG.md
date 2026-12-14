@@ -2,6 +2,9 @@
 
 ## [Unreleased] – 0.4.0 „Erster Eindruck“
 ### Neu
+- Klangkulisse Grayford aus echten Aufnahmen: Regen in drei Schichten (im Freien, unter dem Blechdach, in Räumen) mit Überblenden je Standort, Wind, Donner in drei Varianten, ferne Glocke
+- Wächter-Schritte als schwerer Aufprall in vier Varianten plus Antrieb aus der Nähe; echte Klänge für Impuls, Tor, Treffer und Funk
+- `tools/audio/build_grayford.py` schneidet die Spielklänge aus den Rohaufnahmen; `tests/audio_tour.cjs` prüft die Zonen und nimmt einen Rundgang mit Ton auf
 - Audio-Engine `src/audio/`: Busse Umgebung, Effekte, Stimmen, Musik mit eigenem Regler, Begrenzer am Ausgang, Aufnahmen mit Varianten, Schleifen mit Überblenden
 - Einstellungen: Lautstärke je Bus in 25-%-Stufen, gespeichert; alte Schalter „Ton“/„Stimme“ werden übernommen
 - `tests/audio_check.cjs`: Prüfung der Audio-Engine im Browser (Pegel, Regler, Knackser)
@@ -11,7 +14,7 @@
 - `docs/LEISTUNG.md`: Messwerte aller Grafikprofile auf der RTX 5080 in 900p, 1440p und 4K
 - `tests/shots.cjs`: `GIG_SIZE` (Auflösung) und `GIG_UNCAP` (ohne Bildratenbegrenzung), Bildzeit in ms im Bericht
 ### Entfernt
-- Synthetische Platzhaltertöne (Rauschen, Sinustöne) und die Sprachausgabe des Browsers. Bis zur Klangkulisse (#6) ist das Spiel still.
+- Synthetische Platzhaltertöne (Rauschen, Sinustöne) und die Sprachausgabe des Browsers. Stimmen und eigene Schritte fehlen noch.
 ### Behoben
 - CREDITS: Spalte „Art“ gefüllt; Schrift Anton (OFL) nachgetragen
 
