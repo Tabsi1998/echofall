@@ -14,7 +14,7 @@ const fail=[],ok=(name,cond,info)=>{console.log((cond?'OK     ':'FEHLER ')+name+
   await p.locator('body.live').waitFor();await p.evaluate(()=>window.ECHODEV.holdFlash(0))
   await p.click('#solo, #resume:not([hidden])');await p.locator('#skip').waitFor();await p.click('#skip');await p.locator('#hud').waitFor()
   // Die Klangkulisse würde die Pegelmessungen stören
-  await p.waitForFunction(()=>window.ECHODEV.ambience.dev.layers().length===4);await p.evaluate(()=>window.ECHODEV.ambience.stop());await p.waitForTimeout(3000)} // bereits ausgelöste Wächter-Schritte klingen bis 2,4 s nach
+  await p.waitForFunction(()=>window.ECHODEV.ambience.dev.layers().length===5);await p.evaluate(()=>window.ECHODEV.ambience.stop());await p.waitForTimeout(3000)} // bereits ausgelöste Wächter-Schritte klingen bis 2,4 s nach
  await p.goto(url+'/?dev=1&q=niedrig');await p.evaluate(()=>localStorage.clear());await p.reload();await enter()
  // Testtöne im Browser erzeugen: Sinus mit krummer Frequenz (harte Schleife würde knacksen) und mit glatter (nahtlos).
  await p.evaluate(()=>{

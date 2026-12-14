@@ -13,10 +13,10 @@ const fail=[],ok=(name,cond,info)=>{console.log((cond?'OK     ':'FEHLER ')+name+
  p.setDefaultTimeout(60000)
  await p.goto(url+'/?dev=1&q=hoch');await p.evaluate(()=>localStorage.clear());await p.reload()
  await p.click('#solo');await p.locator('#skip').waitFor();await p.click('#skip');await p.locator('#hud').waitFor()
- await p.waitForFunction(()=>window.ECHODEV.ambience.dev.layers().length===4)
+ await p.waitForFunction(()=>window.ECHODEV.ambience.dev.layers().length===5)
  const t0=Date.now()
  await p.evaluate(()=>{const a=window.ECHODEV.audio,rec=new MediaRecorder(a.dev.capture(),{mimeType:'audio/webm;codecs=opus',audioBitsPerSecond:160000});window.CHUNKS=[];rec.ondataavailable=e=>window.CHUNKS.push(e.data);rec.start(500);window.REC=rec})
- const names=['thunder','bell.far','walker.step','walker.servo','echo.pulse','ui.radio','world.gate','player.hit','amb_rain_open','amb_rain_roof','amb_rain_inside','amb_wind']
+ const names=['player.step.stone','player.step.gravel','player.step.wood','drip','amb_wire','thunder','bell.far','walker.step','walker.servo','echo.pulse','ui.radio','world.gate','player.hit','amb_rain_open','amb_rain_roof','amb_rain_inside','amb_wind']
  const missing=await p.evaluate(n=>n.filter(x=>!window.ECHODEV.audio.dev.has(x)),names)
  ok('Alle Klänge geladen',missing.length===0,missing)
  const level=ms=>p.evaluate(ms=>new Promise(res=>{const a=window.ECHODEV.audio;let sum=0,n=0;const t=performance.now();const f=()=>{sum+=a.dev.level().rms;n++;performance.now()-t<ms?setTimeout(f,40):res(+(sum/n).toFixed(4))};f()}),ms)

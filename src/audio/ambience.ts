@@ -1,6 +1,6 @@
 // Klangkulisse Grayford: Regen in Schichten je nach Standort, Wind, Donner, ferne Glocke.
 import * as audio from './engine'
-import {zone, LEVELS, Zone} from './zones'
+import {zone, LEVELS, Zone, ground, edgeDistance} from './zones'
 
 const A = 'assets/audio/'
 const ONE: Record<string, string[]> = {
@@ -8,12 +8,14 @@ const ONE: Record<string, string[]> = {
  'bell.far': ['amb_bell_far'],
  'walker.step': ['walker_step_1', 'walker_step_2', 'walker_step_3', 'walker_step_4'],
  'walker.servo': ['walker_servo'],
+ 'player.step.stone': ['step_stone_1', 'step_stone_2', 'step_stone_3'], 'player.step.gravel': ['step_gravel_1', 'step_gravel_2', 'step_gravel_3'],
+ 'player.step.wood': ['step_wood_1', 'step_wood_2', 'step_wood_3'], 'drip': ['drip_1', 'drip_2', 'drip_3', 'drip_4'],
  'echo.pulse': ['echo_pulse'], 'ui.radio': ['ui_radio'], 'world.gate': ['world_gate'], 'player.hit': ['player_hit'],
 }
-const LOOPS = {open: 'amb_rain_open', roof: 'amb_rain_roof', inside: 'amb_rain_inside', wind: 'amb_wind'} as const
+const LOOPS = {open: 'amb_rain_open', roof: 'amb_rain_roof', inside: 'amb_rain_inside', wind: 'amb_wind', wire: 'amb_wire'} as const
 type Layer = keyof typeof LOOPS
 let layers: Partial<Record<Layer, NonNullable<ReturnType<typeof audio.loop>>>> = {}
-let ready: Promise<void> | null = null, here: Zone | '' = '', bellIn = 150, off = false
+let ready: Promise<void> | null = null, here: Zone | '' = '', bellIn = 150, dripIn = 0, off = false
 // Grundpegel der Schleifen: Regen liegt bei den Standardreglern um -29 dBFS, darüber bleibt Platz für Donner und Schritte
 const BED = 1.8
 const between = (a: number, b: number) => a + Math.random() * (b - a)
@@ -49,6 +51,17 @@ export function update(dt: number, x: number, z: number) {
   bellIn = between(240, 420)
   audio.play('bell.far', {bus: 'ambience', gain: .5 * L.far, vary: 0})
  }
+ // Tropfen von der Dachkante: nur aus der Nähe (bis 5 m), unregelmäßig, je näher desto lauter
+ const d = edgeDistance(x, z)
+ if (d < 5 && (dripIn -= dt) <= 0) {
+  dripIn = between(.18, .8)
+  audio.play('drip', {bus: 'ambience', gain: 1.3 * (1 - d / 5) ** 1.5, vary: .18})
+ }
+}
+// Eigener Schritt: Klang je Untergrund, im Laufen lauter
+export function playerStep(x: number, z: number, run: boolean) {
+ if (off) return
+ audio.play('player.step.' + ground(x, z), {gain: run ? 2.4 : 1.7, vary: .1}) // Spitze um -18 dBFS bei Standardreglern, klar über dem Regen
 }
 // Donner zum Wetterleuchten: je stärker der Blitz, desto näher und lauter
 export function thunder(strength: number) {
