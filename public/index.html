@@ -1,0 +1,14 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GIG · Extinction Protocol</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css"></head><body>
+<main id="menu"><header><b>G<span>∕</span>IG</b><small>EXTINCTION &nbsp; / &nbsp; PROTOCOL</small><em id="status">VERBINDE …</em></header>
+<section><label>01 &nbsp; ━━━ &nbsp; GRAYFORD &nbsp; / &nbsp; 02.02.2048</label><h1>LETZTES<br><span>SIGNAL</span></h1>
+<p>Elf Wochen nach dem Blackout meldet sich Emma.<br>Der Zug, aus dem sie funkt, steht seit November still.</p>
+<div id="start"><button id="resume" hidden>Fortsetzen <i>↗</i></button><button id="solo">Neue Geschichte <i>↗</i></button><button id="lan">LAN-Koop <i>02 — 08</i></button></div>
+<div hidden id="rooms"><input maxlength="16" id="name" placeholder="Dein Rufname" aria-label="Rufname"><button id="create">Raum eröffnen <i>＋</i></button><div id="list"></div><button id="back">← Zurück</button></div>
+<div id="error" role="alert"></div></section><footer><button id="settings">Einstellungen</button><small>BUILD &nbsp; 0.3.0-dev</small></footer></main>
+<div id="hud" hidden>
+<header><div><label id="mode"></label><h2 id="goal"></h2><small id="range"></small></div><em id="people"></em></header>
+<div id="direction"></div><center>+</center><strong id="prompt"></strong>
+<aside id="radio" hidden><label id="speaker"></label><div id="line"></div></aside>
+<footer><div id="vitals"><canvas width="240" height="240" id="radar"></canvas><div><small id="hp"></small><progress max="100" id="life"></progress><small id="power"></small><progress max="100" id="energy"></progress></div></div><div id="tools"><small id="items"></small><div><button id="journal">J · Journal</button><button id="map">M · Karte</button><button id="exit">Esc · Menü</button></div></div></footer></div>
+<div id="intro" hidden><label>GRAYFORD   /   05:46</label><p id="subtitle"></p><button id="skip">Überspringen   ·   Leertaste</button></div><div id="modal" hidden><article><label id="tag"></label><h3 id="title"></h3><div id="text"></div><div id="choices"></div></article></div>
+<script src="app.js"></script></body></html>

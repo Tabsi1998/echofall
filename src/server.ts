@@ -1,0 +1,48 @@
+import {Room,Server} from '@colyseus/core'
+import {WebSocketTransport} from '@colyseus/ws-transport'
+import express from 'express'
+import {join} from 'node:path'
+import {initial,move,spawn,interact,tick} from './sim'
+const [host='127.0.0.1',port='3100',web=join(__dirname,'public')]=process.argv.slice(2)
+// Erlaubte Browser-Herkünfte: lokal, zusätzlich GIG_ORIGINS (Komma-Liste, z. B. https://spiel.example.org).
+// Mit Host 0.0.0.0 (Heimnetz) jede Adresse auf demselben Port.
+const allowed=new Set(['http://'+host+':'+port,'http://localhost:'+port,'http://127.0.0.1:'+port,...(process.env.GIG_ORIGINS||'').split(',').map(s=>s.trim()).filter(Boolean)])
+const lan=host==='0.0.0.0'
+const accepted=(origin)=>!origin||allowed.has(origin)||(lan&&/^http:\/\/[^/]+:(\d+)$/.exec(origin)?.[1]===port)
+const rooms=new Map()
+class Depot extends Room{
+ maxClients=8
+ sim=initial()
+ inputs=new Map()
+ onCreate(){
+  this.maxMessagesPerSecond=55
+  rooms.set(this.roomId,this)
+  this.onMessage('move',(c,data)=>{if(data&&typeof data.x==='number'&&typeof data.z==='number'&&typeof data.yaw==='number')this.inputs.set(c.sessionId,{...data,at:Date.now()})})
+  this.onMessage('use',(c,cmd)=>interact(this.sim,c.sessionId,cmd))
+  this.setSimulationInterval(()=>{
+   for(const [id,input] of this.inputs)if(Date.now()-input.at<250&&this.sim.players[id])move(this.sim,this.sim.players[id],input,1/20)
+   tick(this.sim,.05)
+   this.broadcast('frame',this.sim)
+  },50)
+ }
+ onJoin(c,options){
+  const name=String(options?.name||'Gast').replace(/[^a-zA-Z0-9äöüÄÖÜß _-]/g,'').trim().slice(0,16)||'Gast'
+  this.sim.players[c.sessionId]={...spawn(Object.keys(this.sim.players).length),name}
+ }
+ async onDrop(c){this.inputs.delete(c.sessionId);try{await this.allowReconnection(c,20)}catch{}}
+ onLeave(c){this.inputs.delete(c.sessionId);delete this.sim.players[c.sessionId]}
+ onDispose(){rooms.delete(this.roomId)}
+}
+const server=new Server({greet:false,transport:new WebSocketTransport({maxPayload:8192,verifyClient:info=>accepted(info.origin)}),
+ express:app=>{
+ app.disable('x-powered-by')
+ app.use((req,res,next)=>{
+  if(!accepted(req.headers.origin))return res.sendStatus(403)
+  res.set('X-Content-Type-Options','nosniff');res.set('Cache-Control','no-cache');next()
+ })
+ app.get('/healthz',(_,res)=>res.json({app:'gig-grayford',version:'0.2.0',pid:process.pid}))
+ app.get('/rooms',(_,res)=>res.json([...rooms].map(([id,r])=>({id,n:Object.keys(r.sim.players).length,leader:Object.values(r.sim.players)[0]?.name||'Gast',done:r.sim.done}))))
+ app.use(express.static(web,{index:'index.html',dotfiles:'deny'}))
+}})
+server.define('grayford02',Depot)
+server.listen(Number(port),host).catch(e=>{console.error(e);process.exit(1)})

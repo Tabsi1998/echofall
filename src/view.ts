@@ -1,0 +1,135 @@
+import * as THREE from 'three'
+import {GLTF} from 'three/examples/jsm/loaders/GLTFLoader.js'
+import {pipeline} from './render/pipeline'
+import {profiles, detect} from './render/quality'
+import {shared, heightFog, setAnisotropy} from './render/materials'
+import {sky, mountains, mistLayers, skyColors} from './render/sky'
+import {loadAll} from './render/assets'
+import {stationMaterials, buildStation} from './world/station'
+import {vegetation, forest} from './world/nature'
+import {rain, streaks, groundMist} from './world/atmo'
+import {dressing} from './world/dressing'
+import {LightPool} from './render/lights'
+import {human, Human} from './actors/human'
+import {walker} from './actors/walker'
+import {viewmodel} from './actors/viewmodel'
+import {places, visible, height} from './sim'
+
+let lib: Record<string, GLTF> = {}
+export async function load(report: (n: number, total: number) => void) {lib = await loadAll(report)}
+export const events = {step: [] as ((d: number) => void)[]}
+
+export function scene() {
+ heightFog()
+ const renderer = new THREE.WebGLRenderer({powerPreference: 'high-performance', antialias: false, stencil: false})
+ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap
+ document.body.append(renderer.domElement)
+ const profileKey = detect(renderer.getContext())
+ const profile = {...profiles[profileKey]}
+ const ov = new URLSearchParams(location.search).get('scale'); if (ov) profile.scale = +ov
+ setAnisotropy(Math.min(8, renderer.capabilities.getMaxAnisotropy()))
+ const scene = new THREE.Scene()
+ const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, .03, 3000)
+ scene.add(camera)
+ scene.fog = new THREE.FogExp2(skyColors.fog, .0165)
+ sky(scene); mountains(scene); mistLayers(scene)
+ // Umgebungslicht aus dem eigenen Himmel (gleiche Stimmung in Reflexionen)
+ {
+  const envScene = new THREE.Scene(); sky(envScene); mountains(envScene)
+  const pm = new THREE.PMREMGenerator(renderer)
+  scene.environment = pm.fromScene(envScene, .02, .1, 3000).texture
+  scene.environmentIntensity = .55
+  pm.dispose()
+ }
+ const hemi = new THREE.HemisphereLight(0x6a80a2, 0x24221e, .8); scene.add(hemi)
+ const moon = new THREE.DirectionalLight(0x9db4d6, .95)
+ moon.position.set(-24, 38, -30); moon.castShadow = true
+ moon.shadow.mapSize.set(profile.shadow, profile.shadow)
+ Object.assign(moon.shadow.camera, {left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 120})
+ moon.shadow.bias = -.0004; moon.shadow.normalBias = .03
+ scene.add(moon, moon.target)
+ const world = new THREE.Group(); scene.add(world)
+ const M = stationMaterials()
+ buildStation(world, M)
+ const props: Record<string, THREE.Object3D> = {}
+ for (const k in lib) props[k] = lib[k].scene
+ vegetation(world, profile, props)
+ const trees = forest(world, profile, renderer)
+ const streak = streaks(scene)
+ const pool = new LightPool(scene, profile.spots, profile.points, profile.lampShadows)
+ const dress = dressing(scene, world, lib, M, profile, streak, pool)
+ const weather = rain(scene, profile)
+ const mist = groundMist(scene, profile.mist)
+ // Figuren
+ const elena = lib.elena ? human(lib.elena, {idle: ['f_hold_bag_idle_01', 'f_idle_breathe_01', 'f_idle_look_around_01', 'f_idle_nervous_01'], talk: ['f_hold_bag_talk', 'f_gestic_talk_nervous_01'], bag: true}) : null
+ if (elena) {elena.root.position.set(places.elena[0] as number, 0, places.elena[1] as number); elena.root.rotation.y = Math.PI * .85; scene.add(elena.root)}
+ const bot = walker(scene, profile.lampShadows > 0)
+ bot.onStep.push(p => {const d = camera.position.distanceTo(p); events.step.forEach(f => f(d)); stepShake = Math.max(stepShake, Math.max(0, 1 - d / 22))})
+ const arms = lib.daniel ? viewmodel(camera, lib.daniel) : null
+ const others = new Map<string, Human>()
+ let stepShake = 0, last = performance.now() / 1000, talking = false, bob = 0
+ const pipe = pipeline(renderer, scene, camera, profile)
+
+ ;(window as any).GIGSCENE = {scene, renderer, camera, moon, elena, pipe, arms}; (window as any).GIGTHREE = THREE
+ ;(window as any).GIGINFO = () => ({profile: profileKey, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs?.length, trees})
+ renderer.info.autoReset = false
+ const eye = new THREE.Vector3()
+ const frame = (s: any, id: string, yaw: number, pitch: number, t: number, walking: boolean, intro: number, run = false) => {
+  const now = performance.now() / 1000, dt = Math.min(.1, now - last); last = now
+  renderer.info.reset()
+  shared.uTime.value = t
+  const p = s.players[id]
+  // Kamera: Augenhöhe über dem Boden, leichtes Wippen beim Gehen
+  bob += dt * (walking ? (run ? 11 : 7.5) : 0)
+  const ground = height(p.x, p.z)
+  const target = new THREE.Vector3(p.x, ground + 1.64 + (walking ? Math.abs(Math.sin(bob)) * .035 - .017 : 0), p.z)
+  if (eye.distanceToSquared(target) > 4 || eye.lengthSq() === 0) eye.copy(target); else eye.lerp(target, Math.min(1, dt * 18))
+  camera.position.copy(eye)
+  stepShake = Math.max(0, stepShake - dt * 3)
+  const shake = stepShake * .012 * Math.sin(t * 60)
+  camera.rotation.set(pitch + shake, yaw + (walking ? Math.sin(bob * .5) * .004 : 0), shake * .5, 'YXZ')
+  if (intro) introCam(intro)
+  camera.updateMatrixWorld()
+  // Maschine
+  bot.update(dt, t, s.bot.x, s.bot.z, s.bot.h, s.freeze, s.bot.mode)
+  // Elena dreht sich zum Spieler, wenn er näher kommt
+  if (elena) {
+   const dx = camera.position.x - elena.root.position.x, dz = camera.position.z - elena.root.position.z, d = Math.hypot(dx, dz)
+   if (d < 7 && !intro) {const want = Math.atan2(dx, dz); elena.root.rotation.y += Math.atan2(Math.sin(want - elena.root.rotation.y), Math.cos(want - elena.root.rotation.y)) * Math.min(1, dt * 1.2)}
+   elena.update(dt, t, d < 9 || intro ? camera.position : null)
+  }
+  // Mitspieler
+  for (const [key, q] of Object.entries(s.players) as any) {
+   if (key === id || !lib.daniel) continue
+   if (!others.has(key)) {const h = human(lib.daniel, {idle: ['m_idle_neutral_01'], walk: 'm_walk_neutral_01'}); scene.add(h.root); others.set(key, h)}
+   const o = others.get(key)!
+   const dist = Math.hypot(q.x - o.root.position.x, q.z - o.root.position.z)
+   o.root.position.lerp(new THREE.Vector3(q.x, height(q.x, q.z), q.z), dist > 2 ? 1 : Math.min(1, dt * 10))
+   o.root.rotation.y = q.yaw + Math.PI
+   o.walking(dist > .02)
+   o.update(dt, t, null)
+  }
+  for (const [k, o] of others) if (!s.players[k]) {scene.remove(o.root); others.delete(k)}
+  dress.update(dt, t, s, k => visible(s, k))
+  pool.update(camera)
+  weather.update(camera.position); streak.update(camera.position); mist.update(dt)
+  // Schattenkamera folgt dem Spieler in Rasterschritten (verhindert Flimmern)
+  const sx = Math.round(camera.position.x / 2) * 2, sz = Math.round(camera.position.z / 2) * 2
+  moon.target.position.set(sx, 0, sz); moon.position.set(sx - 24, 38, sz - 30)
+  arms?.update(dt, t, walking, run, p.energy, s.freeze, !intro, camera.aspect)
+  if ((window as any).GIGRAW) {renderer.setRenderTarget(null); renderer.render(scene, camera)} else pipe.render(dt)
+ }
+ function introCam(k: number) {
+  // Szene 1: Gleisbett, Blick nach Norden auf die Maschine. Szene 2: Fahrt zu Elena unter der Lampe.
+  if (k < 4.2) {
+   const u = k / 4.2
+   camera.position.set(1.2 - u * .8, -.3 + u * .5, 26 - u * 3)
+   camera.lookAt(bot.position.x * .7, 3.2 + u, bot.position.z)
+  } else {
+   const u = Math.min(1, (k - 4.2) / 4.8), e = u * u * (3 - 2 * u)
+   camera.position.set(-4.6 - e * .6, 1.75 - e * .1, 11.5 - e * 4.5)
+   camera.lookAt(-6.6, 1.5, 4)
+  }
+ }
+ return Object.assign(frame, {arms, setTalking(v: boolean) {if (elena && v !== talking) {talking = v; elena.talking = v}}, profile: profileKey})
+}

@@ -1,0 +1,39 @@
+# ECHOFALL
+
+*(Codename im Code: GIG)*
+
+Atmosphärischer Ego-Survival-Shooter im Browser: Alpen, 2048, verlassener Bahnhof Grayford im Regen, Maschinen jagen die letzten Menschen. Three.js + Colyseus, solo und im Koop.
+
+![Bahnsteig Grayford](public/station.png)
+
+## Stand 0.3.0-dev – Meilenstein 1 „Bahnsteig Grayford“
+- Neu aufgebauter Bahnsteig mit Dach, Gleisfeld, Oberleitung, Waggons, Fichtenwald, Bergen, Regen, nassen Flächen und Nebel
+- Elena (Microsoft Rocketbox, MIT) mit echten Animationen, Gespräch in der Welt
+- Zweibeiniger Wächter mit IK-Gang, Suchscheinwerfer, Patrouille → Jagd → Suche
+- Ego-Arme mit ECHO-Gerät, ECHO-Impuls legt Maschinen lahm
+- Grafikprofile Niedrig (Intel-Onboard, 30 FPS) bis Ultra
+
+## Starten (Entwicklung)
+Voraussetzung: Node.js 24.
+
+```powershell
+npm ci
+npm run build
+npm test
+npm start            # http://127.0.0.1:3100
+```
+
+Andere Adresse/Port: `node dist/server.cjs <host> <port>`. Heimnetz: Host `0.0.0.0`. Für eine öffentliche Domain `GIG_ORIGINS=https://deine-domain` setzen (WebSocket-Herkunftsprüfung).
+
+## Steuerung
+WASD laufen · Shift rennen · Maus umsehen · E benutzen/sprechen · Q/G ECHO-Impuls · H Erste Hilfe · M Karte · J Journal · Esc Menü
+
+## Tests und Aufnahmen
+- `npm test` – Logiktests (Simulation, Kollision, Wächter-KI)
+- `tests/shots.cjs` – Ingame-Bilder + FPS-Messung, `tests/tour.cjs` – Rundgang mit Video. Beide brauchen Playwright (`PW_PATH` auf ein Playwright-Paket setzen oder `npm i -D playwright`) und einen laufenden Server; Adresse über `GIG_URL`.
+
+## Struktur
+`src/render` Pipeline, Licht, Himmel, Profile · `src/world` Bahnhof, Natur, Atmosphäre, Ausstattung · `src/actors` Menschen, Wächter, Ego-Arme · `src/sim.ts` Spiellogik (Server und Client) · `tools/assets` Asset-Pipeline (Blender headless, Poly Haven) · `public/assets` fertige Modelle/Texturen
+
+## Lizenzen
+Fremd-Assets und Bibliotheken: siehe [public/CREDITS.md](public/CREDITS.md) und `public/licenses/`. Eigener Code: alle Rechte vorbehalten (Lizenz noch nicht festgelegt).
