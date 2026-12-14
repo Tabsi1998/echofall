@@ -41,7 +41,7 @@ const server=new Server({greet:false,transport:new WebSocketTransport({maxPayloa
   if(!accepted(req.headers.origin))return res.sendStatus(403)
   res.set('X-Content-Type-Options','nosniff');res.set('Cache-Control','no-cache');next()
  })
- app.get('/healthz',(_,res)=>res.json({app:'gig-grayford',version:'0.2.0',pid:process.pid}))
+ app.get('/healthz',(_,res)=>res.json({app:'echofall',version:'0.4.0-dev'}))
  app.get('/rooms',(_,res)=>res.json([...rooms].map(([id,r])=>({id,n:Object.keys(r.sim.players).length,leader:Object.values(r.sim.players)[0]?.name||'Gast',done:r.sim.done}))))
  app.use(express.static(web,{index:'index.html',dotfiles:'deny'}))
 }})
