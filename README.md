@@ -2,8 +2,6 @@
 
 # ECHOFALL
 
-*(Codename im Code: GIG)*
-
 Atmosphärischer Ego-Survival-Shooter im Browser: Alpen, 2048, verlassener Bahnhof Grayford im Regen, Maschinen jagen die letzten Menschen. Three.js + Colyseus, solo und im Koop.
 
 ![Bahnsteig Grayford](public/station.png)
@@ -25,7 +23,7 @@ npm test
 npm start            # http://127.0.0.1:3100
 ```
 
-Andere Adresse/Port: `node dist/server.cjs <host> <port>`. Heimnetz: Host `0.0.0.0`. Für eine öffentliche Domain `GIG_ORIGINS=https://deine-domain` setzen (WebSocket-Herkunftsprüfung).
+Andere Adresse/Port: `node dist/server.cjs <host> <port>`. Heimnetz: Host `0.0.0.0`. Für eine öffentliche Domain `ECHOFALL_ORIGINS=https://deine-domain` setzen (der alte Name `GIG_ORIGINS` gilt weiter) (WebSocket-Herkunftsprüfung).
 
 ## Steuerung
 WASD laufen · Shift rennen · Maus umsehen · E benutzen/sprechen · Q/G ECHO-Impuls · H Erste Hilfe · M Karte · J Journal · Esc Menü
@@ -36,7 +34,7 @@ WASD laufen · Shift rennen · Maus umsehen · E benutzen/sprechen · Q/G ECHO-I
 - `tests/audio_check.cjs` – prüft die Audio-Engine im Browser (Pegel, Regler, Knackser bei Schleifen)
 - `tests/menu_check.cjs` – prüft das Hauptmenü als lebende Szene in allen Grafikprofilen
 - `tests/audio_tour.cjs` – Rundgang durch die Hörzonen, nimmt ein Video mit Ton auf
-- `tests/shots.cjs` – Ingame-Bilder + FPS-Messung, `tests/tour.cjs` – Rundgang mit Video. Beide brauchen Playwright (liegt außerhalb des Repos: `PW_PATH` auf das Paket setzen, z. B. `C:/Programmieren/echofall-tools/pw/node_modules/playwright`; genutzt wird das installierte Chrome) und einen laufenden Server; Adresse über `GIG_URL`.
+- `tests/shots.cjs` – Ingame-Bilder + FPS-Messung, `tests/tour.cjs` – Rundgang mit Video. Beide brauchen Playwright (liegt außerhalb des Repos: `PW_PATH` auf das Paket setzen, z. B. `C:/Programmieren/echofall-tools/pw/node_modules/playwright`; genutzt wird das installierte Chrome) und einen laufenden Server; Adresse über `ECHOFALL_URL`.
 
 ## Struktur
 `src/render` Pipeline, Licht, Himmel, Profile · `src/world` Bahnhof, Natur, Atmosphäre, Ausstattung · `src/actors` Menschen, Wächter, Ego-Arme · `src/audio` Ton (Busse, Aufnahmen, Schleifen) · `src/sim.ts` Spiellogik (Server und Client) · `tools/assets` Asset-Pipeline (Blender headless, Poly Haven) · `public/assets` fertige Modelle/Texturen

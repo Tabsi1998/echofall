@@ -4,9 +4,10 @@ import express from 'express'
 import {join} from 'node:path'
 import {initial,move,spawn,interact,tick} from './sim'
 const [host='127.0.0.1',port='3100',web=join(__dirname,'public')]=process.argv.slice(2)
-// Erlaubte Browser-Herkünfte: lokal, zusätzlich GIG_ORIGINS (Komma-Liste, z. B. https://spiel.example.org).
+// Erlaubte Browser-Herkünfte: lokal, zusätzlich ECHOFALL_ORIGINS (alter Name GIG_ORIGINS gilt weiter) (Komma-Liste, z. B. https://spiel.example.org).
 // Mit Host 0.0.0.0 (Heimnetz) jede Adresse auf demselben Port.
-const allowed=new Set(['http://'+host+':'+port,'http://localhost:'+port,'http://127.0.0.1:'+port,...(process.env.GIG_ORIGINS||'').split(',').map(s=>s.trim()).filter(Boolean)])
+const allowed=new Set(['http://'+host+':'+port,'http://localhost:'+port,'http://127.0.0.1:'+port,...(process.env.ECHOFALL_ORIGINS||process.env.GIG_ORIGINS||'').split(',').map(s=>s.trim()).filter(Boolean)])
+if(process.env.GIG_ORIGINS&&!process.env.ECHOFALL_ORIGINS)console.warn('Hinweis: GIG_ORIGINS heißt jetzt ECHOFALL_ORIGINS.')
 const lan=host==='0.0.0.0'
 const accepted=(origin)=>!origin||allowed.has(origin)||(lan&&/^http:\/\/[^/]+:(\d+)$/.exec(origin)?.[1]===port)
 const rooms=new Map()

@@ -6,11 +6,11 @@ Messwerte je Grafikprofil. Jede größere Grafikänderung wird hier vorher und n
 ```powershell
 npm run build; npm start   # Server auf 127.0.0.1:3100
 $env:PW_PATH="C:/Programmieren/echofall-tools/pw/node_modules/playwright"
-$env:GIG_URL="http://127.0.0.1:3100"; $env:GIG_Q="&q=ultra"; $env:GIG_SIZE="3840x2160"; $env:GIG_UNCAP="1"
+$env:ECHOFALL_URL="http://127.0.0.1:3100"; $env:ECHOFALL_Q="&q=ultra"; $env:ECHOFALL_SIZE="3840x2160"; $env:ECHOFALL_UNCAP="1"
 node tests/shots.cjs C:/Programmieren/echofall-shots/leistung ultra-3840x2160
 ```
 - Acht feste Kamerapunkte aus `tests/shots.cjs`, je 90 Bilder. Tabelle zeigt den schwächsten, den Durchschnitt und den besten Punkt.
-- `GIG_UNCAP=1` schaltet die Bildratenbegrenzung des Browsers ab. Ohne das misst man nur den Deckel (240 FPS im unsichtbaren Chrome), nicht die echte Bildzeit.
+- `ECHOFALL_UNCAP=1` schaltet die Bildratenbegrenzung des Browsers ab. Ohne das misst man nur den Deckel (240 FPS im unsichtbaren Chrome), nicht die echte Bildzeit.
 - Chrome ohne Fenster, Seitenverhältnis 1 Gerätepixel = 1 Bildpunkt. „Längstes Bild“ ist das langsamste Einzelbild der Messung (Ruckler).
 
 ## 14.12.2026 – 0.3.0-dev, NVIDIA RTX 5080, Ryzen 7 9800X3D, 64 GB, Windows 11
@@ -43,7 +43,7 @@ Quelle: Messung aus Meilenstein 1 auf dem früheren Rechner, übernommen aus dem
 
 ## Hauptmenü (14.12.2026)
 
-Die Menü-Szene kostet etwa so viel wie das Spiel an derselben Stelle. Messung mit `GIG_UNCAP=1 node tests/menu_check.cjs`, RTX 5080, Durchschnitt über 4 s.
+Die Menü-Szene kostet etwa so viel wie das Spiel an derselben Stelle. Messung mit `ECHOFALL_UNCAP=1 node tests/menu_check.cjs`, RTX 5080, Durchschnitt über 4 s.
 
 | Profil | 1600×900 | 3840×2160 |
 |---|---|---|

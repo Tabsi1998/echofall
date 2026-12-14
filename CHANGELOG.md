@@ -2,6 +2,8 @@
 
 ## [Unreleased] – 0.4.0 „Erster Eindruck“
 ### Neu
+- Umbenennung im Spiel: überall ECHOFALL, die Hauptfigur heißt Jonas Falk. Spielstände, Einstellungen und Grafikprofil aus älteren Versionen werden beim ersten Start übernommen (`gig.*` → `echofall.*`), die alten Einträge bleiben liegen.
+- Entwicklerhaken heißen `ECHODEV`, `ECHOSCENE`, `ECHORAW`; Umgebungsvariablen `ECHOFALL_*`. Die alten Namen gelten weiter und geben einen Hinweis aus.
 - ECHOFALL-Logo „Funksignal“: eigenes Schriftbild aus Linien, das O ist der ECHO-Ring. Einzelne Buchstaben fallen kurz aus, der Ring pulst, eine Störlinie wandert durch. Ruht bei „reduzierte Bewegung“ und lässt sich in den Einstellungen abschalten.
 - Tab-Symbol, App-Symbole (32, 180, 192, 512 px) und Web-Manifest; Seitentitel heißt ECHOFALL
 - Hauptmenü: Logo statt „GIG / Extinction Protocol“, das Kapitel steht als Zeile darunter

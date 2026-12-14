@@ -2,8 +2,9 @@
 // Gespräch mit Elena (E), Umsehen per Maus und den ECHO-Impuls (Q) gegen die Maschine.
 // node tests/tour.cjs <ausgabeordner>
 const {chromium}=require(process.env.PW_PATH||'playwright')
+const env=require('./env.cjs')
 const fs=require('node:fs'),path=require('node:path')
-const url=process.env.GIG_URL||'http://127.0.0.1:32171'
+const url=env('URL')||'http://127.0.0.1:32171'
 const out=process.argv[2]||'tour';fs.mkdirSync(out,{recursive:true})
 ;(async()=>{
  const b=await chromium.launch({channel:'chrome',headless:true,args:['--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist']})
@@ -12,7 +13,7 @@ const out=process.argv[2]||'tour';fs.mkdirSync(out,{recursive:true})
  p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,200))})
  p.setDefaultTimeout(60000)
  const shot=async n=>{await p.screenshot({path:path.join(out,n+'.png')});log.push('Bild '+n)}
- const state=()=>p.evaluate(()=>{const g=window.GIGDEV;return g?.state?.()})
+ const state=()=>p.evaluate(()=>{const g=window.ECHODEV;return g?.state?.()})
  const hold=async(k,ms)=>{await p.keyboard.down(k);await p.waitForTimeout(ms);await p.keyboard.up(k)}
  const look=async(dx,dy=0)=>{const c=p.locator('canvas').first(),bb=await c.boundingBox();const x=bb.x+bb.width/2,y=bb.y+bb.height/2
   await p.mouse.move(x,y);await p.mouse.down();for(let i=1;i<=20;i++)await p.mouse.move(x+dx*i/20,y+dy*i/20);await p.mouse.up()}
@@ -36,7 +37,7 @@ const out=process.argv[2]||'tour';fs.mkdirSync(out,{recursive:true})
  // Auf die Maschine warten, sie im Blick behalten, bei unter 11 m den ECHO-Impuls auslösen
  let st=await state()
  for(let i=0;i<120&&st.botDist>10.5;i++){await p.waitForTimeout(500);st=await state()
-  await p.evaluate(()=>{const s=window.GIGDEV.state(),b=window.GIGDEV.botpos();window.GIGDEV.face(b[0],b[1])})}
+  await p.evaluate(()=>{const s=window.ECHODEV.state(),b=window.ECHODEV.botpos();window.ECHODEV.face(b[0],b[1])})}
  log.push('Maschine nah '+JSON.stringify(st));await shot('06-maschine-nah')
  await p.waitForTimeout(800);await shot('07-maschine-sucht')
  await p.keyboard.press('KeyQ');await p.waitForTimeout(900);await shot('08-impuls')

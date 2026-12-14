@@ -79,8 +79,8 @@ export function scene() {
  let stepShake = 0, last = performance.now() / 1000, talking = false, bob = 0
  const pipe = pipeline(renderer, scene, camera, profile)
 
- ;(window as any).GIGSCENE = {scene, renderer, camera, moon, elena, pipe, arms, hero}; (window as any).GIGTHREE = THREE
- ;(window as any).GIGINFO = () => ({profile: profileKey, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs?.length, trees})
+ ;(window as any).ECHOSCENE = {scene, renderer, camera, moon, elena, pipe, arms, hero}; (window as any).ECHOTHREE = THREE
+ ;(window as any).ECHOINFO = () => ({profile: profileKey, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs?.length, trees})
  renderer.info.autoReset = false
  const eye = new THREE.Vector3()
  // Wetterleuchten hellt Himmel, Dunst und Gelände kurz auf
@@ -148,7 +148,7 @@ export function scene() {
   const sx = Math.round(camera.position.x / 2) * 2, sz = Math.round(camera.position.z / 2) * 2
   moon.target.position.set(sx, 0, sz); moon.position.set(sx - 24, 38, sz - 30)
   arms?.update(dt, t, walking, run, p.energy, s.freeze, !intro && !shot, camera.aspect)
-  if ((window as any).GIGRAW) {renderer.setRenderTarget(null); renderer.render(scene, camera)} else pipe.render(dt)
+  if ((window as any).ECHORAW || (window as any).GIGRAW) {renderer.setRenderTarget(null); renderer.render(scene, camera)} else pipe.render(dt)
  }
  function introCam(k: number) {
   // Szene 1: Gleisbett, Blick nach Norden auf die Maschine. Szene 2: Fahrt zu Elena unter der Lampe.

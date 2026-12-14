@@ -1,4 +1,4 @@
-"""Rocketbox-Avatar + Animationsclips -> eine GLB für GIG (Blender headless).
+"""Rocketbox-Avatar + Animationsclips -> eine GLB für ECHOFALL (Blender headless).
 blender -b --python build_human.py -- <avatar.fbx> <texturordner> <animordner> <ausgabe.glb>
 """
 import bpy, sys, os, glob

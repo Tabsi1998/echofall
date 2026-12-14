@@ -4,7 +4,7 @@ import {clone} from 'three/examples/jsm/utils/SkeletonUtils.js'
 import {Kit} from '../render/kit'
 import {pbr} from '../render/materials'
 
-// Ego-Ansicht: Daniels Arme (Rocketbox Gardener, Arbeitshandschuhe) halten das ECHO-Gerät.
+// Ego-Ansicht: Jonas' Arme (Rocketbox Gardener, Arbeitshandschuhe) halten das ECHO-Gerät.
 // Das ganze Modell ist auf 45 % verkleinert und näher an der Kamera: gleiche Bildgröße,
 // aber kein Durchdringen von Wänden (Kollisionsradius 0,29 m).
 const SCALE = .45
