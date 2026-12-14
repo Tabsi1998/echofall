@@ -31,10 +31,11 @@ WASD laufen · Shift rennen · Maus umsehen · E benutzen/sprechen · Q/G ECHO-I
 ## Tests und Aufnahmen
 - `python scripts/local_check.py` – Pflicht vor jedem Push: Build, Tests, Geheimnis-Suche (gitleaks, sonst einfache Mustersuche). Log in `logs/`.
 - `npm test` – Logiktests (Simulation, Kollision, Wächter-KI)
+- `tests/audio_check.cjs` – prüft die Audio-Engine im Browser (Pegel, Regler, Knackser bei Schleifen)
 - `tests/shots.cjs` – Ingame-Bilder + FPS-Messung, `tests/tour.cjs` – Rundgang mit Video. Beide brauchen Playwright (liegt außerhalb des Repos: `PW_PATH` auf das Paket setzen, z. B. `C:/Programmieren/echofall-tools/pw/node_modules/playwright`; genutzt wird das installierte Chrome) und einen laufenden Server; Adresse über `GIG_URL`.
 
 ## Struktur
-`src/render` Pipeline, Licht, Himmel, Profile · `src/world` Bahnhof, Natur, Atmosphäre, Ausstattung · `src/actors` Menschen, Wächter, Ego-Arme · `src/sim.ts` Spiellogik (Server und Client) · `tools/assets` Asset-Pipeline (Blender headless, Poly Haven) · `public/assets` fertige Modelle/Texturen
+`src/render` Pipeline, Licht, Himmel, Profile · `src/world` Bahnhof, Natur, Atmosphäre, Ausstattung · `src/actors` Menschen, Wächter, Ego-Arme · `src/audio` Ton (Busse, Aufnahmen, Schleifen) · `src/sim.ts` Spiellogik (Server und Client) · `tools/assets` Asset-Pipeline (Blender headless, Poly Haven) · `public/assets` fertige Modelle/Texturen
 
 ## Lizenzen
 Erlaubt sind CC0, CC-BY und MIT, bei Ton zusätzlich lizenzfreie Spiel-Lizenzen (Details in `CLAUDE.md`). Fremd-Assets und Bibliotheken: siehe [public/CREDITS.md](public/CREDITS.md) und `public/licenses/`. Eigener Code: alle Rechte vorbehalten (Lizenz noch nicht festgelegt).

@@ -2,7 +2,8 @@ import {Client} from '@colyseus/sdk'
 import {initial,spawn,move,tick,action,near,interact,target,goal,places,machine,endings} from './sim'
 import {scene,load,events as viewEvents} from './view'
 import {draw} from './map'
-import * as fx from './sound'
+import * as audio from './audio/engine'
+import {normalize,next,BUSES,LABELS} from './audio/mix'
 const $=id=>document.getElementById(id)
 const saveKey='gig.grayford.03'
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}}
@@ -10,10 +11,10 @@ const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catc
 let intro=0,sceneLine=0
 let view,room,s,id,active=false,busy=false,yaw=0,pitch=0,keys=new Set(),drag=false,panel='',radEnd=0,lastSave=0,lastStep=0,previous={},disconnected=false
 const client=new Client(location.origin)
-const opt=read(saveKey+'.options')||{name:'',audio:true,voice:true,sense:2}
+const stored=read(saveKey+'.options')
+const opt=stored&&typeof stored==='object'&&!Array.isArray(stored)?stored:{name:'',sense:2} // kaputte Einträge dürfen den Start nicht verhindern
+opt.volumes=normalize(opt);delete opt.audio;delete opt.voice
 $('name').value=opt.name
-fx.settings(opt.audio,opt.voice)
-window.speechSynthesis?.getVoices()
 function saved(){const v=read(saveKey);return v?.s?.players?.solo&&Number.isFinite(v.yaw)?v:null}
 function refresh(){$('resume').hidden=!saved()}
 refresh()
@@ -42,10 +43,10 @@ function show(k,tag,title,text,choices){
  }
 }
 function settings(){
- const toggle=k=>{opt[k]=!opt[k];fx.settings(opt.audio,opt.voice);put(saveKey+'.options',opt);settings()}
- const yes=b=>b?'Ein':'Aus'
- show('settings','GIG  /  OPTIONEN','Einstellungen','Stimmen benötigen eine lokale deutsche Systemstimme. Untertitel bleiben eingeblendet.',[
- ['Ton · '+yes(opt.audio),()=>toggle('audio')],['Stimme · '+yes(opt.voice),()=>toggle('voice')],
+ // Lautstärke je Bus in Stufen von 25 %, wirkt sofort und wird gespeichert
+ const volume=k=>[LABELS[k]+' · '+Math.round(opt.volumes[k]*100)+' %',()=>{opt.volumes[k]=next(opt.volumes[k]);audio.volumes(opt.volumes);put(saveKey+'.options',opt);settings()}]
+ show('settings','GIG  /  OPTIONEN','Einstellungen','Lautstärken wirken sofort. Untertitel bleiben eingeblendet.',[
+ ...['master',...BUSES].map(volume),
  ['Mausempfindlichkeit · '+opt.sense,()=>{opt.sense=opt.sense%4+1;put(saveKey+'.options',opt);settings()}],['Zurück']])
 }
 $('settings').onclick=settings
@@ -61,7 +62,7 @@ function stopIntro(){
 $('skip').onclick=stopIntro
 function exit(){
  intro=0;$('intro').hidden=true
- save();active=false;closePanel();fx.mute();document.exitPointerLock?.();const old=room;room=null;old?.leave()
+ save();active=false;closePanel();audio.hush(true);document.exitPointerLock?.();const old=room;room=null;old?.leave()
  $('menu').hidden=false;$('hud').hidden=true;$('radio').hidden=true;refresh();poll()
 }
 function pause(){
@@ -72,13 +73,13 @@ function pause(){
 $('exit').onclick=pause
 function radio(who,line){
  $('speaker').textContent=who.toUpperCase()+'   /   FUNK';$('line').textContent=line;$('radio').hidden=false
- radEnd=performance.now()+Math.max(6200,line.length*72);fx.ping(763);fx.speak(who,line)
+ radEnd=performance.now()+Math.max(6200,line.length*72);audio.play('ui.radio',{bus:'voice'})
 }
 async function start(code,v=null){
  if(busy||active)return
  busy=true;$('error').textContent='Grayford wird geladen …'
  try{
- fx.audio();if(!view){await load((n,total)=>$('error').textContent='Grayford   /   '+n+' von '+total);view=scene();viewEvents.step.push(d=>fx.thud(d))}
+ audio.start(opt.volumes);audio.hush(false);if(!view){await load((n,total)=>$('error').textContent='Grayford   /   '+n+' von '+total);view=scene();viewEvents.step.push(d=>audio.play('walker.step',{gain:Math.max(0,1-d/40)**2}))}
  s=v?.s||initial();yaw=v?.yaw||0;pitch=v?.pitch||0;id='solo';disconnected=false
  if(code){
   opt.name=$('name').value.trim().slice(0,16);put(saveKey+'.options',opt)
@@ -126,7 +127,6 @@ function finish(){
  const [title,line]=endings[s.grid]
  const trophies=Number(s.tape)+Number(s.note)
  show('end','KAPITEL 01   /   ABGESCHLOSSEN',title,line+'\n\n'+trophies+' von 2 Spuren · '+Math.floor(s.time/60)+' min '+Math.floor(s.time%60)+' s · '+s.players[id].hits+' Rettungen\n\nNächste Spur   /   Blackwood Forest', [['Zum Hauptmenü',exit]])
- fx.speak('Marcus',line)
 }
 function map(){
  show('map','M   /   GRAYFORD','Sektor 07','Gold · Ziel     Rot · Maschine     Grün · Du     Blau · Team',[['Zurück']])
@@ -175,14 +175,14 @@ function events(p){
  if(s.done&&panel!=='end')return finish()
  if(panel==='grid'&&s.grid||panel==='talk'&&s.met&&!previous.met)closePanel()
  if(s.met&&!previous.met)radio('Elena','Tor freigegeben. Bleib von der Maschine weg. Q stoppt sie für fünf Sekunden.')
- if(s.open&&!previous.open){fx.ping(82,.8);radio('Marcus','Da drin ist ein altes Tonband. Rechts hinten. Nimm es mit, wenn du kannst.')}
+ if(s.open&&!previous.open){audio.play('world.gate');radio('Marcus','Da drin ist ein altes Tonband. Rechts hinten. Nimm es mit, wenn du kannst.')}
  if(s.owner&&!previous.owner)radio('Elena','Zelle gesichert. Schaltwarte im Nordosten. Mit M siehst du die Karte.')
  if(s.note&&!previous.note)radio('Marcus','Laut Fahrtenbuch stieg Emma an der Schule aus. Ihr Gepäck fuhr weiter.')
  if(s.tape&&!previous.tape)radio('Emma','Papa, glaub der Stimme nicht, wenn sie zweimal ruft.')
  if(s.spare&&!previous.spare)radio('Elena','Eine zweite Zelle! Wir können beide Leitungen versorgen.')
  if(s.grid&&!previous.grid)radio('Marcus','Der Mast im Südosten ist online. Sende das Signal.')
- if(s.freeze&&!previous.freeze)fx.ping(1240,.9)
- if(p.hp<previous.hp)fx.ping(63,.65)
+ if(s.freeze&&!previous.freeze)audio.play('echo.pulse')
+ if(p.hp<previous.hp)audio.play('player.hit')
  if(p.hits>previous.hits)radio('Elena','Ich habe dich zurück zum Bahnhof gebracht. Die Zellen sind sicher.')
  previous={...s,hp:p.hp,hits:p.hits}
 }
@@ -199,7 +199,6 @@ function animate(ms){
    sceneLine=n
    const line=n===1?'Papa? Wenn du das hörst … ich bin schon auf der anderen Seite.':'Daniel, dieser Zug steht seit November still. Woher kommt das Signal?'
    $('subtitle').textContent=(n===1?'EMMA    /    ':'MARCUS    /    ')+line
-   fx.speak(n===1?'Emma':'Marcus',line)
   }
   view(s,id,0,0,ms/1000,false,intro)
   intro+=Math.min(.5,(ms-(lastIntro||ms))/1000);lastIntro=ms
@@ -211,7 +210,7 @@ function animate(ms){
  events(p)
  if(panel==='end')return
  if(panel&&!room&&panel!=='map')return
- if(walking&&ms-lastStep>(i.run?265:445)){fx.ping(95,.085);lastStep=ms}
+ if(walking&&ms-lastStep>(i.run?265:445)){audio.play('player.step',{gain:i.run?.9:.6,vary:.12});lastStep=ms}
  const [x,z,name]=places[target(s)],dist=Math.hypot(p.x-x,p.z-z),bearing=Math.atan2(x-p.x,p.z-z)+yaw
  const degrees=Math.atan2(Math.sin(bearing),Math.cos(bearing))*180/Math.PI
  $('direction').textContent=Math.abs(degrees)<12?'◆  VORAUS':(degrees<0?'◀  LINKS':'RECHTS  ▶')+'   '+Math.round(Math.abs(degrees))+'°'
@@ -235,6 +234,7 @@ function animate(ms){
 requestAnimationFrame(animate)
 // Entwicklerhaken nur mit ?dev=1: feste Kamerapunkte für reproduzierbare Vergleichsbilder.
 if(new URLSearchParams(location.search).has('dev'))(window as any).GIGDEV={
+ audio,
  cam(x,z,y,pi){const p=s?.players?.[id];if(!p)return;p.x=x;p.z=z;yaw=y;pitch=pi;closePanel();radEnd=0;$('radio').hidden=true;return true},
  info:()=>(window as any).GIGINFO?.(),
  state:()=>{const p=s?.players?.[id];return p&&{x:+p.x.toFixed(2),z:+p.z.toFixed(2),y:+p.y.toFixed(2),hp:p.hp,energy:p.energy,met:s.met,freeze:+s.freeze.toFixed(1),bot:s.bot.mode,botDist:+Math.hypot(p.x-s.bot.x,p.z-s.bot.z).toFixed(1),panel}},

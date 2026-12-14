@@ -8,6 +8,7 @@ Browser-Ego-Shooter „ECHOFALL“ (Name festgelegt 14.12.2026, im Code noch „
 - `npm ci`, `npm run build` (esbuild → `dist/`), `npm test` (node --test), `npm start` (Server 127.0.0.1:3100)
 - Bilder/FPS: `node tests/shots.cjs <ordner> <präfix>` mit `GIG_URL`, `PW_PATH`, `GIG_VIEWS`, `GIG_EVAL`, `GIG_Q`, `GIG_SIZE`, `GIG_UNCAP`; Messwerte in `docs/LEISTUNG.md`
 - Rundgang-Video: `node tests/tour.cjs <ordner>`
+- Audio im Browser prüfen: `node tests/audio_check.cjs` (Server muss laufen)
 - Dev-Hooks mit `?dev=1`: `GIGDEV.cam/bot/state/face`, `window.GIGSCENE`, `GIGRAW`
 
 ## Festgelegte Richtung (Fabian, 14.12.2026)
@@ -25,6 +26,7 @@ Browser-Ego-Shooter „ECHOFALL“ (Name festgelegt 14.12.2026, im Code noch „
 Meilenstein 1 fertig (0.3.0-dev). Gewünscht als Nächstes: interaktiver, bewegter Startbildschirm und Umbenennung im Spiel auf ECHOFALL. Danach (M2): echtes Wächter-Modell in Blender, Ducken/Springen/Lehnen, erste Waffe mit Aufsätzen, Elena mit Stimme, Story-Dokument.
 
 ## Fallen
+- Ton nur über `src/audio/engine.ts` (`play`, `loop`, Busse). Kein `speechSynthesis`, keine Oszillator-Platzhalter. Unbekannte Klangnamen werden still übergangen.
 - `postprocessing`-Bloom erzeugt unter r187 Artefakte → Three-eigene Passes verwenden
 - Rocketbox-Knochen haben Weltmaßstab 0.01 → Objekte nicht an Knochen hängen, pro Frame platzieren
 - Intel-Grafik ist füllratenbegrenzt: Auflösungsskala und Lichtzahl sind die großen Hebel
