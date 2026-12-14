@@ -53,7 +53,7 @@ export function machine(s) {return [s.bot.x, s.bot.z]}
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 // Stellwerte Kampf (#90). Streuung in rad je Meter Abstand, sway zusätzlich je m/s Bewegung des Ziels.
 // Ein Treffer zählt, wenn die Kugel näher als body an der Körpermitte vorbeigeht und keine Deckung davor liegt.
-export const FIGHT = {sight: 17, warn: .8, shots: 4, gap: .13, rest: 1.6, damage: 7, spread: .036, sway: .009, body: .3, aim: .12, turn: .7, near: 8, far: 14, kick: 3, kickDamage: 25, shield: 4, muzzle: 3.6}
+export const FIGHT = {sight: 17, warn: .8, shots: 4, gap: .13, rest: 1.8, damage: 5, spread: .036, sway: .009, body: .3, aim: .12, turn: .7, near: 8, far: 14, kick: 3, kickDamage: 20, hear: 6, shield: 4, muzzle: 3.6}
 // Deckung: alles, was höher als ein Mensch ist. Bänke und Elenas Gesprächsabstand nicht.
 const cover = (s) => blockers(s).filter(r => !benches.includes(r) && r !== talk)
 // Strecke gegen Rechteck (Achsen-Schnitt): Anteil der Strecke bis zum Eintritt, Infinity = verfehlt
@@ -80,7 +80,7 @@ export function sees(s, p) {
  const b = s.bot, dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz)
  if (d > FIGHT.sight || p.x < -9.2 || (p.z < -40 && p.x < -4.4) || p.shield > 0) return false
  if (!clear(s, b.x, b.z, p.x, p.z)) return false
- if (d < 2.5) return true
+ if (d < FIGHT.hear) return true // aus der Nähe hört er einen, egal wohin er schaut
  return Math.abs(wrap(Math.atan2(dx, dz) - b.h)) < (b.mode === 'hunt' ? 1.3 : .7)
 }
 // Wächter-Radius: so weit bleiben Rumpf und Füße von Wänden und Wagen weg

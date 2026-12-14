@@ -27,7 +27,7 @@ test('Sichtlinie: Wagen, Wände und Stützen decken, Bänke nicht',()=>{
 test('Warnzeit: erst ausrichten und rund 0,8 s warnen, dann Salve',()=>{
  const {s,p}=setup(-4.2,3)
  let warnAt=0,shotAt=0,hpAtShot=0
- run(s,3,t=>{if(!warnAt&&s.bot.warn)warnAt=t;if(!shotAt&&s.bot.shot){shotAt=t;hpAtShot=p.hp}})
+ run(s,3.6,t=>{if(!warnAt&&s.bot.warn)warnAt=t;if(!shotAt&&s.bot.shot){shotAt=t;hpAtShot=p.hp}})
  assert.equal(s.bot.mode,'hunt')
  assert.ok(warnAt>0&&shotAt>0,'warnt und schießt')
  assert.ok(shotAt-warnAt>=FIGHT.warn-1e-6,'Warnzeit '+(shotAt-warnAt))

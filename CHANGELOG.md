@@ -2,6 +2,7 @@
 
 ## [Unreleased] – 0.4.0 „Erster Eindruck“
 ### Behoben
+- Wächter-Feinschliff nach eigenem Durchspielen: Er bemerkt einen aus der Nähe (6 m) auch von hinten, trifft aber weniger hart (5 statt 7 je Schuss, Tritt 20, Pause 1,8 s) – im Offenen hält man rund 20 s statt 10 s durch.
 - Ego-Arme: Die linke Hand kommt nicht mehr alle halbe Minute leer ins Bild (Animation auf die ruhige Phase begrenzt).
 - Schaltwarte lesbar: drei gedimmte Anzeigen statt des grellen Streifens, kein Gras mehr im Stellwerk.
 - Wächter lief bei Jagd und Suche durch Requisiten, auf der Patrouille schnitt er die Ecke der abgestellten Wagen (#86). Er bewegt sich jetzt mit Kollision (Radius 1,3 m) und findet über ein Laufgitter um Wagen herum.
