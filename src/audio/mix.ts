@@ -2,7 +2,6 @@
 export const BUSES = ['ambience', 'sfx', 'voice', 'music'] as const
 export type Bus = typeof BUSES[number]
 export type Volumes = Record<Bus | 'master', number>
-export const LABELS: Record<Bus | 'master', string> = {master: 'Gesamt', ambience: 'Umgebung', sfx: 'Effekte', voice: 'Stimmen', music: 'Musik'}
 export const defaults: Volumes = {master: .75, ambience: .75, sfx: .75, voice: 1, music: .5}
 
 const clamp = (v: unknown, fallback: number) => typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : fallback

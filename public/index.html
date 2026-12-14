@@ -1,15 +1,15 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ECHOFALL</title><meta name="theme-color" content="#07131b"><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="icon" href="icons/icon-32.png" sizes="32x32" type="image/png"><link rel="apple-touch-icon" href="icons/icon-180.png"><link rel="manifest" href="site.webmanifest"><link rel="stylesheet" href="style.css"></head><body>
-<main id="menu"><header><em id="status">VERBINDE …</em></header>
-<section><h1><img id="logo" src="logo.svg" alt="ECHOFALL" width="908" height="168"></h1><label>KAPITEL 01 &nbsp; ━━━ &nbsp; LETZTES SIGNAL &nbsp; / &nbsp; GRAYFORD &nbsp; 02.02.2048</label>
-<p>Elf Wochen nach dem Blackout meldet sich Emma.<br>Der Zug, aus dem sie funkt, steht seit November still.</p>
-<nav id="start" aria-label="Hauptmenü"><button id="resume" hidden>Fortsetzen <i id="resumeInfo"></i></button><button id="solo">Neue Geschichte <i>Solo</i></button><button id="lan">Koop <i>2 – 8 im Netz</i></button><button id="settings">Einstellungen</button><button id="credits">Credits</button></nav>
-<div hidden id="rooms"><input maxlength="16" id="name" placeholder="Dein Rufname" aria-label="Rufname"><button id="create">Raum eröffnen <i>＋</i></button><div id="list"></div><button id="back">← Zurück</button></div>
-<div id="error" role="alert"></div></section><footer><small id="hint">↑ ↓ &nbsp; Wählen &nbsp; · &nbsp; Enter &nbsp; Bestätigen &nbsp; · &nbsp; Esc &nbsp; Zurück</small><small>BUILD &nbsp; 0.4.0-dev</small></footer></main>
+<main id="menu"><header><em id="status" data-t="net.connecting"></em></header>
+<section><h1><img id="logo" src="logo.svg" alt="ECHOFALL" width="908" height="168"></h1><label data-t="menu.chapter"></label>
+<p data-t="menu.teaser"></p>
+<nav id="start" data-t-label="menu.label"><button id="resume" hidden><u data-t="menu.resume"></u><i id="resumeInfo"></i></button><button id="solo"><u data-t="menu.new"></u><i data-t="menu.new.hint"></i></button><button id="lan"><u data-t="menu.coop"></u><i data-t="menu.coop.hint"></i></button><button id="settings" data-t="settings.title"></button><button id="credits" data-t="credits.title"></button></nav>
+<div hidden id="rooms"><input maxlength="16" id="name" data-t-hint="rooms.name.hint" data-t-label="rooms.name"><button id="create"><u data-t="rooms.create"></u><i>＋</i></button><div id="list"></div><button id="back" data-t="rooms.back"></button></div>
+<div id="error" role="alert"></div></section><footer><small id="hint" data-t="menu.hint"></small><small>BUILD &nbsp; 0.4.0-dev</small></footer></main>
 <div id="fade"></div>
 <div id="hud" hidden>
 <header><div><label id="mode"></label><h2 id="goal"></h2><small id="range"></small></div><em id="people"></em></header>
 <div id="direction"></div><center>+</center><strong id="prompt"></strong>
 <aside id="radio" hidden><label id="speaker"></label><div id="line"></div></aside>
-<footer><div id="vitals"><canvas width="240" height="240" id="radar"></canvas><div><small id="hp"></small><progress max="100" id="life"></progress><small id="power"></small><progress max="100" id="energy"></progress></div></div><div id="tools"><small id="items"></small><div><button id="journal">J · Journal</button><button id="map">M · Karte</button><button id="exit">Esc · Menü</button></div></div></footer></div>
-<div id="intro" hidden><label>GRAYFORD   /   05:46</label><p id="subtitle"></p><button id="skip">Überspringen   ·   Leertaste</button></div><div id="modal" hidden><article><label id="tag"></label><h3 id="title"></h3><div id="text"></div><div id="choices"></div></article></div>
+<footer><div id="vitals"><canvas width="240" height="240" id="radar"></canvas><div><small id="hp"></small><progress max="100" id="life"></progress><small id="power"></small><progress max="100" id="energy"></progress></div></div><div id="tools"><small id="items"></small><div><button id="journal" data-t="hud.journal"></button><button id="map" data-t="hud.map"></button><button id="exit" data-t="hud.menu"></button></div></div></footer></div>
+<div id="intro" hidden><label data-t="intro.label"></label><p id="subtitle"></p><button id="skip" data-t="intro.skip"></button></div><div id="modal" hidden><article><label id="tag"></label><h3 id="title"></h3><div id="text"></div><div id="choices"></div></article></div>
 <script src="app.js"></script></body></html>

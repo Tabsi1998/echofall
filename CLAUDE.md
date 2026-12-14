@@ -9,6 +9,7 @@ Browser-Ego-Shooter „ECHOFALL“ (früherer Codename „GIG“; alte Namen `GI
 - Bilder/FPS: `node tests/shots.cjs <ordner> <präfix>` mit `ECHOFALL_URL`, `PW_PATH`, `ECHOFALL_VIEWS`, `ECHOFALL_EVAL`, `ECHOFALL_Q`, `ECHOFALL_SIZE`, `ECHOFALL_UNCAP`; Messwerte in `docs/LEISTUNG.md`
 - Rundgang-Video: `node tests/tour.cjs <ordner>`
 - Hauptmenü prüfen: `node tests/menu_check.cjs <ordner>` (alle Profile, `ECHOFALL_VIDEO=1` für ein Video). Kamera, Wächter-Strecke und Standort von Jonas stehen in `src/menu.ts`. Prüfbilder der Figur: `node tests/jonas_shots.cjs <ordner>`.
+- Texte: Sichtbarer Text steht nur in `src/text/de.ts`, im Code `t('schlüssel', {werte})`, in `index.html` `data-t`. Die Spiellogik (`sim.ts`) liefert Schlüssel. Funkzeilen: `radio('marcus','line.marcus.…')`. `tests/text.test.mjs` prüft, dass kein Schlüssel fehlt.
 - Menü-Bedienung: `src/ui/nav.ts` (Fokus, Gamepad), Credits-Leser `src/ui/markdown.ts`. Neue Fenster über `show()` in `client.ts`; Zeilen, die mit `(` beginnen, brauchen davor ein Semikolon (der Client-Code kommt ohne aus).
 - Server-Betrieb: `./install.sh`, `./update.sh` (Docker, siehe README). Gemeinsame Teile in `scripts/server_common.sh`. Hosting macht Fabian selbst.
 - Logo und Symbole neu erzeugen: `node tools/brand/build_logo.mjs` (PNG-Symbole nur mit `PW_PATH`). `public/logo*.svg`, `favicon.svg` und `icons/` nicht von Hand ändern.

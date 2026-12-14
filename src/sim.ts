@@ -23,15 +23,11 @@ export const props = [
  ...[-30, -24, -18, -12, -6, 0, 6, 12, 18, 24].map(z => [-4.1, z, .3, .3]), // Stützen Bahnsteigdach
 ]
 export const places = {
- elena: [-6.6, 4, 'Elena Voss'], gate: [-10, -40, 'Depot 07'], cell: [-10, -47, 'Depotzelle'], spare: [12, -21, 'Güterwagen'],
- grid: [16.2, -27, 'Schaltwarte'], tower: [19, 16, 'Sendemast'],
- note: [6.6, 4, 'Zugprotokoll'], tape: [-12.5, -6.8, 'Tonband'], bag: [-8.2, 13, 'Sanitätstasche']
+ elena: [-6.6, 4], gate: [-10, -40], cell: [-10, -47], spare: [12, -21],
+ grid: [16.2, -27], tower: [19, 16],
+ note: [6.6, 4], tape: [-12.5, -6.8], bag: [-8.2, 13]
 }
-export const endings = {
- archive: ['Eine Stimme im Schnee', 'Emmas Aufnahme ist intakt. Sie saß in Zug 46 nach Blackwood. In der Schule steigt das Wasser weiter. Elena bringt die Menschen aufs Dach.'],
- water: ['Land unter den Füßen', 'Die Pumpen laufen. Alle 19 Menschen aus der Schule sind in Sicherheit. Ein Junge erkennt Emmas Foto. „Sie hat mir den letzten Platz im Zug überlassen.“'],
- both: ['Zwei Wunder', 'Die Schule ist trocken und das Archiv sendet. Unter Emmas Stimme identifiziert Elena ein zweites Signal. Es wiederholt jedes Wort, eine Sekunde vor ihr.']
-}
+// Texte der Enden stehen in src/text (ending.<wahl>.title/.text)
 // Bodenhöhe: Bahnsteig/Westseite 0, Gleisfeld -0.75, Rampe am Südende, Damm im Osten.
 export function height(x: number, z: number) {
  if (x < -3) {
@@ -120,7 +116,8 @@ export function move(s, p, input, dt) {
  p.y = height(p.x, p.z)
 }
 export function target(s) {return !s.met ? 'elena' : !s.open ? 'gate' : !s.owner ? 'cell' : !s.grid ? 'grid' : 'tower'}
-export function goal(s) {return {elena: 'Sprich mit Elena', gate: 'Öffne Depot 07', cell: 'Berg die Energiezelle', grid: 'Verteile den Strom', tower: 'Sende am Funkmast'}[target(s)]}
+// Liefert Text-Schlüssel (src/text), keinen fertigen Text
+export function goal(s) {return 'goal.' + target(s)}
 export function visible(s, k) {
  if (k === 'cell') return !s.owner
  if (k === 'spare') return !s.spare && !s.grid
@@ -139,7 +136,10 @@ export function near(s, p) {
  return ''
 }
 export function action(s, p) {
- return {elena: 'Mit Elena sprechen', gate: s.met ? 'Tor öffnen' : 'Zugang fehlt · Elena fragen', cell: 'Energiezelle nehmen', spare: 'Reservezelle bergen', grid: s.owner ? 'Schaltwarte bedienen' : 'Depotzelle fehlt', tower: s.grid ? 'Signal senden' : 'Kein Strom', note: 'Zugprotokoll lesen', tape: 'Tonband abspielen', bag: 'Medipack nehmen'}[near(s, p)] || ''
+ const k = near(s, p)
+ if (!k) return ''
+ const locked = k === 'gate' && !s.met || k === 'grid' && !s.owner || k === 'tower' && !s.grid
+ return 'action.' + k + (locked ? '.locked' : '')
 }
 export function interact(s, id, cmd) {
  const p = s.players[id]
