@@ -67,13 +67,14 @@ poll();setInterval(poll,3200)
 // Fenster: Der Fokus wandert hinein und beim Schließen zurück zum Auslöser. back = wohin „Zurück“/Esc führt (sonst nur schließen).
 let panelBack=null,opener=null
 function closePanel(){
- panel='';panelBack=null;$('modal').hidden=true;$('modal').classList.remove('world','wide');($('menu') as any).inert=false;view?.setTalking(false);keys.clear()
+ panel='';panelBack=null;$('modal').hidden=true;$('modal').classList.remove('world','wide');($('menu') as any).inert=($('hud') as any).inert=false;view?.setTalking(false);keys.clear()
  if(!active)opener?.isConnected&&opener.offsetParent?opener.focus():first()
  opener=null
 }
 function show(k,tag,title,text,choices,back=null){
  keys.clear();drag=false;document.exitPointerLock?.();if(!panel)opener=document.activeElement;panel=k;panelBack=back;
- ($('menu') as any).inert=true;$('text').className='';$('modal').classList.toggle('wide',k==='settings'||k==='credits')
+ ($('menu') as any).inert=($('hud') as any).inert=true; // nichts hinter dem Fenster ist erreichbar
+ $('text').className='';$('modal').classList.toggle('wide',k==='settings'||k==='credits')
  $('modal').hidden=false;$('modal').classList.toggle('world',k==='talk');if(k==='talk')view?.setTalking(true);$('tag').textContent=tag;$('title').textContent=title;$('text').textContent=text;$('choices').replaceChildren()
  for(const [caption,fn] of choices){
   const b=document.createElement('button');b.textContent=caption;b.onclick=()=>{closePanel();fn?.()};$('choices').append(b)
@@ -181,6 +182,7 @@ async function start(code,v=null){
  s.players[id]??=spawn()
  previous={...s,hp:s.players[id].hp,hits:s.players[id].hits}
  $('error').textContent='';await leaveMenu()
+ if(code&&!room)return // Raum wurde während des Übergangs geschlossen, exit() hat schon aufgeräumt
  $('menu').hidden=true;$('hud').hidden=false;active=true
  if(s.done)finish()
  else if(!v&&!room){
@@ -197,7 +199,7 @@ async function leaveMenu(){
  if(!view||document.hidden)return
  const ms=calm()?300:LEAVE
  leaveAt=performance.now();document.body.style.setProperty('--leave',ms+'ms');document.body.classList.add('leaving')
- await new Promise(r=>setTimeout(r,ms))
+ await new Promise(r=>setTimeout(r,ms+80)) // kleine Reserve, damit die Blende sicher ganz schwarz ist
 }
 function send(cmd){if(room){if(!disconnected)room.send('use',cmd)}else if(interact(s,id,cmd))save()}
 function dialogue(){
@@ -242,12 +244,13 @@ function journal(){
 $('map').onclick=map;$('journal').onclick=journal
 // Zurück: Zwischensequenz überspringen, Fenster schließen, im Menü eine Ebene hoch, im Spiel pausieren
 function back(){
+ if(leaveAt)return // während des Übergangs ins Spiel ist das Menü gesperrt
  if(intro)return stopIntro()
  if(panel){if(panel!=='end'){const b=panelBack;closePanel();b?.()}return}
  if(active)return pause()
  if(!$('rooms').hidden)$('back').click()
 }
-const scope=()=>panel?$('modal'):active?null:$('menu')
+const scope=()=>leaveAt?null:panel?$('modal'):active?null:$('menu')
 function menuMove(dir){
  const sc=scope();if(!sc)return
  if(panel==='credits')return $('modal').firstElementChild.scrollBy({top:dir*140,behavior:calm()?'auto':'smooth'}) // Credits blättern statt Fokus

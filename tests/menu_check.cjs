@@ -89,6 +89,8 @@ const fail=[],ok=(name,cond,info)=>{console.log((cond?'OK     ':'FEHLER ')+name+
    await p.evaluate(()=>document.getElementById('solo').focus());await p.keyboard.press('Enter');await p.waitForTimeout(700)
    const ride=await p.evaluate(()=>({leaving:document.body.classList.contains('leaving'),fov:+window.ECHOSCENE.camera.fov.toFixed(1),z:+window.ECHOSCENE.camera.position.z.toFixed(2),menu:getComputedStyle(document.getElementById('menu')).opacity}))
    ok('Übergang ins Spiel: Kamera fährt an Jonas heran, Menü ist ausgeblendet',ride.leaving&&ride.fov<56&&ride.z<22.6&&ride.z>20.9&&+ride.menu<.2,ride)
+   await p.keyboard.press('ArrowDown');await p.keyboard.press('Enter');await p.keyboard.press('Escape')
+   ok('Während des Übergangs ist das Menü gesperrt',await p.locator('#modal').isHidden())
    await p.locator('#skip').waitFor();ok('Nach dem Übergang ist die Blende wieder weg',!(await p.evaluate(()=>document.body.classList.contains('leaving'))))
    await p.click('#skip');await p.locator('#hud').waitFor();await p.waitForTimeout(800)
    const fov=await p.evaluate(()=>window.ECHOSCENE.camera.fov)
