@@ -148,5 +148,5 @@ export function scene() {
    camera.lookAt(-6.6, 1.5, 4)
   }
  }
- return Object.assign(frame, {arms, setTalking(v: boolean) {if (elena && v !== talking) {talking = v; elena.talking = v}}, profile: profileKey, strike: (k = 1) => storm.strike(k), holdFlash(v: number) {storm.fixed = v}})
+ return Object.assign(frame, {arms, setTalking(v: boolean) {if (elena && v !== talking) {talking = v; elena.talking = v}}, profile: profileKey, walkerPos: () => bot.position, strike: (k = 1) => storm.strike(k), holdFlash(v: number) {storm.fixed = v}})
 }

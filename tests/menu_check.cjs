@@ -45,6 +45,8 @@ const fail=[],ok=(name,cond,info)=>{console.log((cond?'OK     ':'FEHLER ')+name+
    // Spielstart aus dem Menü und zurück
    await p.click('#solo');await p.locator('#skip').waitFor();await p.click('#skip');await p.locator('#hud').waitFor();await p.waitForTimeout(800)
    const fov=await p.evaluate(()=>window.GIGSCENE.camera.fov)
+   const gap=await p.evaluate(()=>{const [x,z]=window.GIGDEV.botpos(),b=window.GIGDEV.walkerPos();return +Math.hypot(b.x-x,b.z-z).toFixed(2)})
+   ok('Wächter steht im Spiel sofort an seinem Platz',gap<1.5,{gap})
    ok('Im Spiel wieder Spielkamera',fov===72&&!!(await p.evaluate(()=>window.GIGDEV.state())),{fov})
    await p.screenshot({path:path.join(out,'menu-danach-spiel.png')})
    await p.keyboard.press('Escape');await p.getByText('Speichern und beenden').click();await p.locator('#menu').waitFor();await p.waitForTimeout(800)

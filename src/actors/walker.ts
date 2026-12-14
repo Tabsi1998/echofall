@@ -162,6 +162,8 @@ export function walker(scene: THREE.Scene, spotShadow: boolean) {
   get position() {return bodyPos},
   update(dt: number, t: number, x: number, z: number, h: number, freeze: number, mode: string) {
    const target = V(x, 0, z)
+   // Erster Aufruf oder Sprung (Wechsel zwischen Menü-Szene und Spiel, Neustart): hinstellen statt hingleiten
+   if (bodyPos.distanceToSquared(target) > 25) first = true
    if (first) {bodyPos.copy(target); prev.copy(target); heading = h; for (const l of legs) {l.plant.copy(home(l, 0)); l.from.copy(l.plant); l.to.copy(l.plant); l.yaw = l.fy = l.fy0 = h}; first = false}
    // Server-/Simulationsposition glätten
    bodyPos.lerp(target, Math.min(1, dt * 6))

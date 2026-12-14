@@ -23,7 +23,7 @@ let booting=null,progress=''
 function boot(){
  return booting||=(async()=>{
   await load((n,total)=>{progress='Grayford   /   '+n+' von '+total;if(busy)$('error').textContent=progress})
-  view=scene();viewEvents.step.push(ambience.walkerStep);viewEvents.flash.push(ambience.thunder)
+  view=scene();viewEvents.step.push(ambience.walkerStep);viewEvents.flash.push(k=>{if(active)ambience.thunder(k)}) // Blitze im Menü donnern nicht ins nächste Spiel
   document.body.classList.add('live')
  })().catch(e=>{booting=null;throw e})
 }
@@ -254,7 +254,7 @@ function animate(ms){
 requestAnimationFrame(animate)
 // Entwicklerhaken nur mit ?dev=1: feste Kamerapunkte für reproduzierbare Vergleichsbilder.
 if(new URLSearchParams(location.search).has('dev'))(window as any).GIGDEV={
- audio,ambience,menu,strike:k=>view?.strike(k),holdFlash:v=>view?.holdFlash(v),
+ audio,ambience,menu,strike:k=>view?.strike(k),holdFlash:v=>view?.holdFlash(v),walkerPos:()=>view?.walkerPos(),
  cam(x,z,y,pi){const p=s?.players?.[id];if(!p)return;p.x=x;p.z=z;yaw=y;pitch=pi;closePanel();radEnd=0;$('radio').hidden=true;return true},
  info:()=>(window as any).GIGINFO?.(),
  state:()=>{const p=s?.players?.[id];return p&&{x:+p.x.toFixed(2),z:+p.z.toFixed(2),y:+p.y.toFixed(2),hp:p.hp,energy:p.energy,met:s.met,freeze:+s.freeze.toFixed(1),bot:s.bot.mode,botDist:+Math.hypot(p.x-s.bot.x,p.z-s.bot.z).toFixed(1),panel}},
