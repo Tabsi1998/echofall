@@ -12,7 +12,9 @@ Browser-Ego-Shooter „ECHOFALL“ (Name festgelegt 14.12.2026, im Code noch „
 
 ## Festgelegte Richtung (Fabian, 14.12.2026)
 - Three.js (0.187) bleibt, TypeScript-Module, Blender headless für Asset-Konvertierung
-- Assets nur CC0 / CC-BY / MIT, jede Quelle in `public/CREDITS.md` (Quelle, Datum, Urheber, Lizenz, Änderung). Kein Mixamo.
+- Assets nur CC0 / CC-BY / MIT (Schriften auch SIL OFL), jede Quelle in `public/CREDITS.md` (Quelle, Datum, Urheber, Lizenz, Änderung). Kein Mixamo.
+- Ton zusätzlich (Fabian, 14.12.2026): Quellen mit lizenzfreier Spiel-Lizenz, die kommerzielle Nutzung ohne Namensnennung erlaubt (z. B. Sonniss GDC-Pakete). Vor Nutzung den Lizenztext der Quelle lesen und als `public/licenses/<quelle>.txt` ablegen. Rohdateien nie einzeln weitergeben und nicht ins Repo (`assets-src/`), nur verarbeitete Spieldateien.
+- Budget 0 €: keine Bezahl-Assets oder Abos.
 - Menschen realistisch (Rocketbox, Retarget: Welt-Rotationen direkt kopieren). Stimmen später Piper-TTS.
 - Gegner nur Maschinen (6 Klassen × 3 Varianten), USK 16, Alpen, 8 Hubs, 4 Enden, AEGIS trocken-unheimlich
 - Waffen realistisch wirkend, modular mit Aufsätzen, EMP/Störgeräte
