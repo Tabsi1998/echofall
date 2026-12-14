@@ -149,28 +149,105 @@ function canopy(root: THREE.Object3D, kit: Kit, M: Mats) {
  }
  // Dachfläche: Wellblech oben, Bretter unten
  const roofLen = 59, slope = Math.atan2(4.6 - 3.95, 6.6)
- kit.box(M.tin, -5.9, 4.32, -3.5, 6.75, .05, roofLen, 1.2, 0, 0, -slope)
- kit.box(M.wood, -5.9, 4.24, -3.5, 6.7, .06, roofLen, 1.6, 0, 0, -slope)
+ // Wellblech mit echter Welle (25 cm), von oben und von unten sichtbar
+ {
+  const wave = .25, per = 4, n = Math.round(roofLen / wave) * per, w = 6.75, pos: number[] = [], uv: number[] = [], top: number[] = [], under: number[] = []
+  for (let i = 0; i <= n; i++) {
+   const z = -roofLen / 2 + i * roofLen / n, y = Math.sin(i / per * Math.PI * 2) * .028
+   for (const x of [-w / 2, w / 2]) {pos.push(x, y, z); uv.push(x / 1.2, z / 1.2)}
+   if (i < n) {const k = i * 2; top.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); under.push(k, k + 1, k + 2, k + 1, k + 3, k + 2)}
+  }
+  const place = new THREE.Matrix4().makeRotationZ(-slope).setPosition(-5.9, 4.32, -3.5)
+  for (const index of [top, under]) {
+   const g = new THREE.BufferGeometry()
+   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(index); g.computeVertexNormals()
+   kit.add(M.tin, g, place)
+  }
+ }
+ // Zierblende an der Traufe: gezackte Bretter, wie an alten Bahnsteigdächern
+ {
+  const tooth = .32, board = new THREE.Shape(); board.moveTo(0, 0)
+  for (let z = 0; z < roofLen - .01; z += tooth) {board.lineTo(z + .02, -.2); board.lineTo(z + tooth / 2, -.36); board.lineTo(z + tooth - .02, -.2)}
+  board.lineTo(roofLen, -.2); board.lineTo(roofLen, 0); board.closePath()
+  kit.add(M.wood, new THREE.ExtrudeGeometry(board, {depth: .03, bevelEnabled: false}), new THREE.Matrix4().makeRotationY(-Math.PI / 2).setPosition(-2.5, 3.9, -3.5 - roofLen / 2))
+ }
  for (let x = -8.6; x < -2.8; x += 1.1) kit.box(M.dark, x, 4.12 - (x + 8.6) * .1, -3.5, .07, .14, roofLen, 2)
  kit.cyl(M.rust, -2.62, 3.92, -3.5, .09, roofLen, 10, .09, Math.PI / 2)
- kit.box(M.dark, -2.6, 3.8, -3.5, .04, .25, roofLen, 2)
+}
+
+type Opening = {u: number, y: number, w: number, h: number, kind: 'lit' | 'dark' | 'broken' | 'door', cap?: boolean}
+// Fassade mit Tiefe statt glatter Platte: Die Mauer wird um die Öffnungen herum gebaut, Fenster sitzen in der Laibung.
+// Dazu Steingewände, Sohlbank, Sockel, Gurt- und Traufgesims mit Zahnschnitt, Lisenen.
+// axis: Richtung der Wandnormalen, at: Lage der Wandmitte, a0…a1: Verlauf entlang der Wand, out: +1/-1 = Außenseite.
+function facade(kit: Kit, M: Mats, axis: 'x' | 'z', at: number, a0: number, a1: number, H: number, out: number, ops: Opening[], pilasters: number[]) {
+ const T = .3, face = T / 2
+ // u = entlang der Wand, n = aus der Wand heraus (ab Wandmitte)
+ const B = (mat: THREE.Material, u: number, y: number, n: number, du: number, h: number, dn: number, uv = 1.2) =>
+  axis === 'x' ? kit.box(mat, at + out * n, y, u, dn, h, du, uv) : kit.box(mat, u, y, at + out * n, du, h, dn, uv)
+ const cuts = [...new Set([a0, a1, ...ops.flatMap(o => [o.u - o.w / 2, o.u + o.w / 2])])].sort((a, b) => a - b)
+ for (let i = 0; i < cuts.length - 1; i++) {
+  const s = cuts[i], e = cuts[i + 1], mid = (s + e) / 2
+  let y = 0
+  for (const o of ops.filter(o => Math.abs(mid - o.u) < o.w / 2).sort((a, b) => a.y - b.y)) {
+   const lo = o.y - o.h / 2
+   if (lo > y + .001) B(M.plaster, mid, (y + lo) / 2, 0, e - s, lo - y, T, 2.2)
+   y = o.y + o.h / 2
+  }
+  B(M.plaster, mid, (y + H) / 2, 0, e - s, H - y, T, 2.2)
+ }
+ for (const o of ops) {
+  const top = o.y + o.h / 2, bot = o.y - o.h / 2
+  // Gewände und Sturz aus Stein, im Erdgeschoss mit Verdachung
+  for (const s of [-1, 1]) B(M.edge, o.u + s * (o.w / 2 + .09), o.y, face + .025, .18, o.h, .05)
+  B(M.edge, o.u, top + .13, face + .03, o.w + .46, .26, .06)
+  if (o.cap) {B(M.edge, o.u, top + .3, face + .07, o.w + .6, .08, .14); B(M.edge, o.u, top + .37, face + .04, o.w + .5, .06, .08)}
+  if (o.kind === 'door') continue
+  B(M.edge, o.u, bot - .06, face + .06, o.w + .36, .12, .2); B(M.edge, o.u, bot - .16, face + .02, o.w + .2, .08, .06)
+  // Fenster in der Laibung: Rahmen, Kreuz, Scheibe dahinter
+  const n = -.02
+  for (const s of [-1, 1]) {B(M.dark, o.u + s * (o.w / 2 - .035), o.y, n, .07, o.h, .09); B(M.dark, o.u, o.y + s * (o.h / 2 - .035), n, o.w, .07, .09)}
+  B(M.dark, o.u, o.y, n, .06, o.h, .07); B(M.dark, o.u, o.y + o.h * .18, n, o.w, .05, .07)
+  B(o.kind === 'broken' ? M.broken : o.kind === 'lit' ? M.windowLit : M.glass, o.u, o.y, n - .03, o.w, o.h, .02)
+ }
+ // Sockel, an Türen unterbrochen
+ let s0 = a0 - .25
+ for (const d of [...ops.filter(o => o.kind === 'door').sort((a, b) => a.u - b.u), null]) {
+  const e = d ? d.u - d.w / 2 - .18 : a1 + .25
+  B(M.concrete, (s0 + e) / 2, .45, face + .05, e - s0, .9, .1, 1); B(M.concrete, (s0 + e) / 2, .93, face + .03, e - s0, .06, .06, 1)
+  if (d) s0 = d.u + d.w / 2 + .18
+ }
+ const L = a1 - a0 + .5, c = (a0 + a1) / 2
+ B(M.edge, c, 3.3, face + .05, L, .16, .1); B(M.edge, c, 3.41, face + .08, L + .1, .07, .16)
+ B(M.edge, c, H - .42, face + .04, L, .14, .08); B(M.edge, c, H - .2, face + .09, L + .1, .14, .18); B(M.edge, c, H - .06, face + .13, L + .2, .12, .26)
+ for (let u = a0 + .1; u < a1; u += .36) B(M.edge, u, H - .31, face + .07, .14, .1, .12)
+ for (const u of pilasters) {
+  B(M.plaster, u, (.96 + H - .49) / 2, face + .035, .55, H - 1.45, .07, 2.2)
+  B(M.edge, u, 1.05, face + .05, .65, .18, .1); B(M.edge, u, H - .58, face + .05, .65, .18, .1)
+ }
 }
 
 // Bahnhofsgebäude West mit begehbarem Wartungsraum (z -8…2)
 function building(kit: Kit, M: Mats) {
  const x0 = -17, x1 = -9, z0 = -8, z1 = 14, H = 7.6
- // Außenwände mit Türöffnung zum Bahnsteig
- kit.box(M.plaster, x1, H / 2, (z0 - 2.7) / 2, .3, H, -2.7 - z0, 2.2)
- kit.box(M.plaster, x1, H / 2, (-1.3 + z1) / 2, .3, H, z1 + 1.3, 2.2)
- kit.box(M.plaster, x1, (H + 2.4) / 2 + .0, -2, .3, H - 2.4, 1.4, 2.2)
- kit.box(M.plaster, (x0 + x1) / 2, H / 2, z0, x1 - x0, H, .3, 2.2)
- kit.box(M.plaster, (x0 + x1) / 2, H / 2, z1, x1 - x0, H, .3, 2.2)
- kit.box(M.plaster, x0, H / 2, (z0 + z1) / 2, .3, H, z1 - z0, 2.2)
+ // Fassaden mit Tiefe: Ost (Bahnsteig) mit Tür, West (Hof), zwei Giebel
+ const up = [-5.6, -1, 3.6, 8.2, 12]
+ facade(kit, M, 'x', x1, z0, z1, H, 1, [
+  {u: -2, y: 1.2, w: 1.4, h: 2.4, kind: 'door', cap: true},
+  {u: -5.6, y: 1.98, w: 1.4, h: 1.6, kind: 'lit', cap: true}, {u: 5, y: 1.98, w: 1.4, h: 1.6, kind: 'broken', cap: true}, {u: 9.5, y: 1.98, w: 1.4, h: 1.6, kind: 'dark', cap: true},
+  ...up.map(u => ({u, y: 5.4, w: 1.15, h: 1.7, kind: u === 8.2 ? 'lit' : u === -1 ? 'broken' : 'dark'} as Opening)),
+ ], [-3.7, 1.3, 6.6, 10.75])
+ facade(kit, M, 'x', x0, z0, z1, H, -1, [
+  {u: -3, y: 1.98, w: 1.4, h: 1.6, kind: 'dark', cap: true}, {u: 5, y: 1.98, w: 1.4, h: 1.6, kind: 'dark', cap: true}, {u: 9.5, y: 1.98, w: 1.4, h: 1.6, kind: 'broken', cap: true},
+  ...up.map(u => ({u, y: 5.4, w: 1.15, h: 1.7, kind: u === 3.6 ? 'broken' : 'dark'} as Opening)),
+ ], [-4.35, .9, 7.2, 10.75])
+ facade(kit, M, 'z', z0, x0, x1, H, -1, [{u: -13, y: 5.4, w: 1.15, h: 1.7, kind: 'dark'}], [-15, -11])
+ facade(kit, M, 'z', z1, x0, x1, H, 1, [{u: -13, y: 5.4, w: 1.15, h: 1.7, kind: 'dark'}, {u: -13, y: 1.98, w: 1.4, h: 1.6, kind: 'broken', cap: true}], [-15, -11])
  kit.box(M.plasterIn, (x0 + x1) / 2, 1.6, 2, x1 - x0 - .3, 3.2, .25, 2.2)
- kit.box(M.concrete, x1 + .2, .25, 3, .14, .5, 22, 1)
- // Sockel, Gesims
- kit.box(M.concrete, x1 + .16, 3.35, 3, .2, .18, 22.3, 1)
- kit.box(M.concrete, x1 + .2, H - .1, 3, .3, .3, 22.4, 1)
+ // Eckquader: abwechselnd lang und kurz, stehen 5 cm vor
+ for (const [cx, sx] of [[x0, -1], [x1, 1]]) for (const [cz, sz] of [[z0, -1], [z1, 1]]) for (let y = 1.16, i = 0; y < H - .6; y += .42, i++) {
+  const dx = i % 2 ? .62 : .36, dz = i % 2 ? .36 : .62
+  kit.box(M.edge, cx + sx * (.2 - dx / 2), y, cz + sz * (.2 - dz / 2), dx, .37, dz, 1.2)
+ }
  // Satteldach
  const ridge = 2.8, half = (x1 - x0) / 2 + .5, ang = Math.atan2(ridge, half)
  for (const s of [-1, 1]) kit.box(M.roof, (x0 + x1) / 2 + s * half / 2, H + ridge / 2, 3, Math.hypot(half, ridge), .12, z1 - z0 + 1, 1.6, 0, 0, -s * ang)
@@ -180,18 +257,28 @@ function building(kit: Kit, M: Mats) {
   const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 2.2, uv.getY(i) / 2.2)
   kit.add(M.plaster, g, new THREE.Matrix4().makeTranslation((x0 + x1) / 2, H, z - .15))
  }
- kit.cyl(M.rust, x1 + .35, H - .2, 3, .045, 1.2, 6)
- // Fenster (Ostfassade): Erdgeschoss und Obergeschoss
- const win = (z: number, y: number, w: number, h: number, lit = false, broken = false) => {
-  kit.box(broken ? M.broken : lit ? M.windowLit : M.glass, x1 + .17, y, z, .04, h, w)
-  kit.box(M.concrete, x1 + .2, y - h / 2 - .06, z, .16, .1, w + .25)
-  for (const dz of [-w / 2, 0, w / 2]) kit.box(M.dark, x1 + .2, y, z + dz, .05, h, .06)
-  kit.box(M.dark, x1 + .2, y + .2, z, .05, .05, w)
+ // Dach: Firstkappe, Sparrenköpfe unter der Traufe, Rinnen, Fallrohre an der Hofseite, Kamine
+ const cx = (x0 + x1) / 2, zc = (z0 + z1) / 2
+ kit.cyl(M.roof, cx, H + ridge + .05, zc, .13, z1 - z0 + 1.1, 8, .13, Math.PI / 2)
+ for (const s of [-1, 1]) {
+  for (let z = z0 - .2; z <= z1 + .21; z += .8) kit.box(M.wood, cx + s * (half - .3), H + .3 * Math.tan(ang) - .13, z, .62, .11, .08, 1, 0, 0, -s * ang)
+  kit.cyl(M.rust, cx + s * (half + .07), H - .07, zc, .085, z1 - z0 + 1, 10, .085, Math.PI / 2)
+  for (let z = z0; z <= z1; z += 2.75) kit.box(M.dark, cx + s * (half - .05), H - .12, z, .3, .03, .04)
  }
- win(-5.6, 1.7, 1.5, 1.7, true); win(5, 1.7, 1.5, 1.7, false, true); win(9.5, 1.7, 1.5, 1.7)
- for (const z of [-5.6, -1, 3.6, 8.2, 12]) win(z, 5.4, 1.2, 1.6, z === 8.2, z === -1)
+ for (const z of [z0 + .55, z1 - .55]) {
+  const gx = x0 - half + (x1 - x0) / 2 - .07
+  kit.beam(M.rust, V(gx, H - .1, z), V(x0 - .28, H - .75, z), .05, 8)
+  kit.cyl(M.rust, x0 - .28, (H - .75) / 2 + .1, z, .05, H - .95, 8)
+  kit.beam(M.rust, V(x0 - .28, .2, z), V(x0 - .5, .04, z), .05, 8)
+  for (const y of [1.2, 3.1, 5.2]) kit.box(M.dark, x0 - .24, y, z, .16, .05, .13)
+ }
+ for (const [x, z, h] of [[-11, -3.5, 2.1], [-15, 9.5, 1.9]]) {
+  const base = H + ridge - Math.abs(x - cx) * Math.tan(ang)
+  kit.box(M.concrete, x, base + h / 2 - .4, z, .7, h + .8, .7, 1); kit.box(M.edge, x, base + h + .04, z, .9, .1, .9, 1.2)
+  for (const dz of [-.16, .16]) kit.cyl(M.rust, x, base + h + .3, z + dz, .1, .45, 8, .12)
+ }
  // Türrahmen und offener Türflügel
- kit.box(M.dark, x1 + .18, 1.2, -2.75, .12, 2.4, .1); kit.box(M.dark, x1 + .18, 1.2, -1.25, .12, 2.4, .1); kit.box(M.dark, x1 + .18, 2.42, -2, .12, .12, 1.6)
+ kit.box(M.dark, x1, 1.2, -2.66, .14, 2.4, .08); kit.box(M.dark, x1, 1.2, -1.34, .14, 2.4, .08); kit.box(M.dark, x1, 2.36, -2, .14, .08, 1.4)
  kit.box(M.wood, x1 - .65, 1.15, -2.68, 1.3, 2.3, .05, 1, .0)
  // Wartungsraum innen: Boden, Decke, Leitungen
  kit.box(M.tiles, (x0 + x1) / 2, .01, (z0 + 2) / 2, x1 - x0 - .3, .02, 9.7, 1.2)
