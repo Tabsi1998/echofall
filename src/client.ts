@@ -1,6 +1,7 @@
 import {Client} from '@colyseus/sdk'
 import {initial,spawn,move,tick,action,near,interact,target,goal,places,machine,grounded} from './sim'
 import {t} from './text/index'
+import {texturesReady} from './render/materials'
 import {scene,load,events as viewEvents} from './view'
 import {draw} from './map'
 import {menuScene,approach} from './menu'
@@ -46,6 +47,8 @@ function boot(){
  return booting||=(async()=>{
   await load((n,total)=>{progress=t('load.progress',{n,total});if(busy)$('error').textContent=progress})
   view=scene();viewEvents.step.push(ambience.walkerStep);viewEvents.flash.push(k=>ambience.thunder(k)) // das Gewitter läuft im Menü und im Spiel durch
+  // Erst zeigen, wenn alle Texturen da sind: bei langsamer Leitung stünde man sonst in einer weißen Welt
+  await texturesReady((n,total)=>{progress=t('load.textures',{n,total});if(busy)$('error').textContent=progress})
   document.body.classList.add('live')
  })().catch(e=>{booting=null;throw e})
 }

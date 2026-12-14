@@ -8,7 +8,18 @@ export const shared = {
  puddleMap: {value: null as THREE.Texture | null},
 }
 
-const loader = new THREE.TextureLoader()
+// Texturen laden über einen eigenen Zähler: Der Start wartet darauf (texturesReady), sonst steht man bei langsamer Leitung in einer weißen Welt.
+let loading = false, waiting: (() => void)[] = [], onProgress: ((n: number, total: number) => void) | null = null
+const manager = new THREE.LoadingManager()
+manager.onStart = () => {loading = true}
+manager.onProgress = (_url, n, total) => onProgress?.(n, total)
+manager.onLoad = () => {loading = false; waiting.splice(0).forEach(f => f())}
+// Fertig, sobald keine Textur mehr unterwegs ist. Eine fehlende Datei hält den Start nicht auf (three meldet sie und zählt sie als erledigt).
+export function texturesReady(report?: (n: number, total: number) => void) {
+ onProgress = report || null
+ return loading ? new Promise<void>(done => waiting.push(done)) : Promise.resolve()
+}
+const loader = new THREE.TextureLoader(manager)
 const cache = new Map<string, THREE.Texture>()
 let anisotropy = 4
 export function setAnisotropy(n: number) {anisotropy = n}
