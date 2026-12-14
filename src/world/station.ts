@@ -329,7 +329,9 @@ function signalBox(kit: Kit, M: Mats) {
  kit.box(M.concrete, cx, .01, cz, 5, .02, 6, 2)
  // Schaltpult hinter der Tür
  kit.box(M.dark, 17.7, .55, cz, .9, 1.1, 2.2)
- kit.box(M.cyan, 17.25, 1.05, cz, .02, .18, 1.6)
+ // Drei kleine, gedimmte Anzeigen über den Hebeln statt eines grellen Streifens: das Pult muss lesbar bleiben
+ const dim = M.cyan.clone(); dim.emissiveIntensity *= .16
+ for (const dz of [-.35, 0, .35]) kit.box(dim, 17.25, 1.08, cz + dz, .02, .1, .24)
  kit.box(M.warm, 17.25, .8, cz - .7, .02, .05, .05); kit.box(M.red, 17.25, .8, cz + .7, .02, .05, .05)
 }
 

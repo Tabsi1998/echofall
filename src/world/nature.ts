@@ -67,7 +67,7 @@ export function vegetation(root: THREE.Object3D, profile: Profile, props: Record
  }
  const n = profile.grass
  for (let i = 0; i < 2600 * n; i++) {const x = -2.8 + rnd() * 16.5, z = -90 + rnd() * 170; if (free(x, z, .2)) add(x, BED - .02 + (tracks.some(t => Math.abs(x - t) < 1.4) ? .14 : 0), z, .5 + rnd() * .7)}
- for (let i = 0; i < 1800 * n; i++) {const x = 14 + rnd() * 9.5, z = -56 + rnd() * 90; if (free(x, z)) add(x, height(x, z), z, .8 + rnd() * .8)}
+ for (let i = 0; i < 1800 * n; i++) {const x = 14 + rnd() * 9.5, z = -56 + rnd() * 90; if (free(x, z) && !(x > 14.7 && x < 22.2 && z > -30.2 && z < -23.8)) add(x, height(x, z), z, .8 + rnd() * .8)}
  for (let i = 0; i < 260 * n; i++) {const x = -8.9 + rnd() * 5.6, z = -34 + rnd() * 58; if (free(x, z, .3) && Math.abs(x + 4.1) > .4) add(x, .0, z, .35 + rnd() * .4)}
  for (let i = 0; i < 700 * n; i++) {const x = -23.5 + rnd() * 6, z = -55 + rnd() * 88; if (free(x, z)) add(x, 0, z, .7 + rnd() * .8)}
  for (let i = 0; i < 2600 * n; i++) {

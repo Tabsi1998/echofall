@@ -2,6 +2,8 @@
 
 ## [Unreleased] – 0.4.0 „Erster Eindruck“
 ### Behoben
+- Ego-Arme: Die linke Hand kommt nicht mehr alle halbe Minute leer ins Bild (Animation auf die ruhige Phase begrenzt).
+- Schaltwarte lesbar: drei gedimmte Anzeigen statt des grellen Streifens, kein Gras mehr im Stellwerk.
 - Wächter lief bei Jagd und Suche durch Requisiten, auf der Patrouille schnitt er die Ecke der abgestellten Wagen (#86). Er bewegt sich jetzt mit Kollision (Radius 1,3 m) und findet über ein Laufgitter um Wagen herum.
 - Weiße Welt bei langsamer Leitung: Das Spiel wartet jetzt, bis alle Texturen geladen sind, und zeigt den Fortschritt.
 
