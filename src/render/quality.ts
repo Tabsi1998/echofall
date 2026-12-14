@@ -1,3 +1,4 @@
+import {KEYS} from '../store.ts'
 // Leistungsprofile. Werte sind Budgets, keine Versprechen: Messung mit tests/shots.cjs.
 export type Profile = {
  name: string, scale: number, ao: boolean, aoHalf: boolean, shadow: number, lampShadows: number,
@@ -15,11 +16,11 @@ export function detect(gl: WebGLRenderingContext): string {
  const q = new URLSearchParams(location.search).get('q')
  if (q && profiles[q]) return q
  try {
-  const saved = JSON.parse(localStorage.getItem('gig.grafik') || 'null')
+  const saved = JSON.parse(localStorage.getItem(KEYS.graphics) || 'null')
   if (saved && profiles[saved]) return saved
  } catch {}
  const ext = gl.getExtension('WEBGL_debug_renderer_info')
  const name = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : ''
  return /Intel|UHD|Iris|Mali|Adreno|SwiftShader/i.test(name) ? 'niedrig' : 'hoch'
 }
-export function remember(key: string) {try {localStorage.setItem('gig.grafik', JSON.stringify(key))} catch {}}
+export function remember(key: string) {try {localStorage.setItem(KEYS.graphics, JSON.stringify(key))} catch {}}

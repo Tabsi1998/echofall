@@ -3,11 +3,13 @@ import {initial,spawn,move,tick,action,near,interact,target,goal,places,machine,
 import {scene,load,events as viewEvents} from './view'
 import {draw} from './map'
 import {menuScene} from './menu'
+import {KEYS,migrate} from './store'
 import * as audio from './audio/engine'
 import * as ambience from './audio/ambience'
 import {normalize,next,BUSES,LABELS} from './audio/mix'
 const $=id=>document.getElementById(id)
-const saveKey='gig.grayford.03'
+try{migrate(localStorage)}catch{} // alte Spielstände (gig.*) einmalig übernehmen
+const saveKey=KEYS.save
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}}
 const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}
 let intro=0,sceneLine=0
@@ -120,7 +122,7 @@ async function start(code,v=null){
 }
 function send(cmd){if(room){if(!disconnected)room.send('use',cmd)}else if(interact(s,id,cmd))save()}
 function dialogue(){
- const first='Daniel, die Schule läuft voll Wasser. Im Depot liegt noch eine Zelle. Sie reicht für die Pumpen oder für das Archiv mit Emmas Funkspruch.'
+ const first='Jonas, die Schule läuft voll Wasser. Im Depot liegt noch eine Zelle. Sie reicht für die Pumpen oder für das Archiv mit Emmas Funkspruch.'
  const detail='Am Westgleis steht der letzte Zug. Vielleicht ist noch Reserve im Wartebereich. Die Maschine reagiert auf Nähe. Q friert sie kurz ein, solange du genug Energie hast.'
  show('talk','ELENA VOSS   /   SANITÄTERIN','„Du hast sie auch gehört?“',s.met?detail:first,s.met?[['Verstanden']]:[
  ['Gib mir den Zugang zum Depot.',()=>send('accept')],['Gibt es keine andere Möglichkeit?',()=>show('talk','ELENA VOSS   /   WESTGLEIS','Ein zweiter Weg',detail,[['Ich suche die Reserve.',()=>send('accept')],['Zurück',dialogue]])],['Später']])
@@ -150,7 +152,7 @@ function map(){
  const c=document.createElement('canvas');c.width=c.height=640;$('text').prepend(c);draw(c,s,id,yaw,true)
 }
 function journal(){
- const notes=['Daniel Keller  /  2. Februar 2048','Emmas Stimme kam aus einem stillgelegten Zug. Warum heute?',goal(s)+' · '+places[target(s)][2]]
+ const notes=['Jonas Falk  /  2. Februar 2048','Emmas Stimme kam aus einem stillgelegten Zug. Warum heute?',goal(s)+' · '+places[target(s)][2]]
  if(s.met)notes.push('Elena hat Depot 07 freigegeben. Am Westgleis könnte eine zweite Zelle liegen.')
  if(s.note)notes.push('Zug 46 · Eintrag 04:17  /  Emma stieg an der Schule aus. Ihr Gepäck fuhr weiter.')
  if(s.tape)notes.push('Band 7 · „Papa, glaub der Stimme nicht, wenn sie zweimal ruft.“')
@@ -220,7 +222,7 @@ function animate(ms){
   const n=intro<4.2?1:2
   if(sceneLine!==n){
    sceneLine=n
-   const line=n===1?'Papa? Wenn du das hörst … ich bin schon auf der anderen Seite.':'Daniel, dieser Zug steht seit November still. Woher kommt das Signal?'
+   const line=n===1?'Papa? Wenn du das hörst … ich bin schon auf der anderen Seite.':'Jonas, dieser Zug steht seit November still. Woher kommt das Signal?'
    $('subtitle').textContent=(n===1?'EMMA    /    ':'MARCUS    /    ')+line
   }
   view(s,id,0,0,ms/1000,false,intro)
@@ -257,12 +259,17 @@ function animate(ms){
 }
 requestAnimationFrame(animate)
 // Entwicklerhaken nur mit ?dev=1: feste Kamerapunkte für reproduzierbare Vergleichsbilder.
-if(new URLSearchParams(location.search).has('dev'))(window as any).GIGDEV={
+if(new URLSearchParams(location.search).has('dev'))(window as any).ECHODEV={
  audio,ambience,menu,shot(v){devShot=v},strike:k=>view?.strike(k),holdFlash:v=>view?.holdFlash(v),walkerPos:()=>view?.walkerPos(),
  cam(x,z,y,pi){const p=s?.players?.[id];if(!p)return;p.x=x;p.z=z;yaw=y;pitch=pi;closePanel();radEnd=0;$('radio').hidden=true;return true},
- info:()=>(window as any).GIGINFO?.(),
+ info:()=>(window as any).ECHOINFO?.(),
  state:()=>{const p=s?.players?.[id];return p&&{x:+p.x.toFixed(2),z:+p.z.toFixed(2),y:+p.y.toFixed(2),hp:p.hp,energy:p.energy,met:s.met,freeze:+s.freeze.toFixed(1),bot:s.bot.mode,botDist:+Math.hypot(p.x-s.bot.x,p.z-s.bot.z).toFixed(1),panel}},
  botpos:()=>[s.bot.x,s.bot.z],
  face(x,z){const p=s.players[id];const w=Math.atan2(-(x-p.x),-(z-p.z));yaw+=Math.atan2(Math.sin(w-yaw),Math.cos(w-yaw))*.35;pitch+=(.18-pitch)*.3},
  bot(x,z,h){if(!s?.bot)return;Object.assign(s.bot,{x,z,h,wp:1,mode:'patrol',hold:true});return true}
+}
+// Alte Namen der Entwicklerhaken gelten weiter, mit Hinweis in der Konsole
+for(const [old,now] of [['GIGDEV','ECHODEV'],['GIGSCENE','ECHOSCENE'],['GIGTHREE','ECHOTHREE'],['GIGINFO','ECHOINFO']]){
+ let told=false
+ Object.defineProperty(window,old,{configurable:true,get(){if(!told){told=true;console.warn(old+' heißt jetzt '+now+'.')}return (window as any)[now]}})
 }

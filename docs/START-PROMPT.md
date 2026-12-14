@@ -1,5 +1,7 @@
 # ECHOFALL – Startprompt für die Weiterentwicklung auf Fabians privatem PC
 
+> Stand 14.12.2026: historisches Dokument. Namen haben sich geändert (GIG → ECHOFALL, AEGIS → MORPHEUS, Daniel Keller → Jonas Falk, `GIG_*` → `ECHOFALL_*`). Aktuell gilt `CLAUDE.md`.
+
 > Diesen ganzen Text als erste Nachricht an Claude Code geben, mit dem geöffneten Ordner `C:\Programmieren\echofall`.
 
 ---

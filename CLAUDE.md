@@ -1,18 +1,18 @@
-# CLAUDE.md – ECHOFALL (Codename GIG)
+# CLAUDE.md – ECHOFALL
 
 ## Zweck
-Browser-Ego-Shooter „ECHOFALL“ (Name festgelegt 14.12.2026, im Code noch „GIG“). Ziel: fesselndes ~20-h-Spiel, photorealistische Stimmung, solo → Koop → später PvP-Modus, später zusätzlich Desktop-Installation mit Crossplay.
+Browser-Ego-Shooter „ECHOFALL“ (früherer Codename „GIG“; alte Namen `GIG_*`, `GIGDEV` und Speicher-Schlüssel `gig.*` gelten als Alias weiter, siehe `src/store.ts`, `tests/env.cjs`). Ziel: fesselndes ~20-h-Spiel, photorealistische Stimmung, solo → Koop → später PvP-Modus, später zusätzlich Desktop-Installation mit Crossplay.
 
 ## Befehle
 - Vor jedem Push: `python scripts/local_check.py` (Build, Tests, Geheimnis-Suche) muss grün sein
 - `npm ci`, `npm run build` (esbuild → `dist/`), `npm test` (node --test), `npm start` (Server 127.0.0.1:3100)
-- Bilder/FPS: `node tests/shots.cjs <ordner> <präfix>` mit `GIG_URL`, `PW_PATH`, `GIG_VIEWS`, `GIG_EVAL`, `GIG_Q`, `GIG_SIZE`, `GIG_UNCAP`; Messwerte in `docs/LEISTUNG.md`
+- Bilder/FPS: `node tests/shots.cjs <ordner> <präfix>` mit `ECHOFALL_URL`, `PW_PATH`, `ECHOFALL_VIEWS`, `ECHOFALL_EVAL`, `ECHOFALL_Q`, `ECHOFALL_SIZE`, `ECHOFALL_UNCAP`; Messwerte in `docs/LEISTUNG.md`
 - Rundgang-Video: `node tests/tour.cjs <ordner>`
-- Hauptmenü prüfen: `node tests/menu_check.cjs <ordner>` (alle Profile, `GIG_VIDEO=1` für ein Video). Kamera, Wächter-Strecke und Standort von Jonas stehen in `src/menu.ts`. Prüfbilder der Figur: `node tests/jonas_shots.cjs <ordner>`.
+- Hauptmenü prüfen: `node tests/menu_check.cjs <ordner>` (alle Profile, `ECHOFALL_VIDEO=1` für ein Video). Kamera, Wächter-Strecke und Standort von Jonas stehen in `src/menu.ts`. Prüfbilder der Figur: `node tests/jonas_shots.cjs <ordner>`.
 - Logo und Symbole neu erzeugen: `node tools/brand/build_logo.mjs` (PNG-Symbole nur mit `PW_PATH`). `public/logo*.svg`, `favicon.svg` und `icons/` nicht von Hand ändern.
 - Audio im Browser prüfen: `node tests/audio_check.cjs` (Server muss laufen); Rundgang mit Ton als Video: `node tests/audio_tour.cjs <ordner>`
 - Spielklänge neu schneiden: `python tools/audio/build_grayford.py <ordner mit Rohaufnahmen>` (Rohaufnahmen liegen außerhalb des Repos, auf Fabians PC in `C:\Programmieren\echofall-tools\audio-src`)
-- Dev-Hooks mit `?dev=1`: `GIGDEV.cam/bot/state/face`, `window.GIGSCENE`, `GIGRAW`
+- Dev-Hooks mit `?dev=1`: `ECHODEV.cam/bot/state/face`, `window.ECHOSCENE`, `ECHORAW`
 
 ## Festgelegte Richtung (Fabian, 14.12.2026)
 - Three.js (0.187) bleibt, TypeScript-Module, Blender headless für Asset-Konvertierung
@@ -20,7 +20,7 @@ Browser-Ego-Shooter „ECHOFALL“ (Name festgelegt 14.12.2026, im Code noch „
 - Ton zusätzlich (Fabian, 14.12.2026): Quellen mit lizenzfreier Spiel-Lizenz, die kommerzielle Nutzung ohne Namensnennung erlaubt (z. B. Sonniss GDC-Pakete). Vor Nutzung den Lizenztext der Quelle lesen und als `public/licenses/<quelle>.txt` ablegen. Rohdateien nie einzeln weitergeben und nicht ins Repo (`assets-src/`), nur verarbeitete Spieldateien.
 - Budget 0 €: keine Bezahl-Assets oder Abos.
 - Menschen realistisch (Rocketbox, Retarget: Welt-Rotationen direkt kopieren). Stimmen später Piper-TTS.
-- Gegner nur Maschinen (6 Klassen × 3 Varianten), USK 16, Alpen, 8 Hubs, 4 Enden, AEGIS trocken-unheimlich
+- Gegner nur Maschinen (6 Klassen × 3 Varianten), USK 16, Alpen, 8 Hubs, 4 Enden, die KI heißt MORPHEUS (früher AEGIS), Hauptfigur Jonas Falk (früher Daniel Keller)
 - Waffen realistisch wirkend, modular mit Aufsätzen, EMP/Störgeräte
 - Profile Niedrig (Intel-Onboard 30 FPS) bis Ultra (60 FPS); jede Grafikänderung mit Messung
 - Meilensteinweise, echte Ingame-Bilder/Videos zur Abnahme, Sprache Deutsch

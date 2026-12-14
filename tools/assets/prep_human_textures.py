@@ -1,4 +1,4 @@
-"""Rocketbox-Texturen für GIG vorbereiten (System-Python mit Pillow + numpy).
+"""Rocketbox-Texturen für ECHOFALL vorbereiten (System-Python mit Pillow + numpy).
 - Kleidung (weiß/hellblau) wird in abgenutzte, dunkle Einsatzkleidung umgefärbt, Haut bleibt unberührt.
 - Specular -> Roughness, TGA -> JPG/PNG.
 Aufruf: python prep_human_textures.py <Textures-Ordner> <prefix> <ausgabe> [olive|navy|charcoal]
