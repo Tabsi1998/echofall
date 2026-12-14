@@ -3,3 +3,4 @@ dist/
 *.png.tmp
 shots/
 assets-src/
+logs/

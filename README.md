@@ -29,8 +29,9 @@ Andere Adresse/Port: `node dist/server.cjs <host> <port>`. Heimnetz: Host `0.0.0
 WASD laufen · Shift rennen · Maus umsehen · E benutzen/sprechen · Q/G ECHO-Impuls · H Erste Hilfe · M Karte · J Journal · Esc Menü
 
 ## Tests und Aufnahmen
+- `python scripts/local_check.py` – Pflicht vor jedem Push: Build, Tests, Geheimnis-Suche (gitleaks, sonst einfache Mustersuche). Log in `logs/`.
 - `npm test` – Logiktests (Simulation, Kollision, Wächter-KI)
-- `tests/shots.cjs` – Ingame-Bilder + FPS-Messung, `tests/tour.cjs` – Rundgang mit Video. Beide brauchen Playwright (`PW_PATH` auf ein Playwright-Paket setzen oder `npm i -D playwright`) und einen laufenden Server; Adresse über `GIG_URL`.
+- `tests/shots.cjs` – Ingame-Bilder + FPS-Messung, `tests/tour.cjs` – Rundgang mit Video. Beide brauchen Playwright (liegt außerhalb des Repos: `PW_PATH` auf das Paket setzen, z. B. `C:/Programmieren/echofall-tools/pw/node_modules/playwright`; genutzt wird das installierte Chrome) und einen laufenden Server; Adresse über `GIG_URL`.
 
 ## Struktur
 `src/render` Pipeline, Licht, Himmel, Profile · `src/world` Bahnhof, Natur, Atmosphäre, Ausstattung · `src/actors` Menschen, Wächter, Ego-Arme · `src/sim.ts` Spiellogik (Server und Client) · `tools/assets` Asset-Pipeline (Blender headless, Poly Haven) · `public/assets` fertige Modelle/Texturen

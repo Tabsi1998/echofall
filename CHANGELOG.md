@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased] – 0.4.0 „Erster Eindruck“
+### Neu
+- `scripts/local_check.py`: lokale Prüfung vor jedem Push (Build, Tests, Geheimnis-Suche)
+- Issue-Vorlagen (Fehler, Wunsch) und PR-Vorlage
+
 ## [0.3.0-dev] - 2026-12-14
 ### Neu
 - Meilenstein 1 „Bahnsteig Grayford“: Welt, Render-Pipeline (AgX, AO, Bloom, Nebel, Regen), Elena mit Rocketbox-Animationen, Zweibein-Wächter mit IK, Ego-Arme mit ECHO-Gerät
