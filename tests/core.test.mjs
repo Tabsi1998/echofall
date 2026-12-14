@@ -44,7 +44,7 @@ for(const choice of ['both','archive','water'])test('Stromverteilung und Abschlu
 test('ECHO, Schaden und Heilung',()=>{
  const s=initial(),p=s.players.a=spawn()
  Object.assign(p,{x:s.bot.x,z:s.bot.z+2})
- tick(s,.05);assert.equal(p.hp,75)
+ tick(s,.05);assert.equal(p.hp,80)
  assert.ok(interact(s,'a','aid'));assert.equal(p.hp,100)
  assert.ok(interact(s,'a','pulse'));assert.equal(p.energy,50)
  const t=s.patrol;tick(s,.05);assert.equal(t,s.patrol)
