@@ -64,6 +64,10 @@ MIT-Lizenztext Rocketbox: siehe `assets-src/rocketbox/LICENSE.md` (wird bei Ausl
 | Colyseus 0.18 (core, sdk, ws-transport) | MIT |
 | esbuild 0.28, @gltf-transform/cli 4.5 (nur Werkzeuge, nicht ausgeliefert) | MIT |
 
+## Logo und Symbole
+
+Eigene Arbeit, erzeugt mit `tools/brand/build_logo.mjs`. Keine fremden Schriften oder Vorlagen.
+
 ## Schriften
 
 | Schrift | Quelle | Urheber | Lizenz |

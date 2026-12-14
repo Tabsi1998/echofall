@@ -16,6 +16,9 @@ const client=new Client(location.origin)
 const stored=read(saveKey+'.options')
 const opt=stored&&typeof stored==='object'&&!Array.isArray(stored)?stored:{name:'',sense:2} // kaputte Einträge dürfen den Start nicht verhindern
 opt.volumes=normalize(opt);delete opt.audio;delete opt.voice
+// Flackern des Logos abschaltbar; „reduzierte Bewegung“ im System beruhigt es ohnehin
+const logo=()=>{($('logo') as HTMLImageElement).src=opt.still?'logo-still.svg':'logo.svg'}
+logo()
 $('name').value=opt.name
 // Die Welt lädt schon im Hauptmenü und läuft dort als Hintergrund. Schlägt das fehl, bleibt das Standbild und der Start versucht es erneut.
 const menu=menuScene()
@@ -58,9 +61,9 @@ function show(k,tag,title,text,choices){
 function settings(){
  // Lautstärke je Bus in Stufen von 25 %, wirkt sofort und wird gespeichert
  const volume=k=>[LABELS[k]+' · '+Math.round(opt.volumes[k]*100)+' %',()=>{opt.volumes[k]=next(opt.volumes[k]);audio.volumes(opt.volumes);put(saveKey+'.options',opt);settings()}]
- show('settings','GIG  /  OPTIONEN','Einstellungen','Lautstärken wirken sofort. Untertitel bleiben eingeblendet.',[
+ show('settings','ECHOFALL  /  OPTIONEN','Einstellungen','Lautstärken wirken sofort. Untertitel bleiben eingeblendet.',[
  ...['master',...BUSES].map(volume),
- ['Mausempfindlichkeit · '+opt.sense,()=>{opt.sense=opt.sense%4+1;put(saveKey+'.options',opt);settings()}],['Zurück']])
+ ['Logo-Flackern · '+(opt.still?'Aus':'An'),()=>{opt.still=!opt.still;logo();put(saveKey+'.options',opt);settings()}],['Mausempfindlichkeit · '+opt.sense,()=>{opt.sense=opt.sense%4+1;put(saveKey+'.options',opt);settings()}],['Zurück']])
 }
 $('settings').onclick=settings
 $('lan').onclick=()=>{$('start').hidden=true;$('rooms').hidden=false;poll()}
