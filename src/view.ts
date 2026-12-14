@@ -13,13 +13,15 @@ import {lightning} from './world/lightning'
 import {LightPool} from './render/lights'
 import {human, Human} from './actors/human'
 import {walker} from './actors/walker'
+import {gunfire} from './actors/gunfire'
 import {jonas} from './actors/jonas'
 import {viewmodel} from './actors/viewmodel'
 import {places, visible, height} from './sim'
 
 let lib: Record<string, GLTF> = {}
 export async function load(report: (n: number, total: number) => void) {lib = await loadAll(report)}
-export const events = {step: [] as ((d: number) => void)[], flash: [] as ((strength: number) => void)[]}
+// fight: Kampf des Wächters für den Ton, kind = charge | shot | pass | cover | ground | hit, d = Abstand zur Kamera in m
+export const events = {step: [] as ((d: number) => void)[], flash: [] as ((strength: number) => void)[], fight: [] as ((kind: string, d: number) => void)[]}
 // Feste Kameraeinstellung (Hauptmenü): Standort, Blickziel, Brennweite
 // figure: Jonas im Bild, [x, z, Drehung]
 export type Shot = {pos: [number, number, number], look: [number, number, number], fov?: number, figure?: [number, number, number]}
@@ -73,6 +75,9 @@ export function scene() {
  if (!botModel) throw new Error('Wächter-Modell fehlt (assets/actors/walker.glb)')
  const bot = walker(scene, profile.lampShadows > 0, botModel)
  bot.onStep.push(p => {const d = camera.position.distanceTo(p); events.step.forEach(f => f(d)); stepShake = Math.max(stepShake, Math.max(0, 1 - d / 22))})
+ const fire = gunfire(scene, (kind, at) => events.fight.forEach(f => f(kind, camera.position.distanceTo(at))))
+ let lastShot = 0, lastWarn = 0, lastHp = 100, joltX = 0, joltY = 0
+ const impact = new THREE.Vector3(), seg = new THREE.Line3(), near = new THREE.Vector3()
  const arms = lib.daniel ? viewmodel(camera, lib.daniel) : null
  const others = new Map<string, Human>()
  // Jonas von hinten, nur in festen Einstellungen (Hauptmenü). Im Spiel ist er der Spieler selbst.
@@ -109,7 +114,10 @@ export function scene() {
   camera.position.copy(eye)
   stepShake = Math.max(0, stepShake - dt * 3)
   const shake = stepShake * .012 * Math.sin(t * 60)
-  camera.rotation.set(pitch + shake, yaw + (walking ? Math.sin(bob * .5) * .004 : 0), shake * .5, 'YXZ')
+  // Treffer: kurzer Ruck nach oben und zur Seite
+  if (p.hp < lastHp && !shot && !intro) {joltX = .035 + Math.random() * .02; joltY = (Math.random() - .5) * .05}
+  lastHp = p.hp; joltX *= Math.exp(-dt * 11); joltY *= Math.exp(-dt * 11)
+  camera.rotation.set(pitch + shake + joltX, yaw + (walking ? Math.sin(bob * .5) * .004 : 0) + joltY, shake * .5, 'YXZ')
   if (intro) introCam(intro)
   if (shot) {camera.position.set(...shot.pos); camera.lookAt(...shot.look)}
   const fov = shot?.fov || playFov
@@ -117,7 +125,24 @@ export function scene() {
   flash(dt)
   camera.updateMatrixWorld()
   // Maschine
-  bot.update(dt, t, s.bot.x, s.bot.z, s.bot.h, s.freeze, s.bot.mode)
+  bot.update(dt, t, s.bot.x, s.bot.z, s.bot.h, s.freeze, s.bot.mode, s.bot)
+  // Kampf: Warnung beginnt, neue Schüsse aus der Simulation werden Mündungsfeuer und Leuchtspur
+  const b = s.bot
+  if ((b.warn || 0) > lastWarn && b.aim > 0 && b.aim < .3) events.fight.forEach(f => f('charge', camera.position.distanceTo(bot.position)))
+  lastWarn = b.warn || 0
+  if ((b.shot || 0) < lastShot) lastShot = 0
+  for (const q of b.shots || []) {
+   if (q.n <= lastShot) continue
+   lastShot = q.n
+   if (s.time - q.t > .4) continue // aus einem alten Spielstand
+   const from = bot.fire(); impact.set(q.x, q.y, q.z)
+   // Treffer am eigenen Kopf: die Spur endet kurz vor der Kamera statt in ihr
+   if (q.to === id && q.k === 'hit') impact.lerp(from, Math.min(.9, 1.6 / Math.max(1.6, from.distanceTo(impact))))
+   fire.shoot(from, impact, q.k)
+   events.fight.forEach(f => f('shot', camera.position.distanceTo(from)))
+   if (q.k !== 'hit' && q.to === id) {const d = seg.set(from, impact).closestPointToPoint(camera.position, true, near).distanceTo(camera.position); if (d < 3.5) events.fight.forEach(f => f('pass', d))}
+  }
+  fire.update(dt, camera.position)
   // Elena dreht sich zum Spieler, wenn er näher kommt
   if (elena) {
    const dx = camera.position.x - elena.root.position.x, dz = camera.position.z - elena.root.position.z, d = Math.hypot(dx, dz)
