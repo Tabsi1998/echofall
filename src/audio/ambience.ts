@@ -13,7 +13,7 @@ const ONE: Record<string, string[]> = {
 const LOOPS = {open: 'amb_rain_open', roof: 'amb_rain_roof', inside: 'amb_rain_inside', wind: 'amb_wind'} as const
 type Layer = keyof typeof LOOPS
 let layers: Partial<Record<Layer, NonNullable<ReturnType<typeof audio.loop>>>> = {}
-let ready: Promise<void> | null = null, here: Zone | '' = '', thunderIn = 14, bellIn = 150, off = false
+let ready: Promise<void> | null = null, here: Zone | '' = '', bellIn = 150, off = false
 // Grundpegel der Schleifen: Regen liegt bei den Standardreglern um -29 dBFS, darüber bleibt Platz für Donner und Schritte
 const BED = 1.8
 const between = (a: number, b: number) => a + Math.random() * (b - a)
@@ -45,14 +45,15 @@ export function update(dt: number, x: number, z: number) {
   here = now
   for (const k of Object.keys(layers) as Layer[]) layers[k]!.gain(L[k] * BED, .9)
  }
- if ((thunderIn -= dt) <= 0) {
-  thunderIn = between(22, 70)
-  audio.play('thunder', {bus: 'ambience', gain: between(.45, 1) * L.far, vary: .08})
- }
  if ((bellIn -= dt) <= 0) {
   bellIn = between(240, 420)
   audio.play('bell.far', {bus: 'ambience', gain: .5 * L.far, vary: 0})
  }
+}
+// Donner zum Wetterleuchten: je stärker der Blitz, desto näher und lauter
+export function thunder(strength: number) {
+ if (off || !here) return
+ audio.play('thunder', {bus: 'ambience', gain: (.35 + .65 * strength) * LEVELS[here].far, vary: .08, delay: 3.2 - strength * 2.4})
 }
 // Schritt des Wächters in d Metern Entfernung: Aufprall, aus der Nähe zusätzlich der Antrieb
 export function walkerStep(d: number) {

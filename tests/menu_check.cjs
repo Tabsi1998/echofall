@@ -1,0 +1,60 @@
+// Hauptmenü als lebende Szene: Bilder je Profil, FPS, Wetterleuchten, optional Video.
+// node tests/menu_check.cjs <ausgabeordner>   (Server muss laufen; PW_PATH, GIG_URL, GIG_SIZE, GIG_UNCAP wie bei shots.cjs; GIG_VIDEO=1 nimmt 30 s auf)
+const {chromium}=require(process.env.PW_PATH||'playwright')
+const fs=require('node:fs'),path=require('node:path')
+const url=process.env.GIG_URL||'http://127.0.0.1:32171',out=process.argv[2]||'shots'
+const [W,H]=(process.env.GIG_SIZE||'1600x900').split('x').map(Number),uncap=!!process.env.GIG_UNCAP
+fs.mkdirSync(out,{recursive:true})
+const fail=[],ok=(name,cond,info)=>{console.log((cond?'OK     ':'FEHLER ')+name+(info!==undefined?'  '+JSON.stringify(info):''));if(!cond)fail.push(name)}
+;(async()=>{
+ const args=['--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist',...(uncap?['--disable-frame-rate-limit','--disable-gpu-vsync']:[])]
+ const b=await chromium.launch({channel:'chrome',headless:true,args})
+ const report={viewport:W+'x'+H,uncapped:uncap,profiles:{}}
+ for(const q of (process.env.GIG_PROFILES||'niedrig,mittel,hoch,ultra').split(',')){
+  const video=process.env.GIG_VIDEO&&q==='hoch'
+  const ctx=await b.newContext({viewport:{width:W,height:H},...(video?{recordVideo:{dir:out,size:{width:W,height:H}}}:{})})
+  const p=await ctx.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(90000)
+  const t0=Date.now()
+  await p.goto(url+'/?dev=1&q='+q)
+  await p.screenshot({path:path.join(out,'menu-laden.png')})
+  await p.locator('body.live').waitFor()
+  const loadMs=Date.now()-t0
+  await p.waitForTimeout(2500)
+  const fps=await p.evaluate(()=>new Promise(res=>{let n=0,worst=0,last=performance.now();const t=last;const f=now=>{n++;worst=Math.max(worst,now-last);last=now;now-t<4000?requestAnimationFrame(f):res({fps:+(n/(now-t)*1000).toFixed(1),worstMs:+worst.toFixed(1)})};requestAnimationFrame(f)}))
+  await p.screenshot({path:path.join(out,'menu-'+q+'.png')})
+  const info=await p.evaluate(()=>window.GIGDEV.info())
+  report.profiles[q]={loadMs,...fps,calls:info.calls,tris:info.tris}
+  ok('Menü-Szene läuft, Profil '+q,info.profile===q&&fps.fps>=30&&errors.length===0,{...fps,loadMs,errors})
+  if(q==='hoch'){
+   // Wächter bewegt sich, Kamera fährt, Maus verschiebt den Blick
+   const pos=()=>p.evaluate(()=>({bot:window.GIGDEV.menu.s.bot.z,cam:window.GIGSCENE.camera.position.toArray(),rot:window.GIGSCENE.camera.rotation.y}))
+   const a=await pos();await p.mouse.move(W*.95,H*.5);await p.waitForTimeout(2000);const c=await pos()
+   ok('Wächter läuft',Math.abs(c.bot-a.bot)>1,{von:+a.bot.toFixed(1),nach:+c.bot.toFixed(1)})
+   ok('Maus rechts dreht den Blick nach rechts',c.rot<a.rot-.01,{von:+a.rot.toFixed(3),nach:+c.rot.toFixed(3)})
+   await p.mouse.move(W*.5,H*.5)
+   // Wetterleuchten: Bild wird kurz deutlich heller und danach wieder dunkel
+   const luma=async()=>{const buf=await p.screenshot({clip:{x:W*.5,y:0,width:W*.5,height:H*.35}});return p.evaluate(async d=>{const img=await createImageBitmap(await (await fetch('data:image/png;base64,'+d)).blob());const c=new OffscreenCanvas(64,32),g=c.getContext('2d');g.drawImage(img,0,0,64,32);const px=g.getImageData(0,0,64,32).data;let s=0;for(let i=0;i<px.length;i+=4)s+=px[i]+px[i+1]+px[i+2];return +(s/px.length*4/3).toFixed(1)},buf.toString('base64'))}
+   const hold=async v=>{await p.evaluate(v=>window.GIGDEV.holdFlash(v),v);await p.waitForTimeout(150)}
+   await hold(0);const dark=await luma()
+   await hold(1);await p.screenshot({path:path.join(out,'menu-blitz.png')});const bright=await luma()
+   await hold(0);const after=await luma();await hold(-1)
+   // Der echte Ablauf: Blitz auslösen, nach 3 s ist er vorbei
+   await p.evaluate(()=>window.GIGDEV.strike(1));await p.waitForTimeout(3000);const over=await luma()
+   ok('Ausgelöster Blitz ist nach 3 s abgeklungen',Math.abs(over-dark)<dark*.15,{dark,over})
+   ok('Wetterleuchten hellt den Himmel auf und klingt ab',bright>dark*1.25&&Math.abs(after-dark)<dark*.15,{dark,bright,after})
+   // Spielstart aus dem Menü und zurück
+   await p.click('#solo');await p.locator('#skip').waitFor();await p.click('#skip');await p.locator('#hud').waitFor();await p.waitForTimeout(800)
+   const fov=await p.evaluate(()=>window.GIGSCENE.camera.fov)
+   ok('Im Spiel wieder Spielkamera',fov===72&&!!(await p.evaluate(()=>window.GIGDEV.state())),{fov})
+   await p.screenshot({path:path.join(out,'menu-danach-spiel.png')})
+   await p.keyboard.press('Escape');await p.getByText('Speichern und beenden').click();await p.locator('#menu').waitFor();await p.waitForTimeout(800)
+   ok('Zurück im Menü läuft die Szene weiter',(await p.evaluate(()=>window.GIGSCENE.camera.fov))===58&&!(await p.locator('#resume').isHidden()))
+   await p.screenshot({path:path.join(out,'menu-zurueck.png')})
+   if(video)await p.waitForTimeout(24000)
+  }
+  ok('Keine Seitenfehler, Profil '+q,errors.length===0,errors)
+  const v=p.video();await ctx.close();if(v)fs.renameSync(await v.path(),path.join(out,'menu.webm'))
+ }
+ fs.writeFileSync(path.join(out,'menu-report.json'),JSON.stringify(report,null,1))
+ await b.close();console.log(fail.length?fail.length+' FEHLER':'Alles OK');process.exit(fail.length?1:0)
+})()
