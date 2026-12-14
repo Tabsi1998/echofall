@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import {SMALL} from './tex1k'
 
 // Gemeinsame Uniforms für Zeit, Nässe und Regen. Werden pro Bild aktualisiert.
 export const shared = {
@@ -24,11 +25,27 @@ const cache = new Map<string, THREE.Texture>()
 let anisotropy = 4
 export function setAnisotropy(n: number) {anisotropy = n}
 
+// Volle Auflösung nachladen, eine Datei nach der anderen, damit das Bild nicht stockt. Kopien teilen sich die Quelle und werden mit scharf.
+const full: [THREE.Texture, string][] = []
+let sharp = false
+export function sharpen() {
+ if (sharp) return
+ sharp = true
+ const images = new THREE.ImageLoader(), next = () => {
+  const job = full.shift()
+  if (!job) return
+  images.load(job[1], img => {job[0].source.data = img; job[0].source.needsUpdate = true; setTimeout(next, 120)}, undefined, () => next())
+ }
+ next()
+}
 export function tex(path: string, repeat: [number, number] = [1, 1], color = true) {
  const key = path + repeat.join('x')
  let t = cache.get(key)
  if (!t) {
-  const base = cache.get(path) || loader.load(path)
+  // Geladen wird zuerst die 1K-Fassung (tools/assets/build_1k.py), sharpen() tauscht später die volle Datei ein
+  const small = path.replace(/(assets\/tex\/([^/]+)\/)([^/]+)$/, (all, dir, id, file) => SMALL.has(id) ? dir + '1k/' + file : all)
+  const base = cache.get(path) || loader.load(small)
+  if (!cache.has(path) && small !== path) full.push([base, path])
   if (!cache.has(path)) cache.set(path, base)
   t = repeat[0] === 1 && repeat[1] === 1 ? base : base.clone()
   t.wrapS = t.wrapT = THREE.RepeatWrapping
