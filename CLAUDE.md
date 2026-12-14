@@ -9,6 +9,7 @@ Browser-Ego-Shooter „ECHOFALL“ (früherer Codename „GIG“; alte Namen `GI
 - Bilder/FPS: `node tests/shots.cjs <ordner> <präfix>` mit `ECHOFALL_URL`, `PW_PATH`, `ECHOFALL_VIEWS`, `ECHOFALL_EVAL`, `ECHOFALL_Q`, `ECHOFALL_SIZE`, `ECHOFALL_UNCAP`; Messwerte in `docs/LEISTUNG.md`
 - Rundgang-Video: `node tests/tour.cjs <ordner>`
 - Hauptmenü prüfen: `node tests/menu_check.cjs <ordner>` (alle Profile, `ECHOFALL_VIDEO=1` für ein Video). Kamera, Wächter-Strecke und Standort von Jonas stehen in `src/menu.ts`. Prüfbilder der Figur: `node tests/jonas_shots.cjs <ordner>`.
+- Server-Betrieb: `./install.sh`, `./update.sh` (Docker, siehe README). Gemeinsame Teile in `scripts/server_common.sh`. Hosting macht Fabian selbst.
 - Logo und Symbole neu erzeugen: `node tools/brand/build_logo.mjs` (PNG-Symbole nur mit `PW_PATH`). `public/logo*.svg`, `favicon.svg` und `icons/` nicht von Hand ändern.
 - Audio im Browser prüfen: `node tests/audio_check.cjs` (Server muss laufen); Rundgang mit Ton als Video: `node tests/audio_tour.cjs <ordner>`
 - Spielklänge neu schneiden: `python tools/audio/build_grayford.py <ordner mit Rohaufnahmen>` (Rohaufnahmen liegen außerhalb des Repos, auf Fabians PC in `C:\Programmieren\echofall-tools\audio-src`)

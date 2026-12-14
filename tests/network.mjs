@@ -1,6 +1,6 @@
 import {Client} from '@colyseus/sdk'
 import assert from 'node:assert/strict'
-const base='http://127.0.0.1:32171', c=new Client(base)
+const base=process.env.ECHOFALL_URL||process.env.GIG_URL||'http://127.0.0.1:32171', c=new Client(base)
 const a=await c.create('grayford02'),b=await c.joinById(a.roomId),d=await c.create('grayford02')
 let one,two
 a.onMessage('frame',s=>one=s);b.onMessage('frame',()=>{});d.onMessage('frame',s=>two=s)

@@ -4,3 +4,4 @@ dist/
 shots/
 assets-src/
 logs/
+.env

@@ -25,6 +25,22 @@ npm start            # http://127.0.0.1:3100
 
 Andere Adresse/Port: `node dist/server.cjs <host> <port>`. Heimnetz: Host `0.0.0.0`. Für eine öffentliche Domain `ECHOFALL_ORIGINS=https://deine-domain` setzen (der alte Name `GIG_ORIGINS` gilt weiter) (WebSocket-Herkunftsprüfung).
 
+## Auf einem Server (Docker)
+Voraussetzung: Linux-Server mit Docker und Git. Ein Befehl:
+
+```bash
+git clone https://github.com/Tabsi1998/echofall.git && cd echofall && ./install.sh
+```
+
+Danach läuft das Spiel auf `http://<server>:3100` und startet nach einem Neustart des Servers von selbst.
+
+- **Aktualisieren:** `./update.sh` holt den neuen Stand, baut neu und startet neu. Bricht ab, wenn im Ordner etwas von Hand geändert wurde.
+- **Einstellungen:** `.env` (wird beim ersten Start aus `.env.example` angelegt): `PORT`, `BIND`, `ECHOFALL_ORIGINS`. Nach einer Änderung `./update.sh --force`.
+- **Domain mit HTTPS:** Reverse-Proxy (Caddy, nginx, Traefik) auf `127.0.0.1:3100` zeigen lassen, WebSocket durchreichen, in `.env` `BIND=127.0.0.1` und `ECHOFALL_ORIGINS=https://deine-domain` setzen. Ohne den Eintrag lehnt der Server die Verbindung ab.
+- **Protokoll:** `docker compose logs -f` · **Stoppen:** `docker compose down`
+- Das Repo ist privat: Zum Klonen braucht der Server Zugriff (GitHub-Anmeldung oder Deploy-Key).
+- Der Container läuft ohne Root-Rechte und mit schreibgeschütztem Dateisystem. Spielstände liegen im Browser der Spieler, auf dem Server wird nichts gespeichert.
+
 ## Steuerung
 WASD laufen · Shift rennen · Maus umsehen · E benutzen/sprechen · Q/G ECHO-Impuls · H Erste Hilfe · M Karte · J Journal · Esc Menü
 
