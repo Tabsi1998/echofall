@@ -21,7 +21,8 @@ class Depot extends Room{
   this.onMessage('move',(c,data)=>{if(data&&typeof data.x==='number'&&typeof data.z==='number'&&typeof data.yaw==='number')this.inputs.set(c.sessionId,{...data,at:Date.now()})})
   this.onMessage('use',(c,cmd)=>interact(this.sim,c.sessionId,cmd))
   this.setSimulationInterval(()=>{
-   for(const [id,input] of this.inputs)if(Date.now()-input.at<250&&this.sim.players[id])move(this.sim,this.sim.players[id],input,1/20)
+   // Jeder Spieler wird jeden Takt gerechnet, ohne frische Eingabe nur die Schwerkraft
+   for(const id in this.sim.players){const input=this.inputs.get(id);move(this.sim,this.sim.players[id],input&&Date.now()-input.at<250?input:null,1/20)}
    tick(this.sim,.05)
    this.broadcast('frame',this.sim)
   },50)

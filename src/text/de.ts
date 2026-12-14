@@ -140,7 +140,7 @@ export default {
  "net.offline": "LAN OFFLINE",
  "net.online": "● LAN ONLINE",
 
- "pause.help": "WASD laufen · Umschalt sprinten · Maus oder Pfeile umsehen · E interagieren · Q Impuls · H heilen · M Karte · J Journal",
+ "pause.help": "WASD laufen · Umschalt sprinten · Leertaste springen · Maus oder Pfeile umsehen · E interagieren · Q Impuls · H heilen · M Karte · J Journal",
  "pause.leave": "Raum verlassen",
  "pause.quit": "Speichern und beenden",
  "pause.resume": "Weiterspielen",
