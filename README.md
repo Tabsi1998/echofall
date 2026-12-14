@@ -44,7 +44,7 @@ Danach läuft das Spiel auf `http://<server>:3100` und startet nach einem Neusta
 ## Steuerung
 Menüs: Pfeiltasten oder Steuerkreuz wählen · Enter oder A bestätigen · Esc oder B zurück · links/rechts stellt Regler
 
-WASD laufen · Shift rennen · Leertaste springen · Maus umsehen · E benutzen/sprechen · Q/G ECHO-Impuls · H Erste Hilfe · M Karte · J Journal · Esc Menü
+WASD laufen · Shift rennen · Leertaste springen · Maus umsehen · E benutzen/sprechen · E halten an Tor, Zellen, Schaltwarte und Mast · 1/2/3 antworten (E nimmt die erste) · Q/G ECHO-Impuls · H Erste Hilfe · M Karte · J Journal · Esc Menü
 
 ## Tests und Aufnahmen
 - `python scripts/local_check.py` – Pflicht vor jedem Push: Build, Tests, Geheimnis-Suche (gitleaks, sonst einfache Mustersuche). Log in `logs/`.
