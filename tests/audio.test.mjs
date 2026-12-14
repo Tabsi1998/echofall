@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {zone,LEVELS} from '../src/audio/zones.ts'
+import {zone,LEVELS,ground,edgeDistance,EDGE} from '../src/audio/zones.ts'
 import {spawn,places} from '../src/sim.ts'
 import {gain,normalize,next,pick,defaults,BUSES} from '../src/audio/mix.ts'
 test('Regler: quadratische Kennlinie, begrenzt',()=>{
@@ -44,4 +44,15 @@ test('Hörzonen: Bahnsteig unter Dach, Gleisfeld offen, Räume innen',()=>{
  assert.equal(zone(-6,28),'open','Rampe südlich des Dachs')
  for(const z of ['open','roof','inside'])for(const v of Object.values(LEVELS[z]))assert.ok(v>=0&&v<=1)
  assert.ok(LEVELS.roof.roof>LEVELS.open.roof&&LEVELS.open.open>LEVELS.roof.open&&LEVELS.inside.open<LEVELS.roof.open)
+})
+
+test('Untergrund: Bahnsteig Pflaster, Gleisfeld Schotter, drinnen Holz',()=>{
+ assert.equal(ground(places.elena[0],places.elena[1]),'stone')
+ assert.equal(ground(places.tower[0],places.tower[1]-3),'gravel')
+ assert.equal(ground(places.tape[0],places.tape[1]),'wood')
+})
+test('Dachkante: Abstand nur entlang des Dachs, Oberleitung singt draußen am lautesten',()=>{
+ assert.equal(edgeDistance(EDGE.x,0),0);assert.equal(edgeDistance(EDGE.x+3,10),3);assert.equal(edgeDistance(EDGE.x-2,10),2)
+ assert.equal(edgeDistance(EDGE.x,EDGE.z1+1),Infinity);assert.equal(edgeDistance(EDGE.x,EDGE.z0-1),Infinity)
+ assert.ok(LEVELS.open.wire>LEVELS.roof.wire&&LEVELS.inside.wire===0)
 })

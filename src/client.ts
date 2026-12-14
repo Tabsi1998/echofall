@@ -364,7 +364,7 @@ function animate(ms){
  events(p)
  if(panel==='end')return
  if(panel&&!room&&panel!=='map')return
- if(walking&&ms-lastStep>(i.run?265:445)){audio.play('player.step',{gain:i.run?.9:.6,vary:.12});lastStep=ms}
+ if(walking&&ms-lastStep>(i.run?265:445)){ambience.playerStep(p.x,p.z,i.run);lastStep=ms}
  const [x,z]=places[target(s)],name=t('place.'+target(s)),dist=Math.hypot(p.x-x,p.z-z),bearing=Math.atan2(x-p.x,p.z-z)+yaw
  const degrees=Math.atan2(Math.sin(bearing),Math.cos(bearing))*180/Math.PI
  $('direction').textContent=Math.abs(degrees)<12?t('hud.ahead'):t(degrees<0?'hud.left':'hud.right',{deg:Math.round(Math.abs(degrees))})
