@@ -6,6 +6,14 @@
 - Weiße Welt bei langsamer Leitung: Das Spiel wartet jetzt, bis alle Texturen geladen sind, und zeigt den Fortschritt.
 
 ### Neu
+- Interaktion live statt Pausen-Fenster (#91): Das Gespräch mit Elena läuft als Untertitel mit kleiner Antwortauswahl im HUD (Tasten 1/2/3, E nimmt die erste), die Welt läuft weiter, man kann sich umsehen, Elena spricht und schaut einen an. Weggehen beendet das Gespräch.
+- Tor, Energiezellen, Schaltwarte und Funkmast werden mit gehaltenem E bedient: Ring ums Fadenkreuz, die Hand streckt das ECHO-Gerät zum Objekt („KOPPELN“ im Display), dazu ein eigener Klang. Das Tor ruckelt an und rollt hoch, die Zelle hört auf zu kreisen und hebt sich aus der Halterung, am Pult legen sich Hebel um und Leuchten zeigen die versorgten Leitungen, am Mast blinkt das Warnlicht schneller und der Sendehebel legt sich um.
+- Stromverteilung in der Schaltwarte als Auswahl im HUD nach dem Hochfahren, ohne Pause.
+- Ziel im Blick: Name und Taste stehen über dem Objekt, das Objekt leuchtet dezent auf.
+- Fundstücke (Zugprotokoll, Tonband, Sanitätstasche) erscheinen als Einblendung am rechten Rand, nachlesen weiter im Journal.
+- Nach dem Senden am Mast sieht und hört man kurz das Signal, dann erst kommt das Ende.
+- Eigene Klänge für Halten, Zelle, Schalter, Senden und Fundstück aus `tools/audio/build_interact.py` (rechnerisch erzeugt).
+- Rundgang-Test `tests/tour.cjs` spielt Kapitel 01 jetzt bis zum Ende und meldet Fehler mit Exit-Code; Logiktests in `tests/live.test.mjs`.
 - Der Wächter kämpft mit Waffe statt hinzulaufen (#90): Sieht er dich (Sichtlinie, Wände, Wagen und Stützen decken), dreht er sich zu dir, warnt 0,8 s lang (Sensor glüht rot, roter Zielstrahl, ansteigender Ton) und feuert eine Salve aus vier Schüssen mit Mündungsfeuer und Leuchtspur. Treffer hängen von Abstand und Bewegung ab, hinter Deckung trifft nichts; Kugeln schlagen mit Funken, Staub und Klang in Wagen, Wänden und Boden ein. Er hält 8–14 m Abstand, weicht zurück, wenn man ihm zu nahe kommt, und rückt nur ohne Sichtlinie nach. Getreten wird nur, wer ihm direkt vor die Füße läuft.
 - Treffer-Rückmeldung: roter Rand auf der Seite des Schützen, kurzer Ruck der Kamera, Treffer-Ton; Vorbeiflug knapp am Kopf ist hörbar. Marcus erklärt beim ersten Mal per Funk, was die rote Warnung bedeutet.
 - Nach dem Ausschalten 4 s Schutz am Startpunkt, damit man nicht sofort wieder unter Beschuss steht.

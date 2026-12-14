@@ -9,6 +9,9 @@
 <div id="hud" hidden>
 <header><div><label id="mode"></label><h2 id="goal"></h2><small id="range"></small></div><em id="people"></em></header>
 <div id="direction"></div><center>+</center><strong id="prompt"></strong>
+<div id="ring" hidden aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20"/><circle id="ringFill" cx="24" cy="24" r="20" pathLength="1"/></svg></div>
+<aside id="ask" hidden aria-live="polite"><label id="askTag"></label><p id="askLine"></p><small id="askNote"></small><ol id="askChoices"></ol><small id="askHint"></small></aside>
+<aside id="found" hidden role="status"><label data-t="found.tag"></label><b id="foundTitle"></b><p id="foundText"></p><small id="foundMore" data-t="found.journal"></small></aside>
 <aside id="radio" hidden><label id="speaker"></label><div id="line"></div></aside>
 <footer><div id="vitals"><canvas width="240" height="240" id="radar"></canvas><div><small id="hp"></small><progress max="100" id="life"></progress><small id="power"></small><progress max="100" id="energy"></progress></div></div><div id="tools"><small id="items"></small><div><button id="journal" data-t="hud.journal"></button><button id="map" data-t="hud.map"></button><button id="exit" data-t="hud.menu"></button></div></div></footer></div>
 <div id="intro" hidden><label data-t="intro.label"></label><p id="subtitle"></p><button id="skip" data-t="intro.skip"></button></div><div id="modal" hidden><article><label id="tag"></label><h3 id="title"></h3><div id="text"></div><div id="choices"></div></article></div>

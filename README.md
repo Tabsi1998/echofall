@@ -46,7 +46,7 @@ Menüs: Pfeiltasten oder Steuerkreuz wählen · Enter oder A bestätigen · Esc 
 
 Der Wächter schießt, sobald er dich sieht: Wird sein Sensor rot, hast du 0,8 s, um hinter Wagen, Wände oder Stützen zu kommen. Bewegung und Abstand machen ihn ungenauer, aus der Nähe (unter 12 m) legt ihn der ECHO-Impuls 5 s lahm.
 
-WASD laufen · Shift rennen · Leertaste springen · Maus umsehen · E benutzen/sprechen · Q/G ECHO-Impuls · H Erste Hilfe · M Karte · J Journal · Esc Menü
+WASD laufen · Shift rennen · Leertaste springen · Maus umsehen · E benutzen/sprechen · E halten an Tor, Zellen, Schaltwarte und Mast · 1/2/3 antworten (E nimmt die erste) · Q/G ECHO-Impuls · H Erste Hilfe · M Karte · J Journal · Esc Menü
 
 ## Tests und Aufnahmen
 - `python scripts/local_check.py` – Pflicht vor jedem Push: Build, Tests, Geheimnis-Suche (gitleaks, sonst einfache Mustersuche). Log in `logs/`.

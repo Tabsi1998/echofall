@@ -23,6 +23,13 @@ let top=0;for(let i=0;i<8;i++){await new Promise(r=>setTimeout(r,50));top=Math.m
 await new Promise(r=>setTimeout(r,900))
 assert.ok(top>.3,'Sprung kommt an, Höhe '+top);assert.equal(two.players[d.sessionId].y,0)
 console.log('Jump OK')
+// Live-Interaktion im Koop: Befehle kommen wie im Einzelspiel erst nach Gespräch bzw. Halten, der Server prüft Nähe und Reihenfolge
+a.send('use','gate');await new Promise(r=>setTimeout(r,200));assert.equal(one.open,false,'Tor nur nach Zusage und in der Nähe')
+for(let i=0;i<100&&one.players[a.sessionId].z>5.2;i++){a.send('move',{x:0,z:-1,yaw:0});await new Promise(r=>setTimeout(r,50))}
+a.send('use','accept');await new Promise(r=>setTimeout(r,200))
+assert.equal(one.met,true,'Zusage bei Elena kommt über den Server an, z='+one.players[a.sessionId].z)
+a.send('use','gate');await new Promise(r=>setTimeout(r,200));assert.equal(one.open,false,'Tor weiter nur in der Nähe')
+console.log('Live interaction OK')
 await Promise.all([a.leave(),back.leave(),d.leave()])
 for(const path of ['/server.cjs','/node.exe','/../package.json'])assert.equal((await fetch(base+path)).status,404)
 console.log('Web root OK')
