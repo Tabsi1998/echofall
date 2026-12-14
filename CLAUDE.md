@@ -9,6 +9,7 @@ Browser-Ego-Shooter „ECHOFALL“ (früherer Codename „GIG“; alte Namen `GI
 - Bilder/FPS: `node tests/shots.cjs <ordner> <präfix>` mit `ECHOFALL_URL`, `PW_PATH`, `ECHOFALL_VIEWS`, `ECHOFALL_EVAL`, `ECHOFALL_Q`, `ECHOFALL_SIZE`, `ECHOFALL_UNCAP`; Messwerte in `docs/LEISTUNG.md`
 - Rundgang-Video: `node tests/tour.cjs <ordner>`
 - Hauptmenü prüfen: `node tests/menu_check.cjs <ordner>` (alle Profile, `ECHOFALL_VIDEO=1` für ein Video). Kamera, Wächter-Strecke und Standort von Jonas stehen in `src/menu.ts`. Prüfbilder der Figur: `node tests/jonas_shots.cjs <ordner>`.
+- Menü-Ton: `src/audio/menu.ts`, Dateien aus `python tools/audio/build_menu.py` (numpy + ffmpeg). Prüfen und Video mit Ton: `node tests/menu_sound.cjs <ordner>`. Musik-Richtung: Crysis 2/3 (siehe Issue #11), aktuell nur Skizze v0.
 - Texte: Sichtbarer Text steht nur in `src/text/de.ts`, im Code `t('schlüssel', {werte})`, in `index.html` `data-t`. Die Spiellogik (`sim.ts`) liefert Schlüssel. Funkzeilen: `radio('marcus','line.marcus.…')`. `tests/text.test.mjs` prüft, dass kein Schlüssel fehlt.
 - Menü-Bedienung: `src/ui/nav.ts` (Fokus, Gamepad), Credits-Leser `src/ui/markdown.ts`. Neue Fenster über `show()` in `client.ts`; Zeilen, die mit `(` beginnen, brauchen davor ein Semikolon (der Client-Code kommt ohne aus).
 - Server-Betrieb: `./install.sh`, `./update.sh` (Docker, siehe README). Gemeinsame Teile in `scripts/server_common.sh`. Hosting macht Fabian selbst.

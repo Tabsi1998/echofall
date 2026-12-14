@@ -64,6 +64,10 @@ MIT-Lizenztext Rocketbox: siehe `assets-src/rocketbox/LICENSE.md` (wird bei Ausl
 | Colyseus 0.18 (core, sdk, ws-transport) | MIT |
 | esbuild 0.28, @gltf-transform/cli 4.5 (nur Werkzeuge, nicht ausgeliefert) | MIT |
 
+## Musik und Menü-Töne
+
+Eigene Arbeit, rechnerisch erzeugt mit `tools/audio/build_menu.py` (keine fremden Aufnahmen oder Samples): `music_menu_bed`, `music_menu_theme`, `ui_move`, `ui_ok`, `ui_back`, `radio_static_1`–`3`.
+
 ## Logo und Symbole
 
 Eigene Arbeit, erzeugt mit `tools/brand/build_logo.mjs`. Keine fremden Schriften oder Vorlagen.

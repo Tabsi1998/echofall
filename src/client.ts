@@ -10,6 +10,8 @@ import {order,remember} from './render/quality'
 import {KEYS,migrate} from './store'
 import * as audio from './audio/engine'
 import * as ambience from './audio/ambience'
+import * as menuSound from './audio/menu'
+import {CAMERA} from './menu'
 import {normalize,BUSES} from './audio/mix'
 const $=id=>document.getElementById(id)
 // Feste Texte der Seite: data-t (Inhalt), data-t-label (aria-label), data-t-hint (Platzhalter)
@@ -43,11 +45,21 @@ let booting=null,progress=''
 function boot(){
  return booting||=(async()=>{
   await load((n,total)=>{progress=t('load.progress',{n,total});if(busy)$('error').textContent=progress})
-  view=scene();viewEvents.step.push(ambience.walkerStep);viewEvents.flash.push(k=>{if(active)ambience.thunder(k)}) // Blitze im Menü donnern nicht ins nächste Spiel
+  view=scene();viewEvents.step.push(ambience.walkerStep);viewEvents.flash.push(k=>ambience.thunder(k)) // das Gewitter läuft im Menü und im Spiel durch
   document.body.classList.add('live')
  })().catch(e=>{booting=null;throw e})
 }
 boot().catch(e=>console.warn('Menü-Szene nicht verfügbar:',e))
+// Ton im Menü: Browser erlauben Klang erst nach der ersten Eingabe. Dann laufen Regen, Musik und Funkstörungen.
+let sound=false
+function wake(){
+ if(sound)return
+ sound=true;audio.start(opt.volumes);ambience.init();if(!active)menuSound.enter()
+}
+addEventListener('pointerdown',wake,true);addEventListener('keydown',wake,true)
+// Menü-Töne: Wählen (Fokus wandert), Bestätigen (Knopf), Zurück
+document.addEventListener('focusin',e=>{if(sound&&scope()?.contains(e.target as Node))menuSound.ui('move')})
+document.addEventListener('click',e=>{if(sound&&(e.target as HTMLElement).closest?.('button'))menuSound.ui('ok')},true)
 function saved(){const v=read(saveKey);return v?.s?.players?.solo&&Number.isFinite(v.yaw)?v:null}
 function refresh(){const v=saved();$('resume').hidden=!v;if(v)$('resumeInfo').textContent=t('menu.resume.info',{min:Math.floor((v.s.time||0)/60)})}
 refresh()
@@ -155,7 +167,7 @@ function stopIntro(){
 $('skip').onclick=stopIntro
 function exit(){
  intro=0;$('intro').hidden=true
- save();active=false;closePanel();audio.hush(true);document.exitPointerLock?.();const old=room;room=null;old?.leave()
+ save();active=false;closePanel();menuSound.enter();document.exitPointerLock?.();const old=room;room=null;old?.leave()
  $('menu').hidden=false;$('hud').hidden=true;$('radio').hidden=true;refresh();poll();first()
 }
 function pause(){
@@ -174,7 +186,7 @@ async function start(code,v=null){
  if(busy||active)return
  busy=true;$('error').textContent=progress||t('load.start')
  try{
- audio.start(opt.volumes);audio.hush(false);const sounds=ambience.init();await boot()
+ wake();audio.hush(false);const sounds=ambience.init();await boot()
  await sounds // sonst gingen die ersten Klänge (Funk, Tor) verloren, wenn die Grafik schon im Cache liegt
  s=v?.s||initial();yaw=v?.yaw||0;pitch=v?.pitch||0;id='solo';disconnected=false
  if(code){
@@ -203,8 +215,9 @@ async function start(code,v=null){
 let leaveAt=0
 const LEAVE=1250
 async function leaveMenu(){
- if(!view||document.hidden)return
  const ms=calm()?300:LEAVE
+ menuSound.leave(ms/1000+.8) // Musik klingt über den Übergang hinaus aus
+ if(!view||document.hidden)return
  leaveAt=performance.now();document.body.style.setProperty('--leave',ms+'ms');document.body.classList.add('leaving')
  await new Promise(r=>setTimeout(r,ms+80)) // kleine Reserve, damit die Blende sicher ganz schwarz ist
 }
@@ -253,9 +266,9 @@ $('map').onclick=map;$('journal').onclick=journal
 function back(){
  if(leaveAt)return // während des Übergangs ins Spiel ist das Menü gesperrt
  if(intro)return stopIntro()
- if(panel){if(panel!=='end'){const b=panelBack;closePanel();b?.()}return}
+ if(panel){if(panel!=='end'){const b=panelBack;closePanel();menuSound.ui('back');b?.()}return}
  if(active)return pause()
- if(!$('rooms').hidden)$('back').click()
+ if(!$('rooms').hidden){$('back').click();menuSound.ui('back')}
 }
 const scope=()=>leaveAt?null:panel?$('modal'):active?null:$('menu')
 function menuMove(dir){
@@ -324,7 +337,8 @@ function animate(ms){
  if(!active||!s?.players[id]){
   // Hauptmenü: lebende Szene mit eigener Kamera
   if(view&&!active&&!document.hidden){
-   menu.step(dt);let sh=devShot||menu.shot(ms/1000,dt*2.5,calm())
+   menu.step(dt);if(sound){ambience.update(dt,CAMERA.pos[0],CAMERA.pos[2]);menuSound.update(dt)}
+   let sh=devShot||menu.shot(ms/1000,dt*2.5,calm())
    if(leaveAt&&!calm())sh=approach(sh,(ms-leaveAt)/LEAVE)
    view(menu.s,menu.id,0,0,ms/1000,false,0,false,sh)
   }
@@ -374,7 +388,7 @@ function animate(ms){
 requestAnimationFrame(animate)
 // Entwicklerhaken nur mit ?dev=1: feste Kamerapunkte für reproduzierbare Vergleichsbilder.
 if(new URLSearchParams(location.search).has('dev'))(window as any).ECHODEV={
- audio,ambience,menu,shot(v){devShot=v},strike:k=>view?.strike(k),holdFlash:v=>view?.holdFlash(v),walkerPos:()=>view?.walkerPos(),
+ audio,ambience,menu,menuSound,shot(v){devShot=v},strike:k=>view?.strike(k),holdFlash:v=>view?.holdFlash(v),walkerPos:()=>view?.walkerPos(),
  cam(x,z,y,pi){const p=s?.players?.[id];if(!p)return;p.x=x;p.z=z;yaw=y;pitch=pi;closePanel();radEnd=0;$('radio').hidden=true;return true},
  info:()=>(window as any).ECHOINFO?.(),
  state:()=>{const p=s?.players?.[id];return p&&{x:+p.x.toFixed(2),z:+p.z.toFixed(2),y:+p.y.toFixed(2),hp:p.hp,energy:p.energy,met:s.met,freeze:+s.freeze.toFixed(1),bot:s.bot.mode,botDist:+Math.hypot(p.x-s.bot.x,p.z-s.bot.z).toFixed(1),panel}},
