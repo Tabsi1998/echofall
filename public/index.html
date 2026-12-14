@@ -2,9 +2,10 @@
 <main id="menu"><header><em id="status">VERBINDE …</em></header>
 <section><h1><img id="logo" src="logo.svg" alt="ECHOFALL" width="908" height="168"></h1><label>KAPITEL 01 &nbsp; ━━━ &nbsp; LETZTES SIGNAL &nbsp; / &nbsp; GRAYFORD &nbsp; 02.02.2048</label>
 <p>Elf Wochen nach dem Blackout meldet sich Emma.<br>Der Zug, aus dem sie funkt, steht seit November still.</p>
-<div id="start"><button id="resume" hidden>Fortsetzen <i>↗</i></button><button id="solo">Neue Geschichte <i>↗</i></button><button id="lan">LAN-Koop <i>02 — 08</i></button></div>
+<nav id="start" aria-label="Hauptmenü"><button id="resume" hidden>Fortsetzen <i id="resumeInfo"></i></button><button id="solo">Neue Geschichte <i>Solo</i></button><button id="lan">Koop <i>2 – 8 im Netz</i></button><button id="settings">Einstellungen</button><button id="credits">Credits</button></nav>
 <div hidden id="rooms"><input maxlength="16" id="name" placeholder="Dein Rufname" aria-label="Rufname"><button id="create">Raum eröffnen <i>＋</i></button><div id="list"></div><button id="back">← Zurück</button></div>
-<div id="error" role="alert"></div></section><footer><button id="settings">Einstellungen</button><small>BUILD &nbsp; 0.4.0-dev</small></footer></main>
+<div id="error" role="alert"></div></section><footer><small id="hint">↑ ↓ &nbsp; Wählen &nbsp; · &nbsp; Enter &nbsp; Bestätigen &nbsp; · &nbsp; Esc &nbsp; Zurück</small><small>BUILD &nbsp; 0.4.0-dev</small></footer></main>
+<div id="fade"></div>
 <div id="hud" hidden>
 <header><div><label id="mode"></label><h2 id="goal"></h2><small id="range"></small></div><em id="people"></em></header>
 <div id="direction"></div><center>+</center><strong id="prompt"></strong>

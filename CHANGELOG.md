@@ -2,6 +2,11 @@
 
 ## [Unreleased] – 0.4.0 „Erster Eindruck“
 ### Neu
+- Hauptmenü neu: Fortsetzen (mit Spielzeit), Neue Geschichte, Koop, Einstellungen, Credits. Einträge erscheinen gestaffelt, die Auswahl gleitet mit Markierung.
+- Bedienung komplett ohne Maus: Pfeiltasten, Enter, Esc; Gamepad mit Steuerkreuz/Stick, A, B und Start (Pause).
+- Einstellungen als eigenes Fenster: Grafikqualität, Lautstärke je Kanal als Regler, Mausempfindlichkeit, Untertitelgröße, reduzierte Bewegung.
+- Credits im Spiel, gelesen aus `public/CREDITS.md`.
+- Übergang ins Spiel: Das Menü weicht, die Kamera fährt an Jonas heran, kurze Schwarzblende statt hartem Schnitt.
 - Docker: `Dockerfile`, `docker-compose.yml`, `install.sh` (ein Befehl nach dem Klonen) und `update.sh` (neuen Stand holen, neu bauen, neu starten). Einstellungen in `.env`.
 - Umbenennung im Spiel: überall ECHOFALL, die Hauptfigur heißt Jonas Falk. Spielstände, Einstellungen und Grafikprofil aus älteren Versionen werden beim ersten Start übernommen (`gig.*` → `echofall.*`), die alten Einträge bleiben liegen.
 - Entwicklerhaken heißen `ECHODEV`, `ECHOSCENE`, `ECHORAW`; Umgebungsvariablen `ECHOFALL_*`. Die alten Namen gelten weiter und geben einen Hinweis aus.

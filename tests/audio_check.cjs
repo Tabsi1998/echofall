@@ -61,19 +61,19 @@ const fail=[],ok=(name,cond,info)=>{console.log((cond?'OK     ':'FEHLER ')+name+
 
  // Einstellungsmenü: Regler klicken, Wert bleibt nach Neuladen
  await p.keyboard.press('Escape');await p.getByRole('button',{name:'Einstellungen'}).last().click()
- const label=()=>p.locator('#choices button').filter({hasText:'Musik'}).textContent()
- const first=await label();await p.locator('#choices button').filter({hasText:'Musik'}).click();const second=await label()
- ok('Regler im Menü schaltet weiter',first.includes('50 %')&&second.includes('75 %'),{first,second})
- const names=await p.locator('#choices button').allTextContents()
- ok('Alle fünf Regler sichtbar',['Gesamt','Umgebung','Effekte','Stimmen','Musik'].every(n=>names.some(t=>t.startsWith(n))),names)
+ const shown=name=>p.evaluate(n=>document.querySelector('input[aria-label="'+n+'"]').nextElementSibling.textContent,name),label=()=>shown('Musik')
+ const first=await label();await p.locator('input[aria-label="Musik"]').focus();for(let i=0;i<5;i++)await p.keyboard.press('ArrowRight');const second=await label()
+ ok('Regler im Menü stellt in 5-%-Schritten',first==='50 %'&&second==='75 %',{first,second})
+ const names=await p.locator('.range input').evaluateAll(l=>l.map(i=>i.getAttribute('aria-label')))
+ ok('Alle fünf Regler sichtbar',['Gesamt','Umgebung','Effekte','Stimmen','Musik'].every(n=>names.includes(n)),names)
  await p.reload();await p.click('#settings')
- ok('Wert bleibt nach Neuladen',(await label()).includes('75 %'),await label())
+ ok('Wert bleibt nach Neuladen',(await label())==='75 %',await label())
  // Alter Spielstand mit „Ton aus“ wird übernommen
  await p.evaluate(()=>localStorage.setItem('echofall.grayford.03.options',JSON.stringify({name:'',audio:false,voice:true,sense:2})));await p.reload();await p.click('#settings')
- const old=await p.locator('#choices button').filter({hasText:'Gesamt'}).textContent()
- ok('Alter Schalter „Ton aus“ wird zu Gesamt 0 %',old.includes('0 %')&&!old.includes('50 %')&&!old.includes('100 %'),old)
+ const old=await shown('Gesamt')
+ ok('Alter Schalter „Ton aus“ wird zu Gesamt 0 %',old==='0 %',old)
  // Kaputter Eintrag im Speicher darf den Start nicht verhindern
- for(const junk of ['true','"x"','42','[]']){await p.evaluate(j=>localStorage.setItem('echofall.grayford.03.options',j),junk);await p.reload();await p.click('#settings');ok('Start trotz kaputtem Speicher '+junk,(await p.locator('#choices button').filter({hasText:'Gesamt'}).textContent()).includes('75 %'));}
+ for(const junk of ['true','"x"','42','[]']){await p.evaluate(j=>localStorage.setItem('echofall.grayford.03.options',j),junk);await p.reload();await p.click('#settings');ok('Start trotz kaputtem Speicher '+junk,(await shown('Gesamt'))==='75 %');}
  // Stumm bleibt stumm, auch wenn im Menü ein Regler bewegt wird; laden vor/nach Fehlern wird nicht festgeschrieben
  await p.evaluate(()=>localStorage.clear());await p.reload();await enter()
  const r=await p.evaluate(async()=>{const a=window.ECHODEV.audio,c=a.dev.ctx,buf=c.createBuffer(1,c.sampleRate,c.sampleRate),d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=.5*Math.sin(2*Math.PI*220*i/c.sampleRate)

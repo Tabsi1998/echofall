@@ -36,10 +36,41 @@ const fail=[],ok=(name,cond,info)=>{console.log((cond?'OK     ':'FEHLER ')+name+
    // Logo, Tab-Symbol und Schalter fürs Flackern
    const brand=await p.evaluate(async()=>{const i=document.getElementById('logo');const get=async u=>(await fetch(u)).status;return {title:document.title,src:i.getAttribute('src'),w:i.naturalWidth,box:Math.round(i.getBoundingClientRect().width),fav:await get('favicon.svg'),png:await get('icons/icon-192.png'),manifest:(await (await fetch('site.webmanifest')).json()).name}})
    ok('Logo und Symbole sind da',brand.title==='ECHOFALL'&&brand.src==='logo.svg'&&brand.w>0&&brand.box>300&&brand.fav===200&&brand.png===200&&brand.manifest==='ECHOFALL',brand)
-   await p.click('#settings');await p.getByText('Logo-Flackern').click();await p.getByRole('button',{name:'Zurück',exact:true}).click()
-   const still=await p.evaluate(()=>({src:document.getElementById('logo').getAttribute('src'),saved:JSON.parse(localStorage.getItem('echofall.grayford.03.options')).still}))
-   ok('Flackern abschaltbar und gespeichert',still.src==='logo-still.svg'&&still.saved===true,still)
-   await p.click('#settings');await p.getByText('Logo-Flackern').click();await p.getByRole('button',{name:'Zurück',exact:true}).click()
+   // Hauptmenü nur mit der Tastatur: Pfeile wandern, Enter öffnet, Esc schließt und gibt den Fokus zurück
+   const focus=()=>p.evaluate(()=>{const e=document.activeElement;return e.id||e.getAttribute('aria-label')||e.textContent})
+   const options=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('echofall.grayford.03.options')))
+   ok('Beim Öffnen ist der erste Eintrag gewählt',await focus()==='solo',await focus())
+   await p.keyboard.press('ArrowDown');await p.keyboard.press('ArrowDown');const third=await focus()
+   await p.keyboard.press('ArrowUp');await p.keyboard.press('ArrowUp');await p.keyboard.press('ArrowUp');const wrapped=await focus()
+   ok('Pfeiltasten wandern durchs Menü und springen am Ende um',third==='settings'&&wrapped==='credits',{third,wrapped})
+   await p.keyboard.press('ArrowUp');await p.keyboard.press('Enter');await p.waitForTimeout(350)
+   const opened=await p.evaluate(()=>({title:document.getElementById('title').textContent,inert:document.getElementById('menu').inert,on:document.activeElement.getAttribute('aria-checked'),text:document.activeElement.textContent}))
+   ok('Enter öffnet die Einstellungen, Fokus liegt auf der ersten Auswahl',opened.title==='Einstellungen'&&opened.inert&&opened.on==='true'&&opened.text==='Hoch',opened)
+   // Regler mit Pfeiltasten: Gesamt 75 → 80 %, sofort gespeichert
+   await p.keyboard.press('ArrowDown');const onMaster=await focus();await p.keyboard.press('ArrowRight')
+   const vol=await p.evaluate(()=>document.activeElement.nextElementSibling.textContent)
+   ok('Lautstärke per Tastatur verstellbar und gespeichert',onMaster==='Gesamt'&&vol==='80 %'&&(await options()).volumes.master===.8,{onMaster,vol})
+   await p.keyboard.press('ArrowLeft')
+   // Bewegung → Reduziert: Logo steht, Menükamera steht, gespeichert
+   await p.keyboard.press('ArrowUp');await p.keyboard.press('ArrowUp');await p.keyboard.press('ArrowUp');const onMotion=await focus();await p.keyboard.press('ArrowRight')
+   const calm=await p.evaluate(()=>({now:document.activeElement.textContent,body:document.body.classList.contains('calm'),src:document.getElementById('logo').getAttribute('src')}))
+   await p.keyboard.press('Escape');await p.waitForTimeout(300)
+   const c1=await pos();await p.mouse.move(W*.2,H*.3);await p.waitForTimeout(600);const c2=await pos();await p.mouse.move(W*.5,H*.5)
+   ok('Reduzierte Bewegung: Logo ruhig, Kamera steht, gespeichert',onMotion==='Wie System'&&calm.now==='Reduziert'&&calm.body&&calm.src==='logo-still.svg'&&(await options()).motion==='reduced'&&c1.cam.every((v,i)=>v===c2.cam[i])&&c1.rot===c2.rot,{onMotion,calm})
+   ok('Esc schließt und gibt den Fokus an „Einstellungen“ zurück',await focus()==='settings'&&await p.locator('#modal').isHidden()&&!(await p.evaluate(()=>document.getElementById('menu').inert)),await focus())
+   await p.keyboard.press('Enter');await p.keyboard.press('ArrowUp');await p.keyboard.press('ArrowUp');await p.keyboard.press('ArrowLeft');await p.keyboard.press('Escape')
+   ok('Bewegung wieder „Wie System“',(await options()).motion==='system'&&!(await p.evaluate(()=>document.body.classList.contains('calm'))))
+   // Gamepad (nachgestellt): Steuerkreuz wählt, A öffnet die Credits, Steuerkreuz blättert, B schließt
+   await p.evaluate(()=>{window.pad={connected:true,buttons:Array.from({length:16},()=>({pressed:false})),axes:[0,0,0,0]};navigator.getGamepads=()=>[window.pad]})
+   const press=async i=>{await p.evaluate(i=>{window.pad.buttons[i].pressed=true},i);await p.waitForTimeout(90);await p.evaluate(i=>{window.pad.buttons[i].pressed=false},i);await p.waitForTimeout(90)}
+   await press(13);const padFocus=await focus();await press(0);await p.locator('#text table').first().waitFor()
+   const cred=await p.evaluate(()=>({title:document.getElementById('title').textContent,tables:document.querySelectorAll('#text table').length,text:document.getElementById('text').textContent,markup:document.getElementById('text').innerHTML.includes('<script')}))
+   ok('Gamepad: Steuerkreuz wählt, A öffnet die Credits aus CREDITS.md',padFocus==='credits'&&cred.title==='Credits'&&cred.tables>=3&&cred.text.includes('Poly Haven')&&cred.text.includes('Sonniss')&&!cred.markup,{padFocus,tables:cred.tables})
+   if(video){await p.waitForTimeout(1500)}
+   await press(13);await press(13);await p.waitForTimeout(500);const scrolled=await p.evaluate(()=>document.querySelector('#modal article').scrollTop)
+   await press(1);await p.waitForTimeout(250)
+   ok('Gamepad: Steuerkreuz blättert, B schließt',scrolled>100&&await p.locator('#modal').isHidden()&&await focus()==='credits',{scrolled})
+   await p.evaluate(()=>{navigator.getGamepads=()=>[]})
    // Jonas steht im Bild, vollständig ausgestattet, und sein Kopf folgt dem Wächter
    const hero=await p.evaluate(()=>{const h=window.ECHOSCENE.hero,T=window.ECHOTHREE,cam=window.ECHOSCENE.camera;let meshes=0;h.root.traverse(o=>{if(o.isMesh)meshes++});const head=new T.Vector3();h.root.getObjectByName('Bip01_Head').getWorldPosition(head);const ndc=head.clone().project(cam);const fwd=new T.Vector3(0,0,1).applyQuaternion(h.root.getObjectByName('Bip01_Head').getWorldQuaternion(new T.Quaternion()));return {visible:h.root.visible,meshes,x:+ndc.x.toFixed(2),y:+ndc.y.toFixed(2),inFront:ndc.z<1,headY:+head.y.toFixed(2)}})
    ok('Jonas steht rechts im Bild, mit Ausstattung',hero.visible&&hero.meshes>30&&hero.inFront&&hero.x>.1&&hero.x<.9&&Math.abs(hero.y)<.9&&hero.headY>1.5&&hero.headY<1.9,hero)
@@ -54,7 +85,12 @@ const fail=[],ok=(name,cond,info)=>{console.log((cond?'OK     ':'FEHLER ')+name+
    ok('Ausgelöster Blitz ist nach 3 s abgeklungen',Math.abs(over-dark)<dark*.15,{dark,over})
    ok('Wetterleuchten hellt den Himmel auf und klingt ab',bright>dark*1.25&&Math.abs(after-dark)<dark*.15,{dark,bright,after})
    // Spielstart aus dem Menü und zurück
-   await p.click('#solo');await p.locator('#skip').waitFor();await p.click('#skip');await p.locator('#hud').waitFor();await p.waitForTimeout(800)
+   // Übergang: Menü weicht, Kamera fährt an Jonas heran, dann beginnt das Spiel
+   await p.evaluate(()=>document.getElementById('solo').focus());await p.keyboard.press('Enter');await p.waitForTimeout(700)
+   const ride=await p.evaluate(()=>({leaving:document.body.classList.contains('leaving'),fov:+window.ECHOSCENE.camera.fov.toFixed(1),z:+window.ECHOSCENE.camera.position.z.toFixed(2),menu:getComputedStyle(document.getElementById('menu')).opacity}))
+   ok('Übergang ins Spiel: Kamera fährt an Jonas heran, Menü ist ausgeblendet',ride.leaving&&ride.fov<56&&ride.z<22.6&&ride.z>20.9&&+ride.menu<.2,ride)
+   await p.locator('#skip').waitFor();ok('Nach dem Übergang ist die Blende wieder weg',!(await p.evaluate(()=>document.body.classList.contains('leaving'))))
+   await p.click('#skip');await p.locator('#hud').waitFor();await p.waitForTimeout(800)
    const fov=await p.evaluate(()=>window.ECHOSCENE.camera.fov)
    const gap=await p.evaluate(()=>{const [x,z]=window.ECHODEV.botpos(),b=window.ECHODEV.walkerPos();return +Math.hypot(b.x-x,b.z-z).toFixed(2)})
    ok('Wächter steht im Spiel sofort an seinem Platz',gap<1.5,{gap})

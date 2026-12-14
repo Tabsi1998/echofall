@@ -42,6 +42,8 @@ Danach läuft das Spiel auf `http://<server>:3100` und startet nach einem Neusta
 - Der Container läuft ohne Root-Rechte und mit schreibgeschütztem Dateisystem. Spielstände liegen im Browser der Spieler, auf dem Server wird nichts gespeichert.
 
 ## Steuerung
+Menüs: Pfeiltasten oder Steuerkreuz wählen · Enter oder A bestätigen · Esc oder B zurück · links/rechts stellt Regler
+
 WASD laufen · Shift rennen · Maus umsehen · E benutzen/sprechen · Q/G ECHO-Impuls · H Erste Hilfe · M Karte · J Journal · Esc Menü
 
 ## Tests und Aufnahmen
