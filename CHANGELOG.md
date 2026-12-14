@@ -2,6 +2,8 @@
 
 ## [Unreleased] – 0.4.0 „Erster Eindruck“
 ### Neu
+- Wächter als echtes Modell statt Kisten: Rumpf mit Silhouette, Seitenpanzer, Lufteinlässe, glühender Kühler am Rücken, Sensorkopf mit Nebenaugen, Krallenfüße, Gelenke mit Schrauben. Abgeriebene Kanten, Schmutz in Ecken und an den Füßen, nasser Lack.
+- Sparsame Fassung des Wächters (rund 5.000 statt 46.000 Dreiecke) für das Profil Niedrig.
 - Eigene Schritte je Untergrund: Pflaster auf dem Bahnsteig, Schotter im Gleisfeld, Holz in Innenräumen, je drei Varianten.
 - Tropfen an der Dachkante des Bahnsteigs (nur aus der Nähe hörbar) und leises Singen der Oberleitung im Gleisfeld.
 - Menü-Ton: erste eigene Musikstimmung in d-Moll (dunkle Fläche, tiefe Schläge, Klavier-Thema), dazu Regen und Gewitter wie im Spiel, Funkstörungen als Emmas Signal und Töne beim Wählen, Bestätigen und Zurück. Startet nach der ersten Eingabe, blendet beim Spielstart aus. Alles über die Regler Musik, Umgebung, Stimmen und Effekte steuerbar.

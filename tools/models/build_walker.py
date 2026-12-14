@@ -1,8 +1,11 @@
 """Wächter als Blender-Modell, komplett per Skript gebaut (Entwurf für Issue #14).
 
 Aufruf (Blender liegt portabel außerhalb des Repos):
-  blender.exe --background --python tools/models/build_walker.py -- <ausgabeordner> [--render]
+  blender.exe --background --python tools/models/build_walker.py -- <ausgabeordner> [--render] [--low] [--export datei.glb]
 Schreibt walker.blend, mit --render zusätzlich Ansichten (seite, vorn, schraeg, hinten) als PNG.
+--export schreibt die Spieldatei: je Gelenk ein Netz (body, sensor, hip, thigh, knee, shin, ankle, foot) mit Kacheln (UV, 2 m je Kachel)
+und Farben je Ecke (Abrieb an Kanten hell, Schmutz in Ecken und an den Füßen dunkel). --low baut die sparsame Fassung ohne Fasen und Schrauben.
+Danach verdichten: npx gltf-transform meshopt roh.glb public/assets/actors/walker.glb
 Maße wie im Spiel (src/actors/walker.ts): Hüfthöhe 3,35 m, Oberschenkel 2,05 m, Unterschenkel 2,15 m. Vorn ist -Y, oben +Z.
 Die Teile sind nach Gelenken getrennt (body, sensor, thigh, knee, shin, ankle, foot, piston), damit die Bein-IK des Spiels sie weiter stellt.
 """
@@ -12,10 +15,12 @@ from pathlib import Path
 
 import bmesh
 import bpy
-from mathutils import Vector
+from mathutils import Quaternion, Vector, noise
+from mathutils.bvhtree import BVHTree
 
 ARGS = sys.argv[sys.argv.index("--") + 1:]
 OUT = Path(ARGS[0]); OUT.mkdir(parents=True, exist_ok=True)
+LOW = "--low" in ARGS
 HIP, THIGH, SHIN, ANKLE = 3.35, 2.05, 2.15, .35
 HIP_X, HIP_Z = 1.5, HIP - .25
 
@@ -51,7 +56,7 @@ def part(name, parent=None, loc=(0, 0, 0)):
 
 def finish(o, mat, parent, bevel):
     o.data.materials.append(M[mat]); o.parent = parent
-    if bevel:
+    if bevel and not LOW:
         b = o.modifiers.new("Fase", "BEVEL"); b.width = bevel; b.segments = 2; b.limit_method = "ANGLE"; b.angle_limit = math.radians(40)
     for p in o.data.polygons:
         p.use_smooth = False
@@ -65,6 +70,8 @@ def box(parent, mat, size, loc, rot=(0, 0, 0), bevel=.03, name="kasten"):
 
 
 def cyl(parent, mat, r, depth, loc, rot=(0, 0, 0), bevel=.015, verts=32, r2=None, name="zylinder"):
+    if LOW:
+        verts = max(6, verts // 2)
     if r2 is None:
         bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=r, depth=depth, location=loc, rotation=rot)
     else:
@@ -95,7 +102,7 @@ def prism(parent, mat, profile, width, x=0.0, bevel=.04, name="profil"):
 
 
 def tube(parent, mat, points, r, name="kabel"):
-    cu = bpy.data.curves.new(name, "CURVE"); cu.dimensions = "3D"; cu.bevel_depth = r; cu.bevel_resolution = 3
+    cu = bpy.data.curves.new(name, "CURVE"); cu.dimensions = "3D"; cu.bevel_depth = r; cu.bevel_resolution = 0 if LOW else 2; cu.resolution_u = 3 if LOW else 6
     s = cu.splines.new("NURBS"); s.points.add(len(points) - 1); s.use_endpoint_u = True; s.order_u = 3
     for p, co in zip(s.points, points):
         p.co = (*co, 1)
@@ -105,6 +112,8 @@ def tube(parent, mat, points, r, name="kabel"):
 
 
 def bolts(parent, center, r, n, axis="X", size=.035, mat="steel"):
+    if LOW:
+        return
     for i in range(n):
         a = i / n * math.tau
         c, s = math.cos(a) * r, math.sin(a) * r
@@ -112,10 +121,11 @@ def bolts(parent, center, r, n, axis="X", size=.035, mat="steel"):
         cyl(parent, mat, size, .05, loc, X if axis == "X" else Y, bevel=.006, verts=6, name="schraube")
 
 
-def aim(obj, a, b):
-    """Teil an Punkt a setzen, lokale Z-Achse zeigt nach b (wie place() im Spiel)."""
+def aim(obj, a, b, flip=False):
+    """Teil an Punkt a setzen, lokale Z-Achse zeigt nach b. flip dreht um die Längsachse (Unterschenkel), so steht das Teil wie place() im Spiel."""
     obj.location = a
-    obj.rotation_euler = (Vector(b) - Vector(a)).to_track_quat("Z", "Y").to_euler()
+    q = (Vector(b) - Vector(a)).to_track_quat("Z", "Y")
+    obj.rotation_euler = (q @ Quaternion((0, 0, 1), math.pi) if flip else q).to_euler()
 
 
 # ---------------------------------------------------------------- Rumpf
@@ -184,15 +194,15 @@ def segment(name, length, w, heavy):
     """Bein-Segment entlang lokal +Z: Träger, Panzerschale, Rippen, Kabel."""
     g = part(name)
     box(g, "hull", (w, w * .8, length * .8), (0, 0, length / 2), bevel=.05, name="traeger")
-    box(g, "plate", (w * 1.16, w * .5, length * .46), (0, -w * .3, length * .52), bevel=.04, name="schale")
-    box(g, "plate", (w * .7, .08, length * .26), (0, -w * .58, length * .5), bevel=.02, name="schild")
+    box(g, "plate", (w * 1.16, w * .5, length * .46), (0, w * .3, length * .52), bevel=.04, name="schale")
+    box(g, "plate", (w * .7, .08, length * .26), (0, w * .58, length * .5), bevel=.02, name="schild")
     for i in range(4):
         box(g, "steel", (w * 1.2, w * .86, .04), (0, 0, length * (.2 + i * .2)), bevel=.008, name="spant")
-    box(g, "warn", (w * 1.18, .14, .1), (0, -w * .33, length * .8), bevel=0, name="warnband")
+    box(g, "warn", (w * 1.18, .14, .1), (0, w * .33, length * .8), bevel=0, name="warnband")
     for s in (-1, 1):
-        tube(g, "rubber", [(s * w * .3, w * .5, .25), (s * w * .42, w * .62, length * .4), (s * w * .28, w * .5, length - .25)], .03)
+        tube(g, "rubber", [(s * w * .3, -w * .5, .25), (s * w * .42, -w * .62, length * .4), (s * w * .28, -w * .5, length - .25)], .03)
     if heavy:
-        box(g, "plate", (w * .5, .26, .3), (0, w * .55, length * .32), bevel=.03, name="kolbenlager")
+        box(g, "plate", (w * .5, .26, .3), (0, -w * .55, length * .32), bevel=.03, name="kolbenlager")
     return g
 
 
@@ -228,7 +238,7 @@ def leg(s):
     j = joint(f"hip_{s}", .36, .62); j.location = hip
     t = segment(f"thigh_{s}", THIGH, .55, True); aim(t, hip, knee)
     k = joint(f"knee_{s}", .32, .64); k.location = knee
-    sh = segment(f"shin_{s}", SHIN, .44, False); aim(sh, knee, ankle)
+    sh = segment(f"shin_{s}", SHIN, .44, False); aim(sh, knee, ankle, True)
     an = joint(f"ankle_{s}", .24, .52); an.location = ankle
     f = foot_part(); f.name = f"foot_{s}"; f.location = (s * HIP_X, 0, 0)
     # Hydraulik: vom Rumpf zum Unterschenkel
@@ -280,3 +290,77 @@ if "--render" in ARGS:
         sc.render.filepath = str(OUT / f"waechter-{name}.png")
         bpy.ops.render.render(write_still=True)
         print("BILD", sc.render.filepath)
+
+
+# ---------------------------------------------------------------- Spieldatei
+def smooth(a, b, x):
+    t = min(1, max(0, (x - a) / (b - a)))
+    return t * t * (3 - 2 * t)
+
+
+def game_mesh(src, name):
+    """Alle Netze und Kabel eines Gelenks zu einem Netz im Gelenk-Raum, mit UV und Eckfarben."""
+    dg = bpy.context.evaluated_depsgraph_get()
+    names = list(M)
+    bm = bmesh.new()
+    for o in bpy.data.objects[src].children:
+        if o.type not in ("MESH", "CURVE"):
+            continue
+        tmp = bpy.data.meshes.new_from_object(o.evaluated_get(dg))
+        tmp.transform(o.matrix_local)
+        n = len(bm.faces)
+        bm.from_mesh(tmp)
+        bm.faces.ensure_lookup_table()
+        for f in bm.faces[n:]:
+            f.material_index = names.index(o.material_slots[0].material.name)
+        bpy.data.meshes.remove(tmp)
+    bm.normal_update()
+    tree = BVHTree.FromBMesh(bm)
+    # Verdeckung je Punkt: fünf Strahlen in die Halbkugel, nahe Treffer dunkeln ab (Schmutz sammelt sich in Ecken)
+    occl = {}
+    for v in bm.verts:
+        nrm = v.normal
+        t1 = nrm.orthogonal().normalized(); t2 = nrm.cross(t1)
+        hit = 0
+        for d in (nrm, nrm + t1 * .9, nrm - t1 * .9, nrm + t2 * .9, nrm - t2 * .9):
+            r = tree.ray_cast(v.co + nrm * .012, d.normalized(), .4)
+            if r[0] is not None:
+                hit += 1 - r[3] / .4
+        occl[v.index] = hit / 5
+    uv = bm.loops.layers.uv.new("UVMap"); col = bm.loops.layers.float_color.new("Color")
+    for f in bm.faces:
+        n = f.normal
+        ax = max(range(3), key=lambda i: abs(n[i]))
+        a, b = [i for i in range(3) if i != ax]
+        # Schmale Fläche mit gewölbter Kante = Fase: dort ist der Lack ab
+        thin = not LOW and f.calc_area() / max(f.calc_perimeter(), 1e-6) < .022 and any(e.is_manifold and e.calc_face_angle_signed(0) > .25 for e in f.edges)
+        for l in f.loops:
+            co = l.vert.co
+            l[uv].uv = (co[a] * .5, co[b] * .5)
+            c = .62 * (.88 + .12 * noise.noise(co * .6))
+            if thin:
+                c += (1 - c) * smooth(-.15, .25, noise.noise(co * 2.3))
+            o = occl[l.vert.index]
+            rgb = Vector((c, c * (1 - .28 * o), c * (1 - .5 * o))) * (1 - .55 * o)
+            mud = {"foot": 1 - co.z / .5, "ankle": .55, "shin": .6 * smooth(SHIN * .55, SHIN, co.z)}.get(name, 0)
+            mud = max(0, min(1, mud)) * (.7 + .3 * noise.noise(co * 3))
+            rgb = rgb.lerp(Vector((.3, .25, .2)), mud)
+            l[col] = (*rgb, 1)
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    for k in names:
+        me.materials.append(M[k])
+    me.color_attributes.active_color = me.color_attributes["Color"]; me.color_attributes.render_color_index = 0
+    o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o)
+    return o
+
+
+if "--export" in ARGS:
+    target = ARGS[ARGS.index("--export") + 1]
+    keep = [game_mesh(src, name) for src, name in (("body", "body"), ("sensor", "sensor"), ("hip_-1", "hip"), ("thigh_-1", "thigh"), ("knee_-1", "knee"), ("shin_-1", "shin"), ("ankle_-1", "ankle"), ("foot_-1", "foot"))]
+    for o in list(bpy.data.objects):
+        if o not in keep:
+            bpy.data.objects.remove(o, do_unlink=True)
+    for o in keep:  # erst jetzt sind die Namen der Gelenk-Leerobjekte frei
+        o.name = o.data.name
+    bpy.ops.export_scene.gltf(filepath=target, export_format="GLB", export_yup=True, export_apply=False, export_vertex_color="ACTIVE", export_animations=False)
+    print("EXPORT", target, sum(len(o.data.loop_triangles) or len(o.data.polygons) for o in keep), "Flächen")

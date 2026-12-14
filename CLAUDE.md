@@ -9,6 +9,7 @@ Browser-Ego-Shooter „ECHOFALL“ (früherer Codename „GIG“; alte Namen `GI
 - Bilder/FPS: `node tests/shots.cjs <ordner> <präfix>` mit `ECHOFALL_URL`, `PW_PATH`, `ECHOFALL_VIEWS`, `ECHOFALL_EVAL`, `ECHOFALL_Q`, `ECHOFALL_SIZE`, `ECHOFALL_UNCAP`; Messwerte in `docs/LEISTUNG.md`
 - Rundgang-Video: `node tests/tour.cjs <ordner>`
 - Hauptmenü prüfen: `node tests/menu_check.cjs <ordner>` (alle Profile, `ECHOFALL_VIDEO=1` für ein Video). Kamera, Wächter-Strecke und Standort von Jonas stehen in `src/menu.ts`. Prüfbilder der Figur: `node tests/jonas_shots.cjs <ordner>`.
+- Wächter-Modell: `blender.exe --background --python tools/models/build_walker.py -- <ordner> --export <ordner>/roh.glb` (mit `--low` die sparsame Fassung), danach `npx gltf-transform meshopt roh.glb public/assets/actors/walker.glb`. `src/actors/walker.ts` holt die Teile nach Namen (body, sensor, hip, thigh, knee, shin, ankle, foot) und bewegt nur die Gruppe darum, weil das verdichtete Netz seine Entpack-Skalierung am Knoten trägt. Video des Schrittzyklus: `node tests/walker_cycle.cjs <ordner>`.
 - Schritte/Tropfen/Oberleitung: `python tools/audio/build_steps.py <ordner mit den OGA-Schritten>`; Untergrund und Dachkante in `src/audio/zones.ts`.
 - Blender 5.3.1 liegt portabel unter `C:\Programmieren\echofall-tools\blender\blender-5.3.1-windows-x64\blender.exe` (nicht im PATH).
 - Merge: Seit 14.12.2026 mergt Claude eigene PRs nach grüner lokaler Prüfung selbst (Merge-Commit), nie direkt nach `main` pushen.
