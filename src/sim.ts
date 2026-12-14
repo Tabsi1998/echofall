@@ -252,8 +252,8 @@ function damage(s, dt, active) {
   // Tempo des Spielers (geglättet) für die Streuung
   const v = Number.isFinite(p.px) ? Math.min(8, Math.hypot(p.x - p.px, p.z - p.pz) / Math.max(dt, 1e-3)) : 0
   p.v = (p.v || 0) + (v - (p.v || 0)) * Math.min(1, dt * 6); p.px = p.x; p.pz = p.z
-  // Tritt nur, wenn man ihm direkt vor die Füße läuft
-  if (active && Math.hypot(p.x - b.x, p.z - b.z) < FIGHT.kick && p.cool === 0) {p.cool = 1.6; hurt(s, p, FIGHT.kickDamage)}
+  // Tritt nur, wenn man ihm direkt vor die Füße läuft, und nicht durch Wand oder Stütze hindurch
+  if (active && Math.hypot(p.x - b.x, p.z - b.z) < FIGHT.kick && p.cool === 0 && clear(s, b.x, b.z, p.x, p.z)) {p.cool = 1.6; hurt(s, p, FIGHT.kickDamage)}
  }
 }
 const blockers = (s) => [...walls, ...props, ...(s.open ? [] : [[-10, -40, 4, .3]])]
