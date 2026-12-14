@@ -9,6 +9,7 @@ import {stationMaterials, buildStation} from './world/station'
 import {vegetation, forest} from './world/nature'
 import {rain, streaks, groundMist} from './world/atmo'
 import {dressing} from './world/dressing'
+import {lightning} from './world/lightning'
 import {LightPool} from './render/lights'
 import {human, Human} from './actors/human'
 import {walker} from './actors/walker'
@@ -17,7 +18,9 @@ import {places, visible, height} from './sim'
 
 let lib: Record<string, GLTF> = {}
 export async function load(report: (n: number, total: number) => void) {lib = await loadAll(report)}
-export const events = {step: [] as ((d: number) => void)[]}
+export const events = {step: [] as ((d: number) => void)[], flash: [] as ((strength: number) => void)[]}
+// Feste Kameraeinstellung (Hauptmenü): Standort, Blickziel, Brennweite
+export type Shot = {pos: [number, number, number], look: [number, number, number], fov?: number}
 
 export function scene() {
  heightFog()
@@ -74,7 +77,17 @@ export function scene() {
  ;(window as any).GIGINFO = () => ({profile: profileKey, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs?.length, trees})
  renderer.info.autoReset = false
  const eye = new THREE.Vector3()
- const frame = (s: any, id: string, yaw: number, pitch: number, t: number, walking: boolean, intro: number, run = false) => {
+ // Wetterleuchten hellt Himmel, Dunst und Gelände kurz auf
+ const storm = lightning(), calm = {zenith: skyColors.zenith.clone(), mid: skyColors.mid.clone(), horizon: skyColors.horizon.clone(), fog: skyColors.fog.clone()}, bolt = new THREE.Color(0xd4e0f6), playFov = camera.fov
+ scene.fog.color = skyColors.fog.clone()
+ const flash = (dt: number) => {
+  const f = storm.update(dt)
+  if (storm.struck) events.flash.forEach(fn => fn(storm.strength))
+  for (const k of ['zenith', 'mid', 'horizon'] as const) skyColors[k].copy(calm[k]).lerp(bolt, f * .85)
+  scene.fog!.color.copy(calm.fog).lerp(bolt, f * .18) // Dunst nur leicht: die Berge sollen als Silhouette vor dem hellen Himmel stehen
+  hemi.intensity = .8 + f * 1.6; moon.intensity = .95 + f * 2.6; scene.environmentIntensity = .55 + f * .9
+ }
+ const frame = (s: any, id: string, yaw: number, pitch: number, t: number, walking: boolean, intro: number, run = false, shot: Shot | null = null) => {
   const now = performance.now() / 1000, dt = Math.min(.1, now - last); last = now
   renderer.info.reset()
   shared.uTime.value = t
@@ -89,6 +102,10 @@ export function scene() {
   const shake = stepShake * .012 * Math.sin(t * 60)
   camera.rotation.set(pitch + shake, yaw + (walking ? Math.sin(bob * .5) * .004 : 0), shake * .5, 'YXZ')
   if (intro) introCam(intro)
+  if (shot) {camera.position.set(...shot.pos); camera.lookAt(...shot.look)}
+  const fov = shot?.fov || playFov
+  if (camera.fov !== fov) {camera.fov = fov; camera.updateProjectionMatrix()}
+  flash(dt)
   camera.updateMatrixWorld()
   // Maschine
   bot.update(dt, t, s.bot.x, s.bot.z, s.bot.h, s.freeze, s.bot.mode)
@@ -116,7 +133,7 @@ export function scene() {
   // Schattenkamera folgt dem Spieler in Rasterschritten (verhindert Flimmern)
   const sx = Math.round(camera.position.x / 2) * 2, sz = Math.round(camera.position.z / 2) * 2
   moon.target.position.set(sx, 0, sz); moon.position.set(sx - 24, 38, sz - 30)
-  arms?.update(dt, t, walking, run, p.energy, s.freeze, !intro, camera.aspect)
+  arms?.update(dt, t, walking, run, p.energy, s.freeze, !intro && !shot, camera.aspect)
   if ((window as any).GIGRAW) {renderer.setRenderTarget(null); renderer.render(scene, camera)} else pipe.render(dt)
  }
  function introCam(k: number) {
@@ -131,5 +148,5 @@ export function scene() {
    camera.lookAt(-6.6, 1.5, 4)
   }
  }
- return Object.assign(frame, {arms, setTalking(v: boolean) {if (elena && v !== talking) {talking = v; elena.talking = v}}, profile: profileKey})
+ return Object.assign(frame, {arms, setTalking(v: boolean) {if (elena && v !== talking) {talking = v; elena.talking = v}}, profile: profileKey, walkerPos: () => bot.position, strike: (k = 1) => storm.strike(k), holdFlash(v: number) {storm.fixed = v}})
 }

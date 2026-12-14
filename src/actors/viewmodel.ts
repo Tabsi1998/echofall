@@ -103,8 +103,8 @@ export function viewmodel(camera: THREE.Camera, src: GLTF) {
   holder, device, tune, rig,
   update(dt: number, t: number, walking: boolean, running: boolean, energy: number, freeze: number, visible: boolean, aspect: number) {
    holder.visible = visible
+   mixer.update(dt) // läuft auch verdeckt weiter, sonst zeigen die ersten Bilder nach dem Einblenden die Pose im Übergang
    if (!visible) return
-   mixer.update(dt)
    for (const h of hidden) h!.scale.setScalar(.0001)
    bobT += dt * (running ? 13 : walking ? 8.5 : 1.2)
    const amp = running ? .012 : walking ? .006 : .0015

@@ -2,6 +2,7 @@ import {Client} from '@colyseus/sdk'
 import {initial,spawn,move,tick,action,near,interact,target,goal,places,machine,endings} from './sim'
 import {scene,load,events as viewEvents} from './view'
 import {draw} from './map'
+import {menuScene} from './menu'
 import * as audio from './audio/engine'
 import * as ambience from './audio/ambience'
 import {normalize,next,BUSES,LABELS} from './audio/mix'
@@ -16,6 +17,17 @@ const stored=read(saveKey+'.options')
 const opt=stored&&typeof stored==='object'&&!Array.isArray(stored)?stored:{name:'',sense:2} // kaputte Einträge dürfen den Start nicht verhindern
 opt.volumes=normalize(opt);delete opt.audio;delete opt.voice
 $('name').value=opt.name
+// Die Welt lädt schon im Hauptmenü und läuft dort als Hintergrund. Schlägt das fehl, bleibt das Standbild und der Start versucht es erneut.
+const menu=menuScene()
+let booting=null,progress=''
+function boot(){
+ return booting||=(async()=>{
+  await load((n,total)=>{progress='Grayford   /   '+n+' von '+total;if(busy)$('error').textContent=progress})
+  view=scene();viewEvents.step.push(ambience.walkerStep);viewEvents.flash.push(k=>{if(active)ambience.thunder(k)}) // Blitze im Menü donnern nicht ins nächste Spiel
+  document.body.classList.add('live')
+ })().catch(e=>{booting=null;throw e})
+}
+boot().catch(e=>console.warn('Menü-Szene nicht verfügbar:',e))
 function saved(){const v=read(saveKey);return v?.s?.players?.solo&&Number.isFinite(v.yaw)?v:null}
 function refresh(){$('resume').hidden=!saved()}
 refresh()
@@ -78,9 +90,9 @@ function radio(who,line){
 }
 async function start(code,v=null){
  if(busy||active)return
- busy=true;$('error').textContent='Grayford wird geladen …'
+ busy=true;$('error').textContent=progress||'Grayford wird geladen …'
  try{
- audio.start(opt.volumes);audio.hush(false);const sounds=ambience.init();if(!view){await load((n,total)=>$('error').textContent='Grayford   /   '+n+' von '+total);view=scene();viewEvents.step.push(ambience.walkerStep)}
+ audio.start(opt.volumes);audio.hush(false);const sounds=ambience.init();await boot()
  await sounds // sonst gingen die ersten Klänge (Funk, Tor) verloren, wenn die Grafik schon im Cache liegt
  s=v?.s||initial();yaw=v?.yaw||0;pitch=v?.pitch||0;id='solo';disconnected=false
  if(code){
@@ -166,7 +178,8 @@ onblur=()=>{keys.clear();drag=false;save()}
 addEventListener('pagehide',save)
 onmousedown=e=>{if(active&&!intro&&!panel&&e.target.tagName==='CANVAS'){drag=true;e.target.requestPointerLock?.()?.catch(()=>{})}}
 onmouseup=()=>drag=false
-onmousemove=e=>{if(active&&!panel&&(drag||document.pointerLockElement)){yaw-=e.movementX*.001*opt.sense;pitch=Math.max(-1.3,Math.min(1.3,pitch-e.movementY*.001*opt.sense))}}
+onmousemove=e=>{if(!active)menu.point(e.clientX/innerWidth*2-1,e.clientY/innerHeight*2-1)
+ if(active&&!panel&&(drag||document.pointerLockElement)){yaw-=e.movementX*.001*opt.sense;pitch=Math.max(-1.3,Math.min(1.3,pitch-e.movementY*.001*opt.sense))}}
 const down=c=>Number(keys.has(c))
 function input(){
  const a=down('KeyD')-down('KeyA'),b=down('KeyS')-down('KeyW')
@@ -192,7 +205,11 @@ let last=0,lastIntro=0
 function animate(ms){
  requestAnimationFrame(animate)
  const dt=Math.min(.09,(ms-last)/1000);last=ms
- if(!active||!s.players[id])return
+ if(!active||!s?.players[id]){
+  // Hauptmenü: lebende Szene mit eigener Kamera
+  if(view&&!active&&!document.hidden){menu.step(dt);view(menu.s,menu.id,0,0,ms/1000,false,0,false,menu.shot(ms/1000,dt*2.5))}
+  return
+ }
  yaw+=dt*1.6*(down('ArrowLeft')-down('ArrowRight'))
  const p=s.players[id],i=input(),walking=!!(i.x||i.z)
  if(intro){
@@ -237,7 +254,7 @@ function animate(ms){
 requestAnimationFrame(animate)
 // Entwicklerhaken nur mit ?dev=1: feste Kamerapunkte für reproduzierbare Vergleichsbilder.
 if(new URLSearchParams(location.search).has('dev'))(window as any).GIGDEV={
- audio,ambience,
+ audio,ambience,menu,strike:k=>view?.strike(k),holdFlash:v=>view?.holdFlash(v),walkerPos:()=>view?.walkerPos(),
  cam(x,z,y,pi){const p=s?.players?.[id];if(!p)return;p.x=x;p.z=z;yaw=y;pitch=pi;closePanel();radEnd=0;$('radio').hidden=true;return true},
  info:()=>(window as any).GIGINFO?.(),
  state:()=>{const p=s?.players?.[id];return p&&{x:+p.x.toFixed(2),z:+p.z.toFixed(2),y:+p.y.toFixed(2),hp:p.hp,energy:p.energy,met:s.met,freeze:+s.freeze.toFixed(1),bot:s.bot.mode,botDist:+Math.hypot(p.x-s.bot.x,p.z-s.bot.z).toFixed(1),panel}},

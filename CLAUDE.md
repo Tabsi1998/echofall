@@ -8,6 +8,7 @@ Browser-Ego-Shooter „ECHOFALL“ (Name festgelegt 14.12.2026, im Code noch „
 - `npm ci`, `npm run build` (esbuild → `dist/`), `npm test` (node --test), `npm start` (Server 127.0.0.1:3100)
 - Bilder/FPS: `node tests/shots.cjs <ordner> <präfix>` mit `GIG_URL`, `PW_PATH`, `GIG_VIEWS`, `GIG_EVAL`, `GIG_Q`, `GIG_SIZE`, `GIG_UNCAP`; Messwerte in `docs/LEISTUNG.md`
 - Rundgang-Video: `node tests/tour.cjs <ordner>`
+- Hauptmenü prüfen: `node tests/menu_check.cjs <ordner>` (alle Profile, `GIG_VIDEO=1` für ein Video). Kamera und Wächter-Strecke des Menüs stehen in `src/menu.ts`.
 - Audio im Browser prüfen: `node tests/audio_check.cjs` (Server muss laufen); Rundgang mit Ton als Video: `node tests/audio_tour.cjs <ordner>`
 - Spielklänge neu schneiden: `python tools/audio/build_grayford.py <ordner mit Rohaufnahmen>` (Rohaufnahmen liegen außerhalb des Repos, auf Fabians PC in `C:\Programmieren\echofall-tools\audio-src`)
 - Dev-Hooks mit `?dev=1`: `GIGDEV.cam/bot/state/face`, `window.GIGSCENE`, `GIGRAW`
