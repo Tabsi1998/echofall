@@ -376,7 +376,7 @@ let duckOn=false
 function input(){
  const a=down('KeyD')-down('KeyA'),b=down('KeyS')-down('KeyW')
  if(down('Space')||down('ShiftLeft'))duckOn=false
- return {x:a*Math.cos(yaw)+b*Math.sin(yaw),z:b*Math.cos(yaw)-a*Math.sin(yaw),yaw,run:!!down('ShiftLeft'),jump:!!down('Space'),duck:opt.duck==='hold'?!!down('KeyC'):duckOn,lean:down('KeyX')-down('KeyZ')}
+ return {x:a*Math.cos(yaw)+b*Math.sin(yaw),z:b*Math.cos(yaw)-a*Math.sin(yaw),yaw,run:!!down('ShiftLeft'),jump:!!down('Space'),duck:opt.duck==='hold'?!!down('KeyC')&&!down('ShiftLeft')&&!down('Space'):duckOn,lean:down('KeyX')-down('KeyZ')}
 }
 setInterval(()=>{if(active&&room&&!disconnected)room.send('move',input())},50)
 function events(p){
