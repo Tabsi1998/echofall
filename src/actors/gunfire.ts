@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import {glow} from './walker'
 
 // Leuchtspur, Einschlagfunken, Staub und Lichtblitz am Einschlag. Nur Darstellung: ob und wo eine Kugel trifft, rechnet src/sim.ts.
+// Arten: hit (Spieler getroffen), air (ins Leere), cover, ground, plate (Panzerung des Wächters), weak (Schwachstelle: helle, bläuliche Funken)
 const SPEED = 120, LEN = 3.4, SPARKS = 240
 export function gunfire(scene: THREE.Scene, onImpact: (kind: string, at: THREE.Vector3) => void) {
  const hot = new THREE.Color().setRGB(10, 5, 1.6)
@@ -13,7 +14,7 @@ export function gunfire(scene: THREE.Scene, onImpact: (kind: string, at: THREE.V
   return {mesh, from: new THREE.Vector3(), dir: new THREE.Vector3(), dist: 0, run: 0, kind: '', done: true}
  })
  // Funken als Punktwolke, je Teilchen Geschwindigkeit und Restzeit
- const pos = new Float32Array(SPARKS * 3).fill(-999), col = new Float32Array(SPARKS * 3), vel = new Float32Array(SPARKS * 3), life = new Float32Array(SPARKS), max = new Float32Array(SPARKS)
+ const pos = new Float32Array(SPARKS * 3).fill(-999), col = new Float32Array(SPARKS * 3), vel = new Float32Array(SPARKS * 3), life = new Float32Array(SPARKS), max = new Float32Array(SPARKS), tint = new Float32Array(SPARKS * 3)
  const cloud = new THREE.BufferGeometry()
  cloud.setAttribute('position', new THREE.BufferAttribute(pos, 3)); cloud.setAttribute('color', new THREE.BufferAttribute(col, 3))
  const points = new THREE.Points(cloud, new THREE.PointsMaterial({size: .15, map: glow(), vertexColors: true, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true}))
@@ -22,23 +23,31 @@ export function gunfire(scene: THREE.Scene, onImpact: (kind: string, at: THREE.V
  const seg = new THREE.Line3(), closest = new THREE.Vector3()
  // Blitz und Staubwolke am Einschlag
  const flashes = Array.from({length: 4}, () => {const s = new THREE.Sprite(new THREE.SpriteMaterial({map: glow(), color: hot, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true})); s.visible = false; scene.add(s); return {s, t: 0}})
- const dusts = Array.from({length: 4}, () => {const s = new THREE.Sprite(new THREE.SpriteMaterial({map: glow(), color: 0x8a8278, depthWrite: false, transparent: true, opacity: 0})); s.visible = false; scene.add(s); return {s, t: 0}})
+ const dusts = Array.from({length: 10}, () => {const s = new THREE.Sprite(new THREE.SpriteMaterial({map: glow(), color: 0x8a8278, depthWrite: false, transparent: true, opacity: 0})); s.visible = false; scene.add(s); return {s, t: 0, life: .7, rise: .35, size: 1.4, dense: .45}})
  let fi = 0, di = 0
  function burst(at: THREE.Vector3, back: THREE.Vector3, kind: string) {
-  const n = kind === 'cover' ? 22 : 12
+  const n = kind === 'weak' ? 46 : kind === 'cover' || kind === 'plate' ? 22 : 12
   for (let k = 0; k < n; k++) {
    const i = next; next = (next + 1) % SPARKS
+   tint.set(kind === 'weak' && k % 3 ? [5, 8, 12] : [10, 4.2, 1.1], i * 3)
    // Zurück zum Schützen und nach oben gestreut, auf dem Boden flacher
    const v = new THREE.Vector3(back.x + (Math.random() - .5) * 1.6, Math.random() * (kind === 'cover' ? 1.1 : 1.6) + .2, back.z + (Math.random() - .5) * 1.6).normalize().multiplyScalar(2.5 + Math.random() * 5)
    pos.set([at.x, at.y, at.z], i * 3); vel.set([v.x, v.y, v.z], i * 3)
-   life[i] = max[i] = .18 + Math.random() * .45
+   life[i] = max[i] = (.18 + Math.random() * .45) * (kind === 'weak' ? 1.6 : 1)
   }
   const f = flashes[fi]; fi = (fi + 1) % flashes.length
-  f.s.position.copy(at); f.s.scale.setScalar(kind === 'cover' ? 1.2 : .7); f.t = .06; f.s.visible = true
+  f.s.position.copy(at); f.s.scale.setScalar(kind === 'weak' ? 2 : kind === 'cover' || kind === 'plate' ? 1.2 : .7); f.t = kind === 'weak' ? .09 : .06; f.s.visible = true
   const d = dusts[di]; di = (di + 1) % dusts.length
-  d.s.position.copy(at).addScaledVector(back, .2); d.t = .7; d.s.visible = true; d.s.material.color.set(kind === 'cover' ? 0x6f6b66 : 0x8a8278)
+  Object.assign(d, {t: .7, life: .7, rise: .35, size: 1.4, dense: .45})
+  d.s.position.copy(at).addScaledVector(back, .2); d.s.visible = true; d.s.material.color.set(kind === 'ground' ? 0x8a8278 : 0x6f6b66)
  }
  return {
+  // Rauch aus einer beschädigten Maschine: dunkle Wolke, die langsam aufsteigt
+  smoke(at: THREE.Vector3) {
+   const d = dusts[di]; di = (di + 1) % dusts.length
+   Object.assign(d, {t: 2.2, life: 2.2, rise: .9, size: 2.6, dense: .34})
+   d.s.position.copy(at); d.s.position.x += (Math.random() - .5) * .3; d.s.position.z += (Math.random() - .5) * .3; d.s.visible = true; d.s.material.color.set(0x23211f)
+  },
   // Kugel abfeuern: von der Mündung zum Einschlagpunkt aus der Simulation
   shoot(from: THREE.Vector3, to: THREE.Vector3, kind: string) {
    const tr = tracers.find(x => x.done) || tracers[0]
@@ -57,7 +66,7 @@ export function gunfire(scene: THREE.Scene, onImpact: (kind: string, at: THREE.V
     const near = seg.closestPointToPoint(eye, true, closest).distanceTo(eye);(tr.mesh.material as THREE.MeshBasicMaterial).opacity = Math.min(1, Math.max(.06, (near - .6) / 4))
     if (before < tr.dist && tr.run >= tr.dist) {
      const at = tr.mesh.position.clone()
-     if (tr.kind !== 'hit') burst(at, tr.dir.clone().negate(), tr.kind)
+     if (tr.kind !== 'hit' && tr.kind !== 'air') burst(at, tr.dir.clone().negate(), tr.kind)
      onImpact(tr.kind, at)
     }
     if (tail >= tr.dist) {tr.done = true; tr.mesh.visible = false}
@@ -68,7 +77,7 @@ export function gunfire(scene: THREE.Scene, onImpact: (kind: string, at: THREE.V
     vel[i * 3 + 1] -= 9.8 * dt
     for (let a = 0; a < 3; a++) pos[i * 3 + a] += vel[i * 3 + a] * dt
     const k = Math.max(0, life[i] / max[i]) ** 1.5
-    col.set([10 * k, 4.2 * k, 1.1 * k], i * 3)
+    col.set([tint[i * 3] * k, tint[i * 3 + 1] * k, tint[i * 3 + 2] * k], i * 3)
     if (life[i] <= 0) {pos[i * 3 + 1] = -999; col.fill(0, i * 3, i * 3 + 3)}
    }
    cloud.attributes.position.needsUpdate = cloud.attributes.color.needsUpdate = true
@@ -76,8 +85,8 @@ export function gunfire(scene: THREE.Scene, onImpact: (kind: string, at: THREE.V
    for (const d of dusts) {
     if (!d.s.visible) continue
     d.t -= dt
-    const u = 1 - d.t / .7
-    d.s.scale.setScalar(.3 + u * 1.4); d.s.position.y += dt * .35; d.s.material.opacity = .45 * (1 - u) ** 1.5
+    const u = 1 - d.t / d.life
+    d.s.scale.setScalar(.3 + u * d.size); d.s.position.y += dt * d.rise; d.s.material.opacity = d.dense * Math.min(1, u * 8) * (1 - u) ** 1.5
     if (d.t <= 0) d.s.visible = false
    }
   },

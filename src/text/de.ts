@@ -8,6 +8,7 @@ export default {
  "action.gate.locked": "Zugang fehlt · Elena fragen",
  "action.grid": "Schaltwarte bedienen",
  "action.grid.locked": "Depotzelle fehlt",
+ "action.ammo": "Munition nehmen",
  "action.note": "Zugprotokoll lesen",
  "action.spare": "Reservezelle bergen",
  "action.tape": "Tonband abspielen",
@@ -44,6 +45,7 @@ export default {
  "ending.water.title": "Land unter den Füßen",
 
  "found.bag": "Ein Medipack mehr. H heilt dich unterwegs.",
+ "found.ammo": "8 Patronen mehr. Jeder Schuss ist laut – er kommt nachsehen.",
  "found.journal": "J   /   Im Journal nachlesen",
  "found.tag": "FUNDSTÜCK",
 
@@ -64,6 +66,10 @@ export default {
  "grid.water": "Pumpen · Die Schule retten",
 
  "hud.ahead": "◆  VORAUS",
+ "hud.ammo": "{mag}  /  {rounds}     ·     PISTOLE",
+ "hud.blind": "Sensor geblendet   ·   {s} s",
+ "hud.down": "Wächter außer Betrieb   ·   Neustart in {s} s",
+ "hud.echo": "ECHO     ·     2  /  Pistole",
  "hud.ask": "1 – {n}   /   Antworten     ·     E   /   Erste",
  "hud.energy": "ECHO   {n}",
  "hud.hold": "E halten   /   {what}",
@@ -76,10 +82,11 @@ export default {
  "hud.menu": "Esc · Menü",
  "hud.mode.coop": "KOOP   /   {room}",
  "hud.mode.solo": "01   /   GRAYFORD",
- "hud.move": "WASD   /   Bewegen     ·     Klick   /   Umsehen",
+ "hud.move": "WASD   /   Bewegen     ·     Klick   /   Umsehen     ·     2   /   Pistole",
  "hud.people": "{n} / 8 IM RAUM",
  "hud.pulse": "Q   /   Impuls",
  "hud.range": "{name}   /   {m} m",
+ "hud.reloading": "LÄDT NACH …",
  "hud.right": "RECHTS  ▶   {deg}°",
  "hud.solo": "SOLO",
  "hud.use": "E   /   {what}",
@@ -117,12 +124,16 @@ export default {
  "line.marcus.ask_elena": "Elena hat den Zugang. Du findest sie südlich vom Depot.",
  "line.marcus.coop_start": "Das war Emmas Stimme. Elena wartet unter der Laterne.",
  "line.marcus.cover": "Er hat dich im Visier! Wird sein Sensor rot, geh hinter einen Waggon oder eine Wand. Aus der Nähe legt ihn Q lahm.",
+ "line.marcus.bot_back": "Er fährt wieder hoch. MORPHEUS lässt keinen liegen. Weg da!",
+ "line.marcus.bot_down": "Er ist außer Betrieb. Das hält etwa eine Minute, dann startet MORPHEUS ihn neu. Nutz die Zeit.",
+ "line.marcus.gun_hint": "Die Panzerung hält deine Kugeln aus. Ziel auf den Sensorkopf, auf die Beingelenke oder von hinten auf den Kühler. Und denk dran: Jeder Schuss verrät, wo du stehst.",
  "line.marcus.find_elena": "Elena hat Emma zuletzt gesehen. Geh zu ihr und drück E.",
  "line.marcus.logbook": "Laut Fahrtenbuch stieg Emma an der Schule aus. Ihr Gepäck fuhr weiter.",
  "line.marcus.power_first": "Schalte zuerst den Strom an der Schaltwarte im Nordosten ein.",
  "line.marcus.tape_hint": "Da drin ist ein altes Tonband. Rechts hinten. Nimm es mit, wenn du kannst.",
  "line.marcus.tower": "Der Mast im Südosten ist online. Sende das Signal.",
  "line.system.no_energy": "Impuls braucht 50 Energie.",
+ "line.system.no_ammo": "Keine Munition mehr.",
  "line.system.out_of_range": "Maschine außerhalb der Reichweite von 12 Metern.",
 
  "load.progress": "Grayford   /   {n} von {total}",
@@ -148,7 +159,7 @@ export default {
  "net.offline": "LAN OFFLINE",
  "net.online": "● LAN ONLINE",
 
- "pause.help": "WASD laufen · Umschalt sprinten · Leertaste springen · Maus oder Pfeile umsehen · E interagieren (Tor, Zellen, Schaltwarte und Mast: E halten) · 1–3 antworten · Q Impuls · H heilen · M Karte · J Journal",
+ "pause.help": "WASD laufen · Umschalt sprinten · Leertaste springen · Maus oder Pfeile umsehen · E interagieren (Tor, Zellen, Schaltwarte und Mast: E halten) · 1–3 antworten · Q Impuls · H heilen · M Karte · J Journal\n\n2 Pistole · 1 ECHO-Gerät · Linksklick oder F schießen · Rechtsklick zielen · R nachladen",
  "pause.leave": "Raum verlassen",
  "pause.quit": "Speichern und beenden",
  "pause.resume": "Weiterspielen",
@@ -157,6 +168,7 @@ export default {
 
  "percent": "{v} %",
 
+ "place.ammo": "Munitionsschachtel",
  "place.bag": "Sanitätstasche",
  "place.cell": "Depotzelle",
  "place.elena": "Elena Voss",

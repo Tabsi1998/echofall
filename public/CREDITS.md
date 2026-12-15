@@ -80,6 +80,8 @@ MIT-Lizenztext Rocketbox: siehe `assets-src/rocketbox/LICENSE.md` (wird bei Ausl
 
 ## Kampfklänge
 
+Eigene Arbeit, rechnerisch erzeugt mit `tools/audio/build_gun.py` (keine fremden Aufnahmen oder Samples): `gun_shot_1`–`3`, `gun_empty`, `gun_reload`, `gun_draw`, `bot_plate_1`–`2`, `bot_weak_1`–`2`, `bot_down`, `bot_boot`.
+
 Eigene Arbeit, rechnerisch erzeugt mit `tools/audio/build_combat.py` (keine fremden Aufnahmen oder Samples): `walker_shot_1`–`3`, `walker_charge`, `bullet_impact_1`–`3`, `bullet_ground_1`–`2`, `bullet_pass_1`–`2`.
 
 ## Musik und Menü-Töne

@@ -45,4 +45,5 @@ export const FOUND: Record<string, {title: string, text: string, journal: boolea
  note: {title: 'place.note', text: 'journal.note', journal: true},
  tape: {title: 'place.tape', text: 'journal.tape', journal: true},
  bag: {title: 'place.bag', text: 'found.bag', journal: false},
+ ammo: {title: 'place.ammo', text: 'found.ammo', journal: false},
 }

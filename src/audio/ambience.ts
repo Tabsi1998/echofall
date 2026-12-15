@@ -14,6 +14,9 @@ const ONE: Record<string, string[]> = {
  // Live-Interaktionen (tools/audio/build_interact.py): Halten, Zelle, Schaltwarte, Mast, Fundstück
  'int.hold': ['int_hold'], 'int.latch': ['int_latch'], 'int.switch': ['int_switch'], 'int.transmit': ['int_transmit'], 'int.pickup': ['int_pickup'],
  'walker.shot': ['walker_shot_1', 'walker_shot_2', 'walker_shot_3'], 'walker.charge': ['walker_charge'],
+ // Pistole und Treffer am Wächter (tools/audio/build_gun.py)
+ 'gun.shot': ['gun_shot_1', 'gun_shot_2', 'gun_shot_3'], 'gun.empty': ['gun_empty'], 'gun.reload': ['gun_reload'], 'gun.draw': ['gun_draw'],
+ 'bot.plate': ['bot_plate_1', 'bot_plate_2'], 'bot.weak': ['bot_weak_1', 'bot_weak_2'], 'bot.down': ['bot_down'], 'bot.boot': ['bot_boot'],
  'bullet.cover': ['bullet_impact_1', 'bullet_impact_2', 'bullet_impact_3'], 'bullet.ground': ['bullet_ground_1', 'bullet_ground_2'], 'bullet.pass': ['bullet_pass_1', 'bullet_pass_2'],
 }
 const LOOPS = {open: 'amb_rain_open', roof: 'amb_rain_roof', inside: 'amb_rain_inside', wind: 'amb_wind', wire: 'amb_wire'} as const
@@ -87,6 +90,9 @@ export function fight(kind: string, d: number) {
  else if (kind === 'shot') audio.play('walker.shot', {gain: (.25 + .75 * near(80)) * room, vary: .06, delay})
  else if (kind === 'cover' || kind === 'ground') {const g = near(28) ** 1.5 * room; if (g > .01) audio.play('bullet.' + kind, {gain: 1.4 * g, vary: .12, delay})}
  else if (kind === 'pass') audio.play('bullet.pass', {gain: 1 - .6 * Math.min(1, d / 3.5), vary: .1})
+ else if (kind === 'gun') audio.play('gun.shot', {gain: (.2 + .7 * near(70)) * room, vary: .06, delay})
+ else if (kind === 'plate' || kind === 'weak') {const g = near(60) ** 1.2 * room; if (g > .01) audio.play('bot.' + kind, {gain: 1.5 * g, vary: .1, delay})}
+ else if (kind === 'down' || kind === 'boot') audio.play('bot.' + kind, {gain: (.25 + .75 * near(60)) * room, vary: 0, delay})
 }
 // Kulisse und Wächter-Schritte abschalten, bis die Seite neu geladen wird. Für Messungen der Engine, die Stille brauchen.
 export function stop() {

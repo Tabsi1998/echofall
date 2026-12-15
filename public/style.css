@@ -71,3 +71,12 @@ u{text-decoration:none}main p{white-space:pre-line}
 @media(max-width:720px),(max-height:540px){#ask{bottom:20vh;width:92vw}#found{top:14vh;width:60vw}}
 /* Treffer: roter Rand auf der Seite des Schützen, Stärke --hurt setzt client.ts je Bild */
 #hud::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 75% 110% at var(--hx,50%) 50%,transparent 42%,#d3261aa8 100%);opacity:var(--hurt,0)}
+/* Pistole (#17): Trefferzeichen am Fadenkreuz (gold = Schwachstelle, grau = Panzerung), Munitionsanzeige, Zielen blendet das Kreuz aus */
+#hitmark{position:absolute;top:50%;left:50%;width:28px;height:28px;color:var(--gold);transform:translate(-50%,-50%) rotate(45deg);animation:mark .28s ease-out both}
+#hitmark::before,#hitmark::after{content:"";position:absolute;background:currentColor;box-shadow:0 0 6px currentColor}
+#hitmark::before{left:0;right:0;top:calc(50% - 1px);height:2px;-webkit-mask:linear-gradient(90deg,#000 30%,transparent 30% 70%,#000 70%);mask:linear-gradient(90deg,#000 30%,transparent 30% 70%,#000 70%)}
+#hitmark::after{top:0;bottom:0;left:calc(50% - 1px);width:2px;-webkit-mask:linear-gradient(0deg,#000 30%,transparent 30% 70%,#000 70%);mask:linear-gradient(0deg,#000 30%,transparent 30% 70%,#000 70%)}
+#hitmark.plate{color:#aeb9bf;width:18px;height:18px}
+@keyframes mark{from{opacity:1;transform:translate(-50%,-50%) rotate(45deg) scale(1.5)}to{opacity:0;transform:translate(-50%,-50%) rotate(45deg) scale(1)}}
+#ammo{display:block;font-size:15px;color:var(--gold);margin-bottom:5px}#ammo.low{color:#ff7a5a}
+center{transition:opacity .12s}#hud.ads center{opacity:0!important}
