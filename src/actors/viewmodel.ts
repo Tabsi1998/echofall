@@ -152,12 +152,12 @@ export function viewmodel(camera: THREE.Camera, src: GLTF) {
   get ads() {return adsV},
   // reach (0…1): gehaltene Aktion – Hand und Gerät strecken sich zum Objekt, das Display zeigt das Koppeln
   // g: Pistole in der Hand, Zielen, Nachladen (Anteil, der noch fehlt: 1 → 0), turn = Drehung der Kamera in rad/s (Waffe zieht nach)
-  update(dt: number, t: number, walking: boolean, running: boolean, energy: number, freeze: number, visible: boolean, aspect: number, reach = 0, g: {gun?: boolean, ads?: boolean, reload?: number, turn?: number[]} = {}) {
+  update(dt: number, t: number, walking: boolean, running: boolean, energy: number, freeze: number, visible: boolean, aspect: number, reach = 0, g: {gun?: boolean, ads?: boolean, reload?: number, turn?: number[], away?: number} = {}) {
    holder.visible = visible
    mixer.update(dt) // läuft auch verdeckt weiter, sonst zeigen die ersten Bilder nach dem Einblenden die Pose im Übergang
    // Wechsel Gerät <-> Pistole: die Hand taucht nach unten weg, unten wird getauscht
    swap = Math.max(0, Math.min(1, swap + (g.gun ? 1 : -1) * dt / .32))
-   const armed = swap > .5, dip = Math.sin(swap * Math.PI)
+   const armed = swap > .5, dip = Math.min(1.3, Math.sin(swap * Math.PI) + (g.away || 0) * 1.3) // away: Hände sind weg (Hochziehen)
    device.visible = !armed; gun.visible = armed
    gk = Math.max(0, gk - dt * 7); slideT = Math.max(0, slideT - dt * 13); flashT -= dt
    flash.visible = tongue.visible = flashT > 0; light.intensity = flashT > 0 ? 5 : 0

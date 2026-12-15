@@ -16,7 +16,7 @@ import {walker} from './actors/walker'
 import {gunfire} from './actors/gunfire'
 import {jonas} from './actors/jonas'
 import {viewmodel} from './actors/viewmodel'
-import {places, visible, height, GUN} from './sim'
+import {places, visible, height, GUN, STANCE, leanOffset} from './sim'
 
 let lib: Record<string, GLTF> = {}
 export async function load(report: (n: number, total: number) => void) {lib = await loadAll(report)}
@@ -78,6 +78,8 @@ export function scene() {
  const fire = gunfire(scene, (kind, at) => events.fight.forEach(f => f(kind, camera.position.distanceTo(at))))
  let lastShot = 0, lastWarn = 0, lastHp = 100, joltX = 0, joltY = 0, lastFired = 0, lastBoots = 0, wasDown = false, smokeIn = 0, lastYaw = 0, lastPitch = 0
  const muzzle = new THREE.Vector3()
+ // Haltung (#16): Augenhöhe, seitlicher Versatz und Neigung beim Lehnen, Einfedern beim Landen
+ let eyeH = STANCE.eye, leanX = 0, leanZ = 0, roll = 0, land = 0, wasAir = false, fallV = 0, prevY = 0
  const impact = new THREE.Vector3(), seg = new THREE.Line3(), near = new THREE.Vector3()
  const arms = lib.daniel ? viewmodel(camera, lib.daniel) : null
  const others = new Map<string, Human>()
@@ -112,7 +114,15 @@ export function scene() {
   // Kamera: Augenhöhe über dem Boden, leichtes Wippen beim Gehen
   bob += dt * (walking ? (run ? 11 : 7.5) : 0)
   const ground = Number.isFinite(p.y) ? p.y : height(p.x, p.z) // eigene Höhe: im Sprung und im Fall über dem Boden
-  const target = new THREE.Vector3(p.x, ground + 1.64 + (walking ? Math.abs(Math.sin(bob)) * .035 - .017 : 0), p.z)
+  eyeH += ((p.duck ? STANCE.duckEye : STANCE.eye) - eyeH) * Math.min(1, dt * 9)
+  const [lx, lz] = shot || intro ? [0, 0] : leanOffset(s, p), k = Math.min(1, dt * 9)
+  leanX += (lx - leanX) * k; leanZ += (lz - leanZ) * k; roll += (-(p.lean || 0) * (lx || lz ? .09 : .03) - roll) * k
+  // Landen: je tiefer der Fall, desto stärker federt der Blick ein
+  const air = ground > height(p.x, p.z) + .05
+  if (air) fallV = (ground - prevY) / Math.max(dt, 1e-3); else if (wasAir && !p.climb) land = Math.min(.16, Math.max(0, -fallV) * .03)
+  wasAir = air; prevY = ground; land *= Math.exp(-dt * 6)
+  const climb = p.climb ? Math.sin(Math.min(1, p.climb.t) * Math.PI) : 0 // Hochziehen: Blick nickt zur Kante, Hände sind beschäftigt
+  const target = new THREE.Vector3(p.x + leanX, ground + eyeH - land + (walking ? (Math.abs(Math.sin(bob)) * .035 - .017) * (p.duck ? .5 : 1) : 0), p.z + leanZ)
   if (eye.distanceToSquared(target) > 4 || eye.lengthSq() === 0) eye.copy(target); else eye.lerp(target, Math.min(1, dt * 18))
   camera.position.copy(eye)
   stepShake = Math.max(0, stepShake - dt * 3)
@@ -120,7 +130,7 @@ export function scene() {
   // Treffer: kurzer Ruck nach oben und zur Seite
   if (p.hp < lastHp && !shot && !intro) {joltX = .035 + Math.random() * .02; joltY = (Math.random() - .5) * .05}
   lastHp = p.hp; joltX *= Math.exp(-dt * 11); joltY *= Math.exp(-dt * 11)
-  camera.rotation.set(pitch + shake + joltX, yaw + (walking ? Math.sin(bob * .5) * .004 : 0) + joltY, shake * .5, 'YXZ')
+  camera.rotation.set(pitch + shake + joltX - climb * .16 - land * .25, yaw + (walking ? Math.sin(bob * .5) * .004 : 0) + joltY, shake * .5 + roll + climb * .05, 'YXZ')
   if (intro) introCam(intro)
   if (shot) {camera.position.set(...shot.pos); camera.lookAt(...shot.look)}
   const fov = shot?.fov || playFov - (arms?.ads || 0) * 20 // über Kimme und Korn rückt das Bild heran
@@ -197,7 +207,7 @@ export function scene() {
   const sx = Math.round(camera.position.x / 2) * 2, sz = Math.round(camera.position.z / 2) * 2
   moon.target.position.set(sx, 0, sz); moon.position.set(sx - 24, 38, sz - 30)
   const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
-  arms?.update(dt, t, walking, run, p.energy, s.freeze, !intro && !shot, camera.aspect, act.reach, {gun: act.gun, ads: act.ads, reload: p.reload > 0 ? p.reload / GUN.reload : 0, turn: [wrap(yaw - lastYaw) / Math.max(dt, 1e-3), (pitch - lastPitch) / Math.max(dt, 1e-3)]})
+  arms?.update(dt, t, walking, run, p.energy, s.freeze, !intro && !shot, camera.aspect, act.reach, {gun: act.gun, ads: act.ads, reload: p.reload > 0 ? p.reload / GUN.reload : 0, away: climb, turn: [wrap(yaw - lastYaw) / Math.max(dt, 1e-3), (pitch - lastPitch) / Math.max(dt, 1e-3)]})
   lastYaw = yaw; lastPitch = pitch
   if ((window as any).ECHORAW || (window as any).GIGRAW) {renderer.setRenderTarget(null); renderer.render(scene, camera)} else pipe.render(dt)
  }

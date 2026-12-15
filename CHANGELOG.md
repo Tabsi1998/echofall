@@ -9,6 +9,11 @@
 - Weiße Welt bei langsamer Leitung: Das Spiel wartet jetzt, bis alle Texturen geladen sind, und zeigt den Fortschritt.
 
 ### Neu
+- Bewegung (#16): Ducken mit C (umschalten oder halten, einstellbar): man geht langsam und leise, der Wächter sieht einen erst ab 12 m statt 17 m und hört einen erst ab 3 m statt 6 m, Bänke decken, die Pistole streut weniger. Wer rennt, ist dagegen auf 9 m zu hören.
+- Lehnen mit Y (links) und X (rechts): Blick und Mündung rücken bis 45 cm zur Seite, der Körper bleibt in Deckung – so schießt man an Stützen und Wagenecken vorbei. In Wände lehnt man nicht hinein.
+- Hochziehen: Leertaste an der Bahnsteigkante zieht einen aus dem Gleisbett hoch (0,6 s, Blick nickt zur Kante, die Hände sind kurz weg) statt des Hopsers. Auf freier Fläche springt man wie bisher.
+- Landen federt den Blick ein, je tiefer der Fall.
+- Logiktests in `tests/move.test.mjs`, Prüfung mit echten Tasten: `tests/move_check.cjs`.
 - Erste Waffe (#17): Jonas hat eine Pistole. Taste 2 (oder Mausrad) zieht sie, 1 holt das ECHO-Gerät zurück. Linksklick oder F schießt, Rechtsklick zielt über Kimme und Korn (Bild rückt heran, Maus wird feiner), R lädt nach. 8 Patronen im Magazin, 16 in Reserve, eine Schachtel mit 8 liegt auf der Werkbank im Depot. Rückstoß in Hand und Blick, Verschluss läuft zurück, Mündungsfeuer leuchtet Hand und Umgebung kurz an, Leuchtspur, Einschlag mit Funken. Leeres Magazin klickt und lädt von selbst nach. Mit dem Gerät in der Hand löst der Linksklick den Impuls aus.
 - Trefferzonen am Wächter (#18): Die Panzerung lässt Kugeln mit Querschläger abprallen (fast kein Schaden). Der Sensorkopf blendet ihn für 3 s (er sieht und schießt nicht, das Licht flackert), ein Beingelenk lässt ihn 6 s hinken, das leuchtende Kühlergitter am Rücken trifft am härtesten. Bei Treffern an Schwachstellen taumelt er, helle Funken sprühen, ein Trefferzeichen erscheint am Fadenkreuz (gold = Schwachstelle, grau = Panzerung). Ist die Panzerung aufgebraucht, fährt er herunter, sackt in die Knie und raucht; nach 60 s startet MORPHEUS ihn mit halber Panzerung neu. Marcus meldet beides per Funk.
 - Jeder Schuss ist laut: Im Umkreis von 34 m kommt der Wächter nachsehen.
