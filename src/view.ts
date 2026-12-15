@@ -78,7 +78,7 @@ export function scene() {
  bot.onStep.push(p => {const d = camera.position.distanceTo(p); events.step.forEach(f => f(d)); stepShake = Math.max(stepShake, Math.max(0, 1 - d / 22))})
  const scan = scanView(scene)
  const fire = gunfire(scene, (kind, at) => events.fight.forEach(f => f(kind, camera.position.distanceTo(at))))
- let lastShot = 0, lastWarn = 0, lastHp = 100, joltX = 0, joltY = 0, lastFired = 0, lastBoots = 0, wasDown = false, smokeIn = 0, lastYaw = 0, lastPitch = 0
+ let lastShot = 0, lastWarn = 0, lastHp = 100, joltX = 0, joltY = 0, lastFired = 0, lastBoots = 0, wasDown = false, lastMode = '', smokeIn = 0, lastYaw = 0, lastPitch = 0
  const muzzle = new THREE.Vector3()
  // Haltung (#16): Augenhöhe, seitlicher Versatz und Neigung beim Lehnen, Einfedern beim Landen
  let eyeH = STANCE.eye, leanX = 0, leanZ = 0, roll = 0, land = 0, wasAir = false, fallV = 0, prevY = 0
@@ -173,6 +173,12 @@ export function scene() {
   const isDown = b.mode === 'down'
   if (isDown && !wasDown) events.fight.forEach(f => f('down', camera.position.distanceTo(bot.position)))
   if ((b.boots || 0) > lastBoots) events.fight.forEach(f => f('boot', camera.position.distanceTo(bot.position)))
+  // Zustandswechsel hörbar machen (#15); beim ersten Bild (Spielstand geladen) nichts
+  if (lastMode && b.mode !== lastMode) {
+   const k = b.mode === 'hunt' ? 'alert' : b.mode === 'search' && lastMode === 'patrol' ? 'search' : b.mode === 'patrol' && lastMode === 'search' ? 'calm' : ''
+   if (k) events.fight.forEach(f => f(k, camera.position.distanceTo(bot.position)))
+  }
+  lastMode = b.mode
   wasDown = isDown; lastBoots = b.boots || 0
   if ((isDown || b.hp < 45) && (smokeIn -= dt) <= 0) {smokeIn = isDown ? .28 : .55; fire.smoke(bot.vent())}
   fire.update(dt, camera.position)

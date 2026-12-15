@@ -9,6 +9,10 @@
 - Weiße Welt bei langsamer Leitung: Das Spiel wartet jetzt, bis alle Texturen geladen sind, und zeigt den Fortschritt.
 
 ### Neu
+- Spieler-Geräusche (#26): Nach dem Rennen hört man den eigenen Atem, er beruhigt sich in einigen Sekunden. Kleidung raschelt beim Ducken, Aufstehen, Lehnen und Loslaufen. Landen hat einen eigenen Aufsetzer, lauter nach tieferem Fall.
+- Waffenklang (#19): Der Schuss hat einen Nachhall je Umgebung – im Freien kommt der Widerhall spät von den Bergen, unter dem Bahnsteigdach flattert er kurz und hart, im Depot ist er dicht und dumpf. Die Hülse fällt hörbar auf Pflaster, Holz oder (leiser) Schotter.
+- Wächter-Klang (#15): Jeder Schritt entlastet hörbar die Hydraulik, Scheinwerfer und Aggregat summen aus der Nähe (in der Jagd lauter). Zustandswechsel haben eigene Töne: Signalhorn bei erfasstem Ziel, drei fragende Töne beim Suchen, zwei fallende bei Entwarnung.
+- Alle 18 Klänge selbst erzeugt (`tools/audio/build_foley.py`); Prüfung der Auslösung: `tests/sound_check.cjs`.
 - ECHO-Scan (#25): Taste T (oder Scan-Modus am Gerät und Linksklick) schickt eine Welle los. Ist der Wächter näher als 45 m, zeigt das Gerät ihn 8 Sekunden lang auch durch Wände: Marken auf Sensor, Kühler und Gelenken, eine Marke über dem Rumpf und sein Sichtkegel als Fächer am Boden. Kostet 20 Energie, 1,5 s Abklingzeit.
 - Preis des Scans: Näher als 28 m bemerkt der Wächter das Signal und sieht am Ort des Senders nach.
 - Impuls und Scan teilen sich den Akku. Der Modus steht auf dem Gerät (IMPULS / SCAN); Taste 1 mit dem Gerät in der Hand oder das Mausrad (Impuls → Scan → Pistole) wechseln ihn.
