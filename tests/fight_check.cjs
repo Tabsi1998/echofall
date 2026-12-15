@@ -33,7 +33,7 @@ const out=process.argv[2]||'fight';fs.mkdirSync(out,{recursive:true})
  const hp0=(await state()).hp
  log.push('Treffer: '+await until(s=>s.hp<hp0,8000));await p.waitForTimeout(30);await shot('06-treffer')
  // ECHO-Impuls: der Wächter erstarrt
- await p.waitForTimeout(800);await p.keyboard.press('KeyQ');await p.waitForTimeout(700);await shot('07-impuls')
+ await p.waitForTimeout(800);await p.keyboard.press('KeyG');await p.waitForTimeout(700);await shot('07-impuls')
  await p.waitForTimeout(4600)
  // Seitenansicht: Testfigur im Freien als Ziel, Kamera abseits (für den Wächter unsichtbar)
  const dx=4,dz=-9.4,cx=3,cz=-20

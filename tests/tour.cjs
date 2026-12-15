@@ -25,11 +25,11 @@ const out=process.argv[2]||'tour';fs.mkdirSync(out,{recursive:true})
  // Station mit gehaltenem E: Mitte des Haltens als Bild, danach muss der Zustand stimmen
  const station=async(name,ms,mid,done)=>{
   await p.waitForTimeout(500)
-  const before=await state();check(/halten/i.test(before.prompt),name+': Hinweis „E halten“ ('+before.prompt+')')
-  await p.keyboard.down('KeyE');await p.waitForTimeout(mid)
+  const before=await state();check(/halten/i.test(before.prompt),name+': Hinweis „F halten“ ('+before.prompt+')')
+  await p.keyboard.down('KeyF');await p.waitForTimeout(mid)
   const during=await state();check(during.hold>0&&during.hold<1&&!await modal(),name+': Ring läuft ohne Fenster ('+during.hold+')')
   await shot(name+'-halten')
-  await p.waitForTimeout(ms-mid);await p.keyboard.up('KeyE');await p.waitForTimeout(400)
+  await p.waitForTimeout(ms-mid);await p.keyboard.up('KeyF');await p.waitForTimeout(400)
   const after=await state();check(done(after),name+': erledigt')
   return after
  }
@@ -44,11 +44,11 @@ const out=process.argv[2]||'tour';fs.mkdirSync(out,{recursive:true})
  check(!sounds.length,'Klänge der Live-Interaktion geladen '+JSON.stringify(sounds))
  // Bewegung (#16) im Video: ducken, nach beiden Seiten lehnen, wieder aufrichten – ohne den Platz zu verlassen
  await p.keyboard.press('KeyC');await p.waitForTimeout(700);check((await state()).duck,'Bewegung: C duckt');await shot('01b-geduckt')
- await p.keyboard.press('KeyC');await p.waitForTimeout(500);await hold('KeyX',600);await hold('KeyZ',600);await p.waitForTimeout(450)
+ await p.keyboard.press('KeyC');await p.waitForTimeout(500);await hold('KeyE',600);await hold('KeyQ',600);await p.waitForTimeout(450)
  {const m=await state();check(!m.duck&&m.lean===0&&Math.abs(m.roll)<.03,'Bewegung: nach Lehnen wieder aufrecht')}
  // Nach Norden zu Elena laufen und ansprechen: Gespräch im HUD, die Welt läuft weiter
  await hold('KeyW',4300);log.push('Bei Elena '+JSON.stringify(await state()));await shot('02-bei-elena')
- await p.keyboard.press('KeyE');await p.waitForTimeout(1200)
+ await p.keyboard.press('KeyF');await p.waitForTimeout(1200)
  let st=await state(),bot0=await p.evaluate(()=>window.ECHODEV.botpos())
  check(st.ask==='talk'&&st.choices===3&&!await modal(),'Gespräch als HUD-Auswahl ohne Fenster')
  log.push('Zeile: '+(await p.locator('#askLine').textContent()).slice(0,90));await shot('03-gespraech')
@@ -61,7 +61,7 @@ const out=process.argv[2]||'tour';fs.mkdirSync(out,{recursive:true})
  await p.keyboard.press('Digit2');await p.waitForTimeout(900)
  st=await state();check(st.ask==='talk'&&st.choices===2&&!st.met,'Taste 2: zweite Zeile mit eigener Auswahl')
  await shot('05-gespraech-zweiter-weg')
- await p.keyboard.press('KeyE');await p.waitForTimeout(900)
+ await p.keyboard.press('KeyF');await p.waitForTimeout(900)
  st=await state();check(st.met,'E nimmt die erste Antwort, Zugang erteilt')
  await shot('06-elena-antwortet');log.push('Antwort: '+(await p.locator('#askLine').textContent()).slice(0,90))
  // Nach rechts zum Gleis drehen und an die Bahnsteigkante gehen (Kante blockiert: Höhenstufe)
@@ -75,7 +75,7 @@ const out=process.argv[2]||'tour';fs.mkdirSync(out,{recursive:true})
  for(let i=0;i<120&&st.botDist>17;i++){await p.waitForTimeout(500);await face();st=await state()}
  for(let i=0;i<60&&st.botDist>10.5;i++){for(let k=0;k<4;k++)await face();await hold('KeyW',250);st=await state()}
  log.push('Maschine nah '+JSON.stringify(st));await shot('08-maschine-nah')
- await p.keyboard.press('KeyQ');await p.waitForTimeout(900);await shot('09-impuls')
+ await p.keyboard.press('KeyG');await p.waitForTimeout(900);await shot('09-impuls')
  st=await state();log.push('Nach Impuls '+JSON.stringify(st));check(st.freeze>0,'ECHO-Impuls friert die Maschine ein');check(!st.hits,'Jonas wird am Wächter nicht ausgeschaltet')
  // Für die Stationen die Maschine fern im Süden festhalten
  await p.evaluate(()=>window.ECHODEV.bot(12.6,31,Math.PI))
@@ -89,7 +89,7 @@ const out=process.argv[2]||'tour';fs.mkdirSync(out,{recursive:true})
  // Fundstücke: kurz E, Einblendung am Rand, kein Fenster
  for(const [k,x,z,yaw,pitch] of [['note',6.6,5.7,0,-.75],['tape',-12.5,-5.5,0,-.55],['bag',-8.2,14.5,0,-.65]]){
   await cam(x,z,yaw,pitch);await p.waitForTimeout(500)
-  await p.keyboard.press('KeyE');await p.waitForTimeout(700)
+  await p.keyboard.press('KeyF');await p.waitForTimeout(700)
   st=await state();check(st[k]&&st.found&&!await modal(),'Fundstück '+k+': Einblendung ohne Fenster')
   if(k==='note')await shot('13-fundstueck')
  }

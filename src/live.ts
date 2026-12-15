@@ -19,7 +19,7 @@ export function holdStep(h: Hold, k: string, down: boolean, dt: number): {h: Hol
 
 // Antwort wählen: Ziffern 1–9 (auch Ziffernblock), E nimmt die erste. -1 = keine Wahl.
 export function choiceKey(code: string, n: number) {
- if (code === 'KeyE') return n ? 0 : -1
+ if (code === 'KeyF') return n ? 0 : -1 // F (Benutzen) nimmt die erste Antwort
  const m = /^(?:Digit|Numpad)([1-9])$/.exec(code)
  return m && +m[1] <= n ? +m[1] - 1 : -1
 }
