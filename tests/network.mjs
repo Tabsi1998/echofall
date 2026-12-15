@@ -30,6 +30,17 @@ a.send('use','accept');await new Promise(r=>setTimeout(r,200))
 assert.equal(one.met,true,'Zusage bei Elena kommt über den Server an, z='+one.players[a.sessionId].z)
 a.send('use','gate');await new Promise(r=>setTimeout(r,200));assert.equal(one.open,false,'Tor weiter nur in der Nähe')
 console.log('Live interaction OK')
+// Pistole im Koop: Der Server rechnet Munition und Schussfolge, kaputte Nachrichten ändern nichts
+const me=()=>two.players[d.sessionId]
+for(const bad of [null,{},{yaw:'x',pitch:0},{yaw:NaN,pitch:0},{yaw:0,pitch:Infinity},'fire'])d.send('fire',bad)
+await new Promise(r=>setTimeout(r,200));assert.equal(me().mag,8,'kaputte Schuss-Nachrichten zählen nicht');assert.equal(two.fired,0)
+d.send('fire',{yaw:0,pitch:.9});d.send('fire',{yaw:0,pitch:.9});await new Promise(r=>setTimeout(r,250))
+assert.equal(me().mag,7,'zwei Nachrichten direkt hintereinander: ein Schuss');assert.equal(two.fired,1);assert.equal(two.fire[0].by,d.sessionId);assert.equal(two.fire[0].k,'air')
+for(let i=0;i<12;i++){d.send('fire',{yaw:0,pitch:.9});await new Promise(r=>setTimeout(r,230))}
+assert.equal(me().mag,0,'mehr als das Magazin geht nicht');assert.equal(two.fired,8)
+d.send('use','reload');for(let i=0;i<80&&me().mag<8;i++)await new Promise(r=>setTimeout(r,50))
+assert.equal(me().mag,8);assert.equal(me().rounds,8,'Nachladen über den Server')
+console.log('Gun OK')
 await Promise.all([a.leave(),back.leave(),d.leave()])
 for(const path of ['/server.cjs','/node.exe','/../package.json'])assert.equal((await fetch(base+path)).status,404)
 console.log('Web root OK')
