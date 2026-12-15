@@ -7,7 +7,7 @@ const run=(s,seconds)=>{for(let i=0;i<Math.round(seconds/.05);i++)tick(s,.05)}
 test('Scan: kostet Energie, zeigt den Waechter fuer einige Sekunden, auch durch Waende',()=>{
  const {s,p}=start(5,30,{x:5,z:-10,h:Math.PI,hold:true}) // 40 m entfernt, Wagen dazwischen
  assert.ok(interact(s,'a','scan'))
- assert.equal(p.energy,100-ECHO.scan);assert.equal(s.bot.scan,ECHO.show);assert.equal(s.scans,1);assert.deepEqual(s.scanAt,[5,30,1])
+ assert.equal(p.energy,100-ECHO.scan);assert.equal(s.bot.scan,ECHO.show);assert.equal(s.scans,1);assert.deepEqual(s.scanAt,[5,30,1,s.time])
  run(s,ECHO.show-1);assert.ok(s.bot.scan>0&&s.bot.scan<1.1)
  run(s,1.2);assert.equal(s.bot.scan,0)
 })

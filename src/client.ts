@@ -412,7 +412,7 @@ function events(p){
  if(s.grid&&!previous.grid){audio.play('int.switch');radio('marcus','line.marcus.tower')}
  if(s.freeze&&!previous.freeze)audio.play('echo.pulse')
  // Scan: Welle hören; hat sie etwas gefunden, meldet sich das Gerät, sobald sie dort ankommt
- if((s.scans||0)>(previous.scans||0)){
+ if((s.scans||0)>(previous.scans||0)&&!(s.time-(s.scanAt?.[3]??s.time)>1)){
   const at=s.scanAt||[p.x,p.z,0],own=Math.hypot(at[0]-p.x,at[1]-p.z)<1.5
   audio.play('echo.scan',{gain:own?1:.45})
   if(at[2])pingAt=performance.now()+300+Math.hypot(at[0]-s.bot.x,at[1]-s.bot.z)*22

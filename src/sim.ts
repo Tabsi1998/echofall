@@ -457,7 +457,7 @@ export function interact(s, id, cmd) {
   if (!(p.energy >= ECHO.scan) || p.scan > 0) return false
   const b = s.bot, d = Math.hypot(p.x - b.x, p.z - b.z)
   p.energy -= ECHO.scan; p.scan = ECHO.gap
-  s.scans = (s.scans || 0) + 1; s.scanAt = [p.x, p.z, d < ECHO.range ? 1 : 0] // Welle für alle sichtbar; 1 = etwas gefunden
+  s.scans = (s.scans || 0) + 1; s.scanAt = [p.x, p.z, d < ECHO.range ? 1 : 0, s.time] // Welle für alle sichtbar; 1 = etwas gefunden; Zeitpunkt, damit Nachzügler keine alte Welle hören
   if (d < ECHO.range) b.scan = ECHO.show
   // Er bemerkt das Signal: auf Streife oder Suche geht er zum Sender. In der Jagd, erstarrt oder still ändert es nichts.
   if (d < ECHO.notice && !s.freeze && !b.hold && (b.mode === 'patrol' || b.mode === 'search')) {b.look = Math.max(b.mode === 'search' ? b.look || 0 : 0, ECHO.look); b.mode = 'search'; b.tx = p.x; b.tz = p.z}
