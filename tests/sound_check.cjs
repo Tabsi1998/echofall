@@ -56,6 +56,14 @@ const url=env('URL')||'http://127.0.0.1:32171'
  await p.evaluate(()=>{ECHODEV.me({shield:1e9,hp:100})});n=0;while((await st()).bot!=='patrol'&&n++<300)await wait(100)
  await wait(300);l=await heard();ok(has(l,'bot.calm'),'Suche aufgegeben: Entwarnung ('+(await st()).bot+')')
  await p.keyboard.press('KeyT');await wait(600);l=await heard();ok(has(l,'bot.search'),'Scan lockt ihn von der Streife: Suchton')
+ // Nach verlorener Jagd sucht er hörbar (oben mitgelaufen): der Suchton kam schon vor der Entwarnung
+ // Pause: Atem und Summen verstummen sofort
+ await p.evaluate(()=>{ECHODEV.bot(12.6,-36,0);ECHODEV.cam(-6,24,0,0)});await wait(300)
+ await p.keyboard.down('KeyW');await p.keyboard.down('ShiftLeft');await wait(3000)
+ ok(await p.evaluate(()=>ECHODEV.ambience.dev.effort)>.4,'Vor der Pause außer Atem')
+ await p.keyboard.press('Escape');await wait(400);await p.keyboard.up('KeyW');await p.keyboard.up('ShiftLeft')
+ ok(await p.evaluate(()=>!document.getElementById('modal').hidden),'Pause ist offen')
+ ok(await p.evaluate(()=>ECHODEV.ambience.dev.effort)===0,'In der Pause ist der Atem still')
  console.log('Fehler:',JSON.stringify(errors));if(errors.length)bad++
  console.log(bad?'NICHT BESTANDEN ('+bad+')':'BESTANDEN')
  await b.close();process.exit(bad?1:0)

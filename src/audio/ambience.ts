@@ -89,6 +89,11 @@ export function exert(dt: number, running: boolean) {
  if (!off) own.breath?.gain(Math.max(0, effort - .25) * 1.5, .4)
  return effort
 }
+// Pause, Menü, Spielende, getrennte Verbindung: Atem und Summen verstummen sofort, die Anstrengung ist vergessen
+export function quiet() {
+ effort = 0
+ for (const l of Object.values(own)) l.gain(0, .15)
+}
 // Kleidung raschelt bei Haltungswechsel und beim Loslaufen
 export function cloth(strength = 1) {
  if (!off) audio.play('player.cloth', {gain: .9 * strength, vary: .15})
