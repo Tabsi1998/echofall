@@ -1,5 +1,5 @@
 import {Client} from '@colyseus/sdk'
-import {initial,spawn,move,tick,action,near,interact,target,goal,places,machine,grounded} from './sim'
+import {initial,spawn,move,tick,action,near,interact,target,goal,places,machine,grounded,fire,GUN} from './sim'
 import {t} from './text/index'
 import {texturesReady,sharpen} from './render/materials'
 import {scene,load,events as viewEvents} from './view'
@@ -172,7 +172,7 @@ function stopIntro(){
 $('skip').onclick=stopIntro
 function exit(){
  intro=0;$('intro').hidden=true
- save();active=false;closePanel();endAsk();dropHold();$('found').hidden=true;endAt=0;menuSound.enter();document.exitPointerLock?.();const old=room;room=null;old?.leave()
+ save();active=false;closePanel();endAsk();dropHold();$('found').hidden=true;endAt=0;weapon='echo';ads=false;menuSound.enter();document.exitPointerLock?.();const old=room;room=null;old?.leave()
  $('menu').hidden=false;$('hud').hidden=true;$('radio').hidden=true;refresh();poll();first()
 }
 function pause(){
@@ -204,7 +204,7 @@ async function start(code,v=null){
   r.onLeave(()=>{if(room===r){exit();$('error').textContent=t('rooms.left')}})
  }
  s.players[id]??=spawn()
- previous={...s,hp:s.players[id].hp,hits:s.players[id].hits}
+ previous={...s,hp:s.players[id].hp,hits:s.players[id].hits,reload:s.players[id].reload,botMode:s.bot.mode,boots:s.bot.boots||0};lastFire=s.fired||0
  $('error').textContent='';await leaveMenu()
  if(code&&!room)return // Raum wurde während des Übergangs geschlossen, exit() hat schon aufgeräumt
  $('menu').hidden=true;$('hud').hidden=false;active=true
@@ -227,6 +227,32 @@ async function leaveMenu(){
  await new Promise(r=>setTimeout(r,ms+80)) // kleine Reserve, damit die Blende sicher ganz schwarz ist
 }
 function send(cmd){if(room){if(!disconnected)room.send('use',cmd)}else if(interact(s,id,cmd))save()}
+// In der Hand: ECHO-Gerät (1) oder Pistole (2). Linksklick/F benutzt, was man hält: Impuls bzw. Schuss. Rechtsklick zielt, R lädt nach.
+// Munition, Schussfolge und Treffer rechnet sim.ts (solo) bzw. der Server; hier nur Eingabe, Rückstoß und Klang.
+let weapon='echo',ads=false,gunCool=0,lastFire=0,gunTold=false,markEnd=0,swapAt=0
+function swapTo(w){
+ if(weapon===w||!active||intro)return
+ weapon=w;ads=false;swapAt=performance.now();audio.play('gun.draw')
+ if(w==='gun'&&!gunTold){gunTold=true;radio('marcus','line.marcus.gun_hint')}
+}
+function pulse(){
+ const p=s.players[id],m=machine(s)
+ if(s.bot.mode==='down')return
+ if(p.energy<50||Math.hypot(p.x-m[0],p.z-m[1])>=12)return radio('system',p.energy<50?'line.system.no_energy':'line.system.out_of_range')
+ send('pulse');view?.arms?.pulse()
+}
+function shoot(){
+ if(!active||intro||panel||ask||s.done)return
+ if(weapon!=='gun')return pulse()
+ const p=s.players[id],now=performance.now()
+ if(p.reload>0||now<gunCool||now-swapAt<330)return // erst ziehen, dann schießen
+ if(!(p.mag>0)){gunCool=now+260;audio.play('gun.empty');view?.dry();if(p.rounds>0)send('reload');else radio('system','line.system.no_ammo');return}
+ const aim={yaw,pitch,ads}
+ if(room){if(disconnected)return;room.send('fire',aim)}else if(!fire(s,id,aim))return
+ gunCool=now+GUN.gap*1000;audio.play('gun.shot',{vary:.05});view?.shot()
+ pitch=Math.min(1.3,pitch+(ads?.006:.011));yaw+=(Math.random()-.5)*.006 // die Mündung steigt, man zieht selbst nach
+}
+function mark(k){const m=$('hitmark');m.className=k==='plate'?'plate':'';m.hidden=true;void m.offsetWidth;m.hidden=false;markEnd=performance.now()+300}
 // Live-Interaktion (Regeln in sim.ts, Abläufe in live.ts): Gespräch und Wahl stehen als Auswahl im HUD, Tor, Zellen, Schaltwarte
 // und Mast werden mit gehaltenem E bedient (Ring ums Fadenkreuz). Kein Fenster, die Welt läuft weiter.
 let ask=null,hold=idle(),holdV=0,holdLoop=null,speakEnd=0,foundEnd=0,endAt=0,turnUntil=0
@@ -315,20 +341,32 @@ onkeydown=e=>{
  if(ask){const i=choiceKey(e.code,ask.choices.length);if(i>=0)return choose(i)}
  if(e.code==='KeyE')use()
  if(e.code==='KeyH')send('aid')
- if(e.code==='KeyQ'||e.code==='KeyG'){
-  const p=s.players[id],m=machine(s)
-  if(p.energy<50||Math.hypot(p.x-m[0],p.z-m[1])>=12)return radio('system',p.energy<50?'line.system.no_energy':'line.system.out_of_range')
-  send('pulse');view?.arms?.pulse()
+ if(e.code==='KeyQ'||e.code==='KeyG')pulse()
+ if(!ask){
+  if(e.code==='Digit1')swapTo('echo')
+  if(e.code==='Digit2')swapTo('gun')
+  if(e.code==='KeyF')shoot()
+  if(e.code==='KeyR'&&weapon==='gun')send('reload')
  }
 }
 // Leertaste springt: im Spiel darf sie keinen Knopf auslösen, der noch den Fokus hat
 onkeyup=e=>{keys.delete(e.code);if(e.code==='Space'&&active&&!panel)e.preventDefault()}
-onblur=()=>{keys.clear();dropHold();drag=false;save()}
+onblur=()=>{keys.clear();dropHold();drag=false;ads=false;save()}
 addEventListener('pagehide',save)
-onmousedown=e=>{if(active&&!intro&&!panel&&e.target.tagName==='CANVAS'){drag=true;e.target.requestPointerLock?.()?.catch(()=>{})}}
-onmouseup=()=>drag=false
+// Erster Klick fängt die Maus, danach schießt die linke Taste; die rechte zielt (auch ohne gefangene Maus)
+onmousedown=e=>{
+ if(!active||intro||panel||e.target.tagName!=='CANVAS')return
+ if(e.button===2){ads=weapon==='gun';return}
+ if(e.button!==0)return
+ if(document.pointerLockElement)shoot();else{drag=true;e.target.requestPointerLock?.()?.catch(()=>{})}
+}
+onmouseup=e=>{if(e.button===2)ads=false;else drag=false}
+oncontextmenu=e=>{if(active)e.preventDefault()}
+// Mausrad wechselt zwischen Gerät und Pistole
+let wheelAt=0
+onwheel=e=>{if(active&&!panel&&!ask&&!intro&&e.timeStamp-wheelAt>350){wheelAt=e.timeStamp;swapTo(weapon==='gun'?'echo':'gun')}}
 onmousemove=e=>{if(!active)menu.point(e.clientX/innerWidth*2-1,e.clientY/innerHeight*2-1)
- if(active&&!panel&&(drag||document.pointerLockElement)){turnUntil=0;yaw-=e.movementX*.001*opt.sense;pitch=Math.max(-1.3,Math.min(1.3,pitch-e.movementY*.001*opt.sense))}}
+ if(active&&!panel&&(drag||document.pointerLockElement)){const k=.001*opt.sense*(ads&&weapon==='gun'?.6:1);turnUntil=0;yaw-=e.movementX*k;pitch=Math.max(-1.3,Math.min(1.3,pitch-e.movementY*k))}}
 const down=c=>Number(keys.has(c))
 function input(){
  const a=down('KeyD')-down('KeyA'),b=down('KeyS')-down('KeyW')
@@ -344,7 +382,7 @@ function events(p){
  if(s.met&&!previous.met){if(ask?.kind==='talk'||near(s,p)==='elena')speak('talk.elena.tag','line.elena.gate_open',[]);else radio('elena','line.elena.gate_open')}
  if(s.open&&!previous.open){audio.play('world.gate');radio('marcus','line.marcus.tape_hint')}
  if(s.owner&&!previous.owner){audio.play('int.latch');radio('elena','line.elena.cell_taken')}
- for(const k of ['note','tape','bag'])if(s[k]&&!previous[k]){audio.play('int.pickup');foundCard(k)}
+ for(const k of ['note','tape','bag','ammo'])if(s[k]&&!previous[k]){audio.play('int.pickup');foundCard(k)}
  if(s.note&&!previous.note)radio('marcus','line.marcus.logbook')
  if(s.tape&&!previous.tape)radio('emma','line.emma.tape')
  if(s.spare&&!previous.spare){audio.play('int.latch');radio('elena','line.elena.spare')}
@@ -353,7 +391,13 @@ function events(p){
  if(p.hp<previous.hp){audio.play('player.hit');hurt(p)}
  if(!coverTold&&s.bot.aim>0&&s.bot.aim<.3){coverTold=true;radio('marcus','line.marcus.cover')} // einmal: was die Warnung bedeutet
  if(p.hits>previous.hits)radio('elena','line.elena.rescued')
- previous={...s,hp:p.hp,hits:p.hits}
+ // Pistole: Nachladen hören, eigene Treffer am Fadenkreuz sehen, Ausfall und Neustart des Wächters über Funk
+ if(p.reload>0&&!(previous.reload>0))audio.play('gun.reload')
+ if((s.fired||0)<lastFire)lastFire=0
+ for(const q of s.fire||[]){if(q.n<=lastFire)continue;lastFire=q.n;if(q.by===id&&s.time-q.t<.5&&['sensor','joint','cooler','plate'].includes(q.k))mark(q.k)}
+ if(s.bot.mode==='down'&&previous.botMode!=='down')radio('marcus','line.marcus.bot_down')
+ if((s.bot.boots||0)>previous.boots)radio('marcus','line.marcus.bot_back')
+ previous={...s,hp:p.hp,hits:p.hits,reload:p.reload,botMode:s.bot.mode,boots:s.bot.boots||0}
 }
 // Treffer: roter Rand auf der Seite, von der geschossen wurde
 let hurtUntil=0,coverTold=false
@@ -416,7 +460,8 @@ function animate(ms){
  if(holdV>0&&!holdLoop)holdLoop=audio.loop('int.hold',{bus:'sfx',gain:.8,fade:.15})
  else if(!holdV&&holdLoop){holdLoop.stop(.12);holdLoop=null}
  $('ring').hidden=!holdV;if(holdV)$('ringFill').style.strokeDashoffset=String(1-holdV)
- if(view.act)Object.assign(view.act,{focus:free?k:'',hold:ask?.kind==='grid'?'grid':holdV?hold.k:'',v:ask?.kind==='grid'?1:holdV,reach:holdV,calm:calm()})
+ const gunOut=weapon==='gun'
+ if(view.act)Object.assign(view.act,{focus:free?k:'',hold:ask?.kind==='grid'?'grid':holdV?hold.k:'',v:ask?.kind==='grid'?1:holdV,reach:holdV,calm:calm(),gun:gunOut,ads:ads&&gunOut&&!ask})
  // Gespräch: Sprechzeit, reine Sprechzeilen blenden aus, Weggehen beendet es
  if(ask){
   if(speakEnd&&performance.now()>speakEnd){view?.setTalking(false);speakEnd=0;if(!ask.choices.length)endAsk()}
@@ -426,15 +471,17 @@ function animate(ms){
  // Hinweis am Objekt: Name und Taste über dem Ziel, sonst an der üblichen Stelle
  const spot=free&&view.project?.(k),pr=$('prompt')
  pr.classList.toggle('at',!!spot);if(spot){pr.style.setProperty('--x',Math.min(88,Math.max(12,spot[0]*100))+'%');pr.style.setProperty('--y',Math.min(76,Math.max(18,spot[1]*100))+'%')}
- pr.textContent=ask?'':a?t(free&&k in HOLD?'hud.hold':'hud.use',{what:t(a)}):s.freeze?t('hud.frozen',{s:Math.ceil(s.freeze)}):Math.hypot(mx-p.x,mz-p.z)<7?t('hud.pulse'):s.time<10&&ms>radEnd?t('hud.move'):''
+ pr.textContent=ask?'':a?t(free&&k in HOLD?'hud.hold':'hud.use',{what:t(a)}):s.bot.mode==='down'?(Math.hypot(mx-p.x,mz-p.z)<30?t('hud.down',{s:Math.ceil(s.bot.down)}):''):s.freeze?t('hud.frozen',{s:Math.ceil(s.freeze)}):s.bot.blind>0?t('hud.blind',{s:Math.ceil(s.bot.blind)}):Math.hypot(mx-p.x,mz-p.z)<7?t('hud.pulse'):s.time<10&&ms>radEnd?t('hud.move'):''
  $('people').textContent=disconnected?t('net.connecting'):room?t('hud.people',{n:Object.keys(s.players).length}):t('hud.solo')
  $('hp').textContent=t('hud.hp',{n:p.hp});$('life').value=p.hp;$('power').textContent=t('hud.energy',{n:Math.floor(p.energy)});$('energy').value=p.energy
  $('items').textContent=t('hud.items',{aid:p.aid,cells:s.grid?0:Number(!!s.owner)+Number(s.spare)})
+ $('ammo').textContent=gunOut?p.reload>0?t('hud.reloading'):t('hud.ammo',{mag:p.mag??GUN.mag,rounds:p.rounds??GUN.rounds}):t('hud.echo');$('ammo').classList.toggle('low',gunOut&&!(p.mag>2))
+ $('hud').classList.toggle('ads',gunOut&&ads);if(markEnd&&performance.now()>markEnd){$('hitmark').hidden=true;markEnd=0}
  $('hud').classList.toggle('hit',p.cool>1&&p.hp<100||ms<hurtUntil);$('hud').style.setProperty('--hurt',Math.max(0,(hurtUntil-ms)/420).toFixed(2))
  if(ms>radEnd)$('radio').hidden=true
  draw($('radar'),s,id,yaw)
  if(panel==='map')draw($('text').firstChild,s,id,yaw,true)
- $('hud').classList.toggle('calm',p.hp>=100&&p.energy>=99&&!s.freeze&&!a&&!ask)
+ $('hud').classList.toggle('calm',p.hp>=100&&p.energy>=99&&!s.freeze&&!a&&!ask&&!gunOut)
  // Zu Beginn des Gesprächs wendet sich der Blick weich zum Gesicht, danach ist Umsehen frei
  if(ask?.kind==='talk'&&performance.now()<turnUntil){const ey=1.55-(p.y||0)-1.64,dx=places.elena[0]-p.x,dz=places.elena[1]-p.z,d=Math.hypot(dx,dz),wy=Math.atan2(-dx,-dz),wp=Math.atan2(ey,d)
   yaw+=Math.atan2(Math.sin(wy-yaw),Math.cos(wy-yaw))*.08;pitch+=(wp-pitch)*.08}
@@ -447,12 +494,15 @@ if(new URLSearchParams(location.search).has('dev'))(window as any).ECHODEV={
  cam(x,z,y,pi){const p=s?.players?.[id];if(!p)return;p.x=x;p.z=z;yaw=y;pitch=pi;closePanel();endAsk();dropHold();radEnd=0;$('radio').hidden=true;return true},
  info:()=>(window as any).ECHOINFO?.(),
  state:()=>{const p=s?.players?.[id];return p&&{x:+p.x.toFixed(2),z:+p.z.toFixed(2),y:+p.y.toFixed(2),hp:p.hp,energy:p.energy,met:s.met,freeze:+s.freeze.toFixed(1),bot:s.bot.mode,botDist:+Math.hypot(p.x-s.bot.x,p.z-s.bot.z).toFixed(1),panel,
-  time:+s.time.toFixed(2),open:s.open,owner:!!s.owner,spare:s.spare,grid:s.grid,done:s.done,note:s.note,tape:s.tape,bag:s.bag,ask:ask?.kind||'',choices:ask?.choices.length||0,hold:+holdV.toFixed(2),found:!$('found').hidden,prompt:$('prompt').textContent,hits:p.hits,shot:s.bot.shot,warn:s.bot.warn,aim:+(s.bot.aim||0).toFixed(2)}},
+  time:+s.time.toFixed(2),open:s.open,owner:!!s.owner,spare:s.spare,grid:s.grid,done:s.done,note:s.note,tape:s.tape,bag:s.bag,ask:ask?.kind||'',choices:ask?.choices.length||0,hold:+holdV.toFixed(2),found:!$('found').hidden,prompt:$('prompt').textContent,hits:p.hits,shot:s.bot.shot,warn:s.bot.warn,aim:+(s.bot.aim||0).toFixed(2),weapon,mag:p.mag,rounds:p.rounds,reload:+(p.reload||0).toFixed(2),fired:s.fired,last:s.fire?.at(-1)?.k||'',botHp:s.bot.hp,blind:+(s.bot.blind||0).toFixed(1),slow:+(s.bot.slow||0).toFixed(1),down:+(s.bot.down||0).toFixed(1),boots:s.bot.boots,ammo:s.ammo,mark:!$('hitmark').hidden}},
+ // Pistole in Prüfskripten: Wechsel, Schuss in Blickrichtung, Zielen, Blick auf einen Punkt in der Welt
+ weapon:w=>swapTo(w),fire:()=>shoot(),ads:v=>{ads=!!v},give:o=>{Object.assign(s,o)},
+ lookAt(x,y,z){const p=s.players[id];yaw=Math.atan2(-(x-p.x),-(z-p.z));pitch=Math.atan2(y-(p.y+GUN.eye),Math.hypot(x-p.x,z-p.z));return [yaw,pitch]},
  botpos:()=>[s.bot.x,s.bot.z],
  face(x,z){const p=s.players[id];const w=Math.atan2(-(x-p.x),-(z-p.z));yaw+=Math.atan2(Math.sin(w-yaw),Math.cos(w-yaw))*.35;pitch+=(.18-pitch)*.3},
  // Prüfbilder von der Seite: Testfigur als Ziel, der eigene Spieler wird für den Wächter unsichtbar (nur Zuschauer)
  decoy(x,z,y=-.75){if(!s?.players?.[id])return;s.players[id].shield=1e9;s.players.decoy=Object.assign(s.players.decoy||{...spawn(),name:'Test'},{x,z,y});return true},
- bot(x,z,h,free=false){if(!s?.bot)return;Object.assign(s.bot,{x,z,h,wp:1,mode:'patrol',hold:!free});return true} // free: Maschine läuft und kämpft von dort weiter
+ bot(x,z,h,free=false){if(!s?.bot)return;Object.assign(s.bot,{x,z,h,wp:1,mode:'patrol',hold:!free,hp:GUN.hp,down:0,blind:0,slow:0,stagger:0});return true} // free: Maschine läuft und kämpft von dort weiter
 }
 // Alte Namen der Entwicklerhaken gelten weiter, mit Hinweis in der Konsole
 for(const [old,now] of [['GIGDEV','ECHODEV'],['GIGSCENE','ECHOSCENE'],['GIGTHREE','ECHOTHREE'],['GIGINFO','ECHOINFO']]){

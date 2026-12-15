@@ -106,6 +106,17 @@ export function dressing(scene: THREE.Scene, root: THREE.Object3D, lib: Lib, M: 
   const b = new THREE.Mesh(new THREE.BoxGeometry(.42, .26, .22), new THREE.MeshStandardMaterial({color: 0x7d1a12, roughness: .6})); b.position.y = .13; items.bag.add(b)
   const c1 = new THREE.Mesh(new THREE.BoxGeometry(.1, .1, .225), new THREE.MeshStandardMaterial({color: 0xe0dccf})); c1.position.y = .15; items.bag.add(c1)
  }
+ // Munitionsschachtel auf der Werkbank im Depot: Pappschachtel mit Banderole, zwei Patronen liegen daneben
+ items.ammo = new THREE.Group(); items.ammo.position.set(-5.25, .94, -43.3); items.ammo.rotation.y = .5; scene.add(items.ammo)
+ {
+  const card = new THREE.MeshStandardMaterial({color: 0x6e5a3a, roughness: .9}), band = new THREE.MeshStandardMaterial({color: 0xb9451f, roughness: .7, emissive: 0x2a0d04}), brass = new THREE.MeshStandardMaterial({color: 0xb08a3c, metalness: 1, roughness: .35})
+  const box = new THREE.Mesh(new THREE.BoxGeometry(.13, .055, .085), card); box.position.y = .0275; box.castShadow = true; items.ammo.add(box)
+  const strip = new THREE.Mesh(new THREE.BoxGeometry(.132, .02, .087), band); strip.position.y = .03; items.ammo.add(strip)
+  for (const [x, z, r] of [[.11, .02, .4], [.125, -.03, 1.9]]) {const c = new THREE.Mesh(new THREE.CylinderGeometry(.0048, .0048, .028, 8), brass); c.rotation.set(Math.PI / 2, 0, r); c.position.set(x, .005, z); items.ammo.add(c)}
+  const anchor = new THREE.Object3D(); anchor.position.y = .3; items.ammo.add(anchor)
+  const ammo = items.ammo
+  pool.add({kind: 'point', pos: new THREE.Vector3(), follow: anchor, on: () => ammo.visible, color: 0xffb070, intensity: .9, distance: 2.2})
+ }
  // Schaltwarte: Haupthebel (Mitte) und je ein Hebel mit Leuchte für Archiv (links) und Pumpen (rechts) am Pult
  const lamp = (c: number) => {const m = new THREE.MeshStandardMaterial({color: 0x111111, emissive: c, emissiveIntensity: 0, roughness: .4}); m.userData.lamp = true; return m}
  // Helle Griffe, damit man die Hebel im dunklen Pult umlegen sieht
@@ -137,14 +148,14 @@ export function dressing(scene: THREE.Scene, root: THREE.Object3D, lib: Lib, M: 
   const list = glows[k] ||= []
   for (const o of objs) o.traverse((m: any) => {if (m.isMesh && m.material?.emissive && !m.material.userData.lamp) {m.material = m.material.clone(); list.push({m: m.material, c: m.material.emissive.clone(), i: m.material.emissiveIntensity})}})
  }
- for (const k of ['cell', 'spare', 'note', 'tape', 'bag']) glowable(k, items[k])
+ for (const k of ['cell', 'spare', 'note', 'tape', 'bag', 'ammo']) glowable(k, items[k])
  glowable('gate', gate); glowable('grid', panel); glowable('tower', mastBox)
  // Ankerpunkte für den Hinweis am Objekt (Name und Taste)
  const anchors: Record<string, THREE.Vector3> = {
   elena: new THREE.Vector3(places.elena[0] as number, 1.85, places.elena[1] as number), gate: new THREE.Vector3(-10, 1.9, -39.8),
   cell: new THREE.Vector3(-10, 1.25, -47), spare: new THREE.Vector3(12, BED + .8, -21), grid: new THREE.Vector3(17.25, 1.25, -27),
   tower: new THREE.Vector3(17.4, 1.35, 17.28), note: new THREE.Vector3(places.note[0] as number, BED + .45, places.note[1] as number),
-  tape: new THREE.Vector3(-12.5, 1.05, -7.15), bag: new THREE.Vector3(-8.2, .6, 13),
+  tape: new THREE.Vector3(-12.5, 1.05, -7.15), bag: new THREE.Vector3(-8.2, .6, 13), ammo: new THREE.Vector3(-5.25, 1.2, -43.3),
  }
  const ease = (a: number, b: number, k: number) => a + (b - a) * k
  let flick = 0, cellLift = 0, spareLift = 0, gateHold = 0

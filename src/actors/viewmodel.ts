@@ -3,8 +3,9 @@ import {GLTF} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {clone} from 'three/examples/jsm/utils/SkeletonUtils.js'
 import {Kit} from '../render/kit'
 import {pbr} from '../render/materials'
+import {glow} from './walker'
 
-// Ego-Ansicht: Jonas' Arme (Rocketbox Gardener, Arbeitshandschuhe) halten das ECHO-Gerät.
+// Ego-Ansicht: Jonas' Arme (Rocketbox Gardener, Arbeitshandschuhe) halten das ECHO-Gerät oder die Pistole.
 // Das ganze Modell ist auf 45 % verkleinert und näher an der Kamera: gleiche Bildgröße,
 // aber kein Durchdringen von Wänden (Kollisionsradius 0,29 m).
 const SCALE = .45
@@ -86,6 +87,52 @@ export function viewmodel(camera: THREE.Camera, src: GLTF) {
   device.position.copy(local).add(tune.pos)
   device.scale.setScalar(SCALE * .82)
  }
+ // Pistole (#17): eigener Entwurf aus dem Baukasten. Ursprung am Griff, Lauf zeigt nach -z, Maße in Metern (vor der Verkleinerung).
+ const gun = new THREE.Group(), slide = new THREE.Group(), mag = new THREE.Group()
+ const steel = new THREE.MeshStandardMaterial({color: 0x24282c, metalness: .9, roughness: .36})
+ const poly = new THREE.MeshStandardMaterial({color: 0x15171a, roughness: .64, metalness: .1})
+ const bare = new THREE.MeshStandardMaterial({color: 0x7b8085, metalness: 1, roughness: .3})
+ const dot = new THREE.MeshStandardMaterial({color: 0x08140c, emissive: 0x7dffb0, emissiveIntensity: 2.4})
+ {
+  const k = new Kit()
+  // Verschluss: Riffelung hinten, Auswurffenster rechts, Kimme und Korn mit Leuchtpunkten
+  k.box(steel, 0, .052, -.045, .027, .03, .2, .2); k.box(steel, 0, .0685, -.045, .019, .004, .2, .2)
+  for (let i = 0; i < 6; i++) k.box(bare, 0, .052, .022 + i * .0066, .0284, .022, .0022, .1)
+  k.box(bare, .0125, .058, -.05, .003, .012, .034, .1)
+  k.box(steel, 0, .0745, -.136, .004, .009, .007, .1)
+  for (const s of [-1, 1]) k.box(steel, s * .0075, .0745, .046, .006, .009, .008, .1)
+  k.box(dot, 0, .0755, -.1322, .0022, .0026, .001, .1)
+  for (const s of [-1, 1]) k.box(dot, s * .0075, .0755, .0503, .0022, .0026, .001, .1)
+  k.build(slide, false)
+  // Griffstück mit Schiene, Abzugsbügel, Abzug und nach hinten geneigtem Griff
+  k.box(poly, 0, .03, -.04, .026, .016, .185, .2); k.box(poly, 0, .018, -.095, .024, .012, .075, .2)
+  for (let i = 0; i < 3; i++) k.box(poly, 0, .0105, -.075 - i * .016, .0255, .004, .006, .1)
+  k.cyl(bare, 0, .052, -.149, .0078, .012, 10, .0078, Math.PI / 2)
+  k.cyl(poly, 0, .052, -.1555, .0052, .002, 10, .0052, Math.PI / 2) // Mündung: dunkle Bohrung
+  k.box(poly, 0, -.014, -.036, .011, .004, .052, .1); k.box(poly, 0, .003, -.062, .011, .032, .004, .1)
+  k.box(bare, 0, .004, -.028, .005, .022, .005, .1, 0, .3)
+  k.box(poly, 0, -.037, .019, .029, .104, .044, .1, 0, -.22)
+  for (const s of [-1, 1]) k.box(rubber, s * .0152, -.037, .019, .002, .08, .034, .05, 0, -.22)
+  k.box(poly, 0, .027, .056, .02, .016, .022, .1)
+  k.build(gun, false)
+  k.box(steel, 0, -.04, .02, .02, .1, .03, .1, 0, -.22); k.box(poly, 0, -.0925, .0318, .03, .008, .05, .1, 0, -.22)
+  k.build(mag, false)
+ }
+ gun.add(slide, mag)
+ const tip = new THREE.Object3D(); tip.position.set(0, .052, -.165); gun.add(tip)
+ // Mündungsfeuer: Lichtfleck und Feuerzunge (nur emissiv), dazu ein kurzes Licht auf Hände und Umgebung
+ const hot = new THREE.Color().setRGB(4.5, 2.6, 1)
+ const flash = new THREE.Sprite(new THREE.SpriteMaterial({map: glow(), color: hot, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true})); flash.visible = false; flash.scale.setScalar(.2); tip.add(flash)
+ const tongueMat = new THREE.MeshBasicMaterial({map: glow(), color: hot, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, side: THREE.DoubleSide})
+ const tongue = new THREE.Group(); tongue.visible = false; tip.add(tongue)
+ for (const r of [0, Math.PI / 2]) {const q = new THREE.Mesh(new THREE.PlaneGeometry(.05, .16), tongueMat); q.rotation.set(Math.PI / 2, r, 0); q.position.z = -.075; tongue.add(q)}
+ const light = new THREE.PointLight(0xffb36a, 0, 9, 2); light.position.set(.06, -.02, -.5); holder.add(light)
+ gun.traverse((o: any) => {if (o.isMesh) o.frustumCulled = false})
+ gun.visible = false; holder.add(gun)
+ // Lage der Pistole im Bild: aus der Hüfte (at) und über Kimme und Korn (ads); hand = Abstand Hand -> Griff
+ const aim = {at: new THREE.Vector3(.056, -.06, -.175), ads: new THREE.Vector3(0, -.0338, -.2), rot: new THREE.Euler(.02, .05, 0), hand: new THREE.Vector3(.008, -.022, .04), body: new THREE.Euler(.15, -.25, -.6)}
+ const gunAt = new THREE.Vector3(), gunRot = new THREE.Euler(), slip = new THREE.Vector3(0, -1, .22).normalize()
+ let swap = 0, adsV = 0, gk = 0, flashT = 0, slideT = 0, lagX = 0, lagY = 0
  let lastDraw = 0, kick = 0, bobT = 0, reachV = 0
  const head = b('Head')
  const draw = (energy: number, freeze: number, t: number, link = 0) => {
@@ -101,28 +148,53 @@ export function viewmodel(camera: THREE.Camera, src: GLTF) {
   screenTex.needsUpdate = true
  }
  return {
-  holder, device, tune, rig,
+  holder, device, tune, rig, gun, aim, bones,
+  get ads() {return adsV},
   // reach (0…1): gehaltene Aktion – Hand und Gerät strecken sich zum Objekt, das Display zeigt das Koppeln
-  update(dt: number, t: number, walking: boolean, running: boolean, energy: number, freeze: number, visible: boolean, aspect: number, reach = 0) {
+  // g: Pistole in der Hand, Zielen, Nachladen (Anteil, der noch fehlt: 1 → 0), turn = Drehung der Kamera in rad/s (Waffe zieht nach)
+  update(dt: number, t: number, walking: boolean, running: boolean, energy: number, freeze: number, visible: boolean, aspect: number, reach = 0, g: {gun?: boolean, ads?: boolean, reload?: number, turn?: number[]} = {}) {
    holder.visible = visible
    mixer.update(dt) // läuft auch verdeckt weiter, sonst zeigen die ersten Bilder nach dem Einblenden die Pose im Übergang
+   // Wechsel Gerät <-> Pistole: die Hand taucht nach unten weg, unten wird getauscht
+   swap = Math.max(0, Math.min(1, swap + (g.gun ? 1 : -1) * dt / .32))
+   const armed = swap > .5, dip = Math.sin(swap * Math.PI)
+   device.visible = !armed; gun.visible = armed
+   gk = Math.max(0, gk - dt * 7); slideT = Math.max(0, slideT - dt * 13); flashT -= dt
+   flash.visible = tongue.visible = flashT > 0; light.intensity = flashT > 0 ? 5 : 0
    if (!visible) return
+   const rl = armed && g.reload! > 0 ? 1 - Math.min(1, g.reload!) : 0
+   const tilt = rl ? Math.min(1, Math.min(rl, 1 - rl) * 7) : 0, tl = tilt * tilt * (3 - 2 * tilt)
+   adsV += ((g.ads && armed && !rl ? 1 : 0) - adsV) * Math.min(1, dt * 13)
+   const a = adsV * adsV * (3 - 2 * adsV)
+   lagX += (Math.max(-.02, Math.min(.02, (g.turn?.[0] || 0) * .006)) - lagX) * Math.min(1, dt * 9)
+   lagY += (Math.max(-.02, Math.min(.02, (g.turn?.[1] || 0) * .006)) - lagY) * Math.min(1, dt * 9)
    for (const h of hidden) h!.scale.setScalar(.0001)
    bobT += dt * (running ? 13 : walking ? 8.5 : 1.2)
-   const amp = running ? .012 : walking ? .006 : .0015
+   const amp = (running ? .012 : walking ? .006 : .0015) * (1 - .75 * a)
    kick = Math.max(0, kick - dt * 3)
    reachV += (reach - reachV) * Math.min(1, dt * (reach > reachV ? 7 : 5))
    const r = reachV * reachV * (3 - 2 * reachV)
    // Wackeln und Rückstoß wirken auf den ganzen Halter
-   holder.position.set(Math.sin(bobT * .5) * amp - r * .04, Math.abs(Math.cos(bobT * .5)) * amp * .8 - kick * .02 + r * .03, kick * .03 - r * .1)
-   holder.rotation.set(kick * .25 + r * .12, r * .1, Math.sin(bobT * .5) * amp * 2 - r * .06)
-   // Körper so verschieben, dass die rechte Hand im unteren rechten Bilddrittel liegt
-   rig.position.set(0, 0, 0); rig.rotation.set(tune.body.x, Math.PI + tune.body.y, tune.body.z)
+   const hip = 1 - a, back = gk * gk
+   holder.position.set(Math.sin(bobT * .5) * amp - r * .04 + lagX * hip, Math.abs(Math.cos(bobT * .5)) * amp * .8 - kick * .02 + r * .03 - dip * .24 - tl * .05 - lagY * hip + back * .004, kick * .03 - r * .1 + back * (.018 + .02 * hip))
+   holder.rotation.set(kick * .25 + r * .12 + gk * (.035 + .075 * hip) + tl * .4 - lagY * 2 * hip, r * .1 + lagX * 2 * hip, Math.sin(bobT * .5) * amp * 2 - r * .06 - tl * .5)
+   // Körper so verschieben, dass die rechte Hand im unteren rechten Bilddrittel liegt (Gerät) bzw. am Griff der Pistole
+   const body = armed ? aim.body : tune.body
+   rig.position.set(0, 0, 0); rig.rotation.set(body.x, Math.PI + body.y, body.z)
    holder.updateMatrixWorld(true); rig.updateMatrixWorld(true)
+   const wide = Math.min(.03, Math.max(0, (aspect - 1.6) * .03))
+   gunAt.copy(aim.at); gunAt.x += wide; gunAt.lerp(aim.ads, a)
    if (hand) {
     const hpos = holder.worldToLocal(hand.getWorldPosition(new THREE.Vector3()))
-    const wide = Math.min(.03, Math.max(0, (aspect - 1.6) * .03))
-    rig.position.set(tune.grip.x + wide - hpos.x, tune.grip.y - hpos.y, tune.grip.z - hpos.z)
+    if (armed) rig.position.set(gunAt.x + aim.hand.x - hpos.x, gunAt.y + aim.hand.y - hpos.y, gunAt.z + aim.hand.z - hpos.z)
+    else rig.position.set(tune.grip.x + wide - hpos.x, tune.grip.y - hpos.y, tune.grip.z - hpos.z)
+   }
+   if (armed) {
+    gun.position.copy(gunAt); gun.rotation.set(aim.rot.x * hip, aim.rot.y * hip, aim.rot.z * hip); gun.scale.setScalar(SCALE)
+    slide.position.z = slideT * (2 - slideT) * .03
+    // Nachladen: Magazin fällt heraus, das neue schiebt sich von unten hinein
+    const out = rl < .1 ? 0 : rl < .26 ? (rl - .1) / .16 : rl < .56 ? 1 : rl < .7 ? 1 - (rl - .56) / .14 : 0
+    mag.position.copy(slip).multiplyScalar(out * .15); mag.visible = !(rl > .26 && rl < .5)
    }
    coil.visible = energy >= 50
    ;(coil.material as THREE.MeshStandardMaterial).emissiveIntensity = freeze > 0 ? 8 : 3 + r * 5 * (.6 + .4 * Math.sin(t * 20))
@@ -130,5 +202,9 @@ export function viewmodel(camera: THREE.Camera, src: GLTF) {
    if (t - lastDraw > (reach ? .06 : .12)) {lastDraw = t; draw(energy, freeze, t, reachV)}
   },
   pulse() {kick = 1},
+  // Schuss: Rückstoß, Verschluss läuft zurück, Mündungsfeuer für zwei, drei Bilder
+  shoot() {gk = 1; slideT = 1; flashT = .05; flash.material.rotation = Math.random() * Math.PI; flash.scale.setScalar(.085 + Math.random() * .05); tongue.rotation.z = Math.random() * Math.PI; tongue.scale.set(1, 1, .7 + Math.random() * .7)},
+  dry() {gk = Math.max(gk, .18)},
+  muzzle(v: THREE.Vector3) {return tip.getWorldPosition(v)},
  }
 }

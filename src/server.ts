@@ -2,7 +2,7 @@ import {Room,Server} from '@colyseus/core'
 import {WebSocketTransport} from '@colyseus/ws-transport'
 import express from 'express'
 import {join} from 'node:path'
-import {initial,move,spawn,interact,tick} from './sim'
+import {initial,move,spawn,interact,tick,fire} from './sim'
 const [host='127.0.0.1',port='3100',web=join(__dirname,'public')]=process.argv.slice(2)
 // Erlaubte Browser-Herkünfte: lokal, zusätzlich ECHOFALL_ORIGINS (alter Name GIG_ORIGINS gilt weiter) (Komma-Liste, z. B. https://spiel.example.org).
 // Mit Host 0.0.0.0 (Heimnetz) jede Adresse auf demselben Port.
@@ -20,6 +20,8 @@ class Depot extends Room{
   rooms.set(this.roomId,this)
   this.onMessage('move',(c,data)=>{if(data&&typeof data.x==='number'&&typeof data.z==='number'&&typeof data.yaw==='number')this.inputs.set(c.sessionId,{...data,at:Date.now()})})
   this.onMessage('use',(c,cmd)=>interact(this.sim,c.sessionId,cmd))
+  // Schuss: nur Blickrichtung kommt vom Client, Munition, Schussfolge und Treffer rechnet der Server
+  this.onMessage('fire',(c,aim)=>{if(aim&&typeof aim.yaw==='number'&&typeof aim.pitch==='number')fire(this.sim,c.sessionId,{yaw:aim.yaw,pitch:aim.pitch,ads:aim.ads===true})})
   this.setSimulationInterval(()=>{
    // Jeder Spieler wird jeden Takt gerechnet, ohne frische Eingabe nur die Schwerkraft
    for(const id in this.sim.players){const input=this.inputs.get(id);move(this.sim,this.sim.players[id],input&&Date.now()-input.at<250?input:null,1/20)}

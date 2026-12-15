@@ -48,7 +48,8 @@ export function glow() {
  g.fillStyle = r; g.fillRect(0, 0, 64, 64)
  return glowTex = new THREE.CanvasTexture(c)
 }
-type Fight = {aim?: number, tx?: number, tz?: number, burst?: number}
+// Aus der Simulation: Kampf (aim, burst, Ziel) und Schäden (#18): blind/slow = Restzeit, struck zählt Treffer, zone = getroffene Zone
+type Fight = {aim?: number, tx?: number, tz?: number, burst?: number, blind?: number, slow?: number, struck?: number, zone?: string}
 
 export function walker(scene: THREE.Scene, spotShadow: boolean, model: GLTF) {
  const M = materials()
@@ -119,7 +120,7 @@ export function walker(scene: THREE.Scene, spotShadow: boolean, model: GLTF) {
   scene.add(thigh, knee, shin, ankle, foot, piston)
   return {side, hipJ, thigh, knee, shin, ankle, foot, bp, rp, plant: V(), from: V(), to: V(), t: 1, moving: false, yaw: 0, fy0: 0, fy: 0}
  })
- let first = true, lastMove = 0, frozen = 0
+ let first = true, lastMove = 0, frozen = 0, downK = 0, flinch = 0, jolt = 0, lastStruck = 0
  const bodyPos = V(), vel = V(), prev = V()
  let bob = 0, sway = 0, heading = 0
  const onStep: ((p: THREE.Vector3) => void)[] = []
@@ -158,6 +159,8 @@ export function walker(scene: THREE.Scene, spotShadow: boolean, model: GLTF) {
  return {
   root, body, spot, onStep,
   get position() {return bodyPos},
+  // Sensorkopf und Kühler am Rücken in Weltkoordinaten (Funken, Rauch)
+  head: () => sensor.getWorldPosition(V()), vent: () => body.localToWorld(V(0, .5, -1.5)),
   // Schuss: Mündungsfeuer und Rückstoß, liefert die Mündung in Weltkoordinaten (Start der Leuchtspur)
   fire() {
    flashT = .055; recoil = 1
@@ -176,13 +179,20 @@ export function walker(scene: THREE.Scene, spotShadow: boolean, model: GLTF) {
    vel.copy(bodyPos).sub(prev).divideScalar(Math.max(dt, 1e-3)); prev.copy(bodyPos)
    const speed = Math.hypot(vel.x, vel.z)
    frozen += ((freeze > 0 ? 1 : 0) - frozen) * Math.min(1, dt * 3)
+   // Heruntergefahren: sackt in die Knie, Lichter aus. Treffer: Ruck durch den Rumpf, der Sensorkopf schlägt aus.
+   const down = mode === 'down'
+   downK += ((down ? 1 : 0) - downK) * Math.min(1, dt * (down ? 1.7 : .8))
+   const struck = fight.struck || 0
+   if (struck > lastStruck) {flinch = fight.zone === 'plate' ? .3 : 1; jolt = (Math.random() < .5 ? -1 : 1) * (fight.zone === 'sensor' ? .7 : fight.zone === 'plate' ? .08 : .25)}
+   lastStruck = struck; flinch = Math.max(0, flinch - dt * 3); jolt *= Math.exp(-dt * 4)
+   const blind = (fight.blind || 0) > 0 && !down, limp = (fight.slow || 0) > 0 ? 1.8 : 1, dead = downK > .5
    // Schritt auslösen: Fuß weit vom Ziel und anderer Fuß steht
    for (const l of legs) {
     const other = legs.find(o => o !== l)!
     const want = home(l, Math.min(1.2, speed * .55))
     const off = want.distanceTo(l.plant)
     const turned = Math.abs(Math.atan2(Math.sin(heading - l.yaw), Math.cos(heading - l.yaw)))
-    if (!l.moving && !other.moving && frozen < .5 && (off > STEP * .55 || (turned > .45 && off > .25))) {
+    if (!l.moving && !other.moving && frozen < .5 && downK < .2 && (off > STEP * .55 || (turned > .45 && off > .25))) {
      l.moving = true; l.t = 0; l.from.copy(l.plant); l.to.copy(want); l.fy0 = l.fy; l.yaw = heading
     }
     if (l.moving) {
@@ -195,15 +205,15 @@ export function walker(scene: THREE.Scene, spotShadow: boolean, model: GLTF) {
    }
    // Rumpf: senkt sich beim Schritt, verlagert Gewicht auf Standbein, neigt sich in Laufrichtung
    const stepping = legs.find(l => l.moving)
-   const swayTarget = stepping ? -stepping.side * .22 : 0
+   const swayTarget = stepping ? -stepping.side * .22 * limp : 0
    sway += (swayTarget - sway) * Math.min(1, dt * 3)
-   const bobTarget = stepping ? -.18 * Math.sin(stepping.t * Math.PI) : 0
+   const bobTarget = stepping ? -.18 * limp * Math.sin(stepping.t * Math.PI) : 0
    bob += (bobTarget - bob) * Math.min(1, dt * 8)
    const groundY = (legs[0].plant.y + legs[1].plant.y) / 2 - (legs.some(l => l.moving) ? LIFT * .3 : 0)
    const idle = Math.sin(t * 1.3) * .03
    root.position.set(0, 0, 0)
-   body.position.set(bodyPos.x + Math.cos(heading) * sway, Math.max(groundY, height(bodyPos.x, bodyPos.z)) + HIP + bob + idle - frozen * .6, bodyPos.z - Math.sin(heading) * sway)
-   body.rotation.set(Math.min(.12, speed * .05) + frozen * .18, heading, sway * .25 + frozen * .05, 'YXZ')
+   body.position.set(bodyPos.x + Math.cos(heading) * sway, Math.max(groundY, height(bodyPos.x, bodyPos.z)) + HIP + bob + idle * (1 - downK) - frozen * .6 * (1 - downK) - downK * 1.55 - flinch * flinch * .09, bodyPos.z - Math.sin(heading) * sway)
+   body.rotation.set(Math.min(.12, speed * .05) + frozen * .18 + downK * .38 - flinch * flinch * .1, heading, sway * .25 + frozen * .05 + downK * .13 + jolt * flinch * .12, 'YXZ')
    body.updateMatrixWorld(true)
    for (const l of legs) {
     const hip = l.hipJ.getWorldPosition(V())
@@ -216,20 +226,22 @@ export function walker(scene: THREE.Scene, spotShadow: boolean, model: GLTF) {
    const hunt = mode === 'hunt' && Number.isFinite(fight.tx)
    const dx = (fight.tx ?? 0) - bodyPos.x, dz = (fight.tz ?? 0) - bodyPos.z, dist = Math.hypot(dx, dz)
    const rel = hunt ? Math.max(-.6, Math.min(.6, Math.atan2(Math.sin(Math.atan2(dx, dz) - heading), Math.cos(Math.atan2(dx, dz) - heading)))) : 0
-   const sweep = mode === 'patrol' ? Math.sin(t * .6) * .55 : mode === 'search' ? Math.sin(t * 1.4) * .8 : rel
-   sensor.rotation.y += (sweep - sensor.rotation.y) * Math.min(1, dt * (hunt ? 5 : 2))
-   const tilt = hunt ? Math.max(.04, Math.atan2(2.4, Math.max(2, dist)) - .03) : .12 + Math.sin(t * .4) * .04
+   const sweep = (down ? -.5 : blind ? Math.sin(t * 9) * .3 + Math.sin(t * 23) * .12 : mode === 'patrol' ? Math.sin(t * .6) * .55 : mode === 'search' ? Math.sin(t * 1.4) * .8 : rel) + jolt
+   sensor.rotation.y += (sweep - sensor.rotation.y) * Math.min(1, dt * (hunt || blind || flinch > 0 ? 6 : 2))
+   const tilt = down ? .55 : hunt ? Math.max(.04, Math.atan2(2.4, Math.max(2, dist)) - .03) : .12 + Math.sin(t * .4) * .04
    sensor.rotation.x += (tilt - sensor.rotation.x) * Math.min(1, dt * 4)
    // Warnung: Sensor glüht rot auf, Leuchten blinken schneller, Zielstrahl wird dichter
-   const warnK = frozen < .5 && fight.aim ? Math.min(1, fight.aim / FIGHT.warn) : 0
+   const warnK = frozen < .5 && !dead && fight.aim ? Math.min(1, fight.aim / FIGHT.warn) : 0
    const firing = frozen < .5 && (fight.burst ?? 0) > 0
    const blink = Math.sin(t * (warnK ? 30 : mode === 'hunt' ? 14 : 3)) > 0
-   for (const w of warns) w.visible = blink && frozen < .5
-   const flicker = frozen > .5 ? (Math.random() < .3 ? .2 : 0) : 1
+   for (const w of warns) w.visible = blink && frozen < .5 && !dead
+   // Beim Herunterfahren flackert das Licht noch kurz nach, geblendet zuckt es
+   const flicker = dead ? (downK < .93 && Math.random() < .2 ? .3 : 0) : blind ? (Math.random() < .4 ? .6 : .03) : frozen > .5 ? (Math.random() < .3 ? .2 : 0) : 1
    spot.intensity = 260 * flicker * (mode === 'hunt' ? 1.25 : 1)
    coneMat.uniforms.strength.value = .4 * flicker
-   M.eye.emissive.set(frozen > .5 ? 0x45fff0 : warnK || firing ? 0xff1a0c : mode === 'hunt' ? 0xff4a1a : 0xffc56a)
-   M.eye.emissiveIntensity = 12 + (warnK ? (14 + 24 * warnK) * (.75 + .25 * Math.sin(t * 40)) : firing ? 20 : 0)
+   M.eye.emissive.set(blind ? 0xbfe2ff : frozen > .5 ? 0x45fff0 : warnK || firing ? 0xff1a0c : mode === 'hunt' ? 0xff4a1a : 0xffc56a)
+   M.eye.emissiveIntensity = dead || blind ? 30 * flicker : 12 + (warnK ? (14 + 24 * warnK) * (.75 + .25 * Math.sin(t * 40)) : firing ? 20 : 0)
+   M.heat.emissiveIntensity = 2.2 * (1 - downK) + flinch * 6
    coneMat.uniforms.color.value.set(warnK || firing ? 0xff5a40 : mode === 'hunt' ? 0xff9a70 : 0xffcf90)
    spot.color.set(warnK || firing ? 0xff8a70 : 0xffd7a0)
    // Mündungsfeuer verlischt nach einem Bild oder zwei, Rückstoß federt zurück

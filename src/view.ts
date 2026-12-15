@@ -16,11 +16,11 @@ import {walker} from './actors/walker'
 import {gunfire} from './actors/gunfire'
 import {jonas} from './actors/jonas'
 import {viewmodel} from './actors/viewmodel'
-import {places, visible, height} from './sim'
+import {places, visible, height, GUN} from './sim'
 
 let lib: Record<string, GLTF> = {}
 export async function load(report: (n: number, total: number) => void) {lib = await loadAll(report)}
-// fight: Kampf des Wächters für den Ton, kind = charge | shot | pass | cover | ground | hit, d = Abstand zur Kamera in m
+// fight: Kampf für den Ton, kind = charge | shot | pass | cover | ground | hit (Wächter), gun (Schuss eines Mitspielers), plate | weak (Treffer am Wächter), down | boot, d = Abstand zur Kamera in m
 export const events = {step: [] as ((d: number) => void)[], flash: [] as ((strength: number) => void)[], fight: [] as ((kind: string, d: number) => void)[]}
 // Feste Kameraeinstellung (Hauptmenü): Standort, Blickziel, Brennweite
 // figure: Jonas im Bild, [x, z, Drehung]
@@ -76,7 +76,8 @@ export function scene() {
  const bot = walker(scene, profile.lampShadows > 0, botModel)
  bot.onStep.push(p => {const d = camera.position.distanceTo(p); events.step.forEach(f => f(d)); stepShake = Math.max(stepShake, Math.max(0, 1 - d / 22))})
  const fire = gunfire(scene, (kind, at) => events.fight.forEach(f => f(kind, camera.position.distanceTo(at))))
- let lastShot = 0, lastWarn = 0, lastHp = 100, joltX = 0, joltY = 0
+ let lastShot = 0, lastWarn = 0, lastHp = 100, joltX = 0, joltY = 0, lastFired = 0, lastBoots = 0, wasDown = false, smokeIn = 0, lastYaw = 0, lastPitch = 0
+ const muzzle = new THREE.Vector3()
  const impact = new THREE.Vector3(), seg = new THREE.Line3(), near = new THREE.Vector3()
  const arms = lib.daniel ? viewmodel(camera, lib.daniel) : null
  const others = new Map<string, Human>()
@@ -86,7 +87,7 @@ export function scene() {
  const heroLook = new THREE.Vector3()
  let stepShake = 0, last = performance.now() / 1000, talking = false, bob = 0
  // Live-Interaktion, vom Client je Bild gesetzt: Ziel im Blick, gehaltene Aktion und Fortschritt
- const act = {focus: '', hold: '', v: 0, reach: 0, calm: false}, ndc = new THREE.Vector3()
+ const act = {focus: '', hold: '', v: 0, reach: 0, calm: false, gun: false, ads: false}, ndc = new THREE.Vector3()
  const pipe = pipeline(renderer, scene, camera, profile)
 
  ;(window as any).ECHOSCENE = {scene, renderer, camera, moon, elena, pipe, arms, hero}; (window as any).ECHOTHREE = THREE
@@ -122,8 +123,8 @@ export function scene() {
   camera.rotation.set(pitch + shake + joltX, yaw + (walking ? Math.sin(bob * .5) * .004 : 0) + joltY, shake * .5, 'YXZ')
   if (intro) introCam(intro)
   if (shot) {camera.position.set(...shot.pos); camera.lookAt(...shot.look)}
-  const fov = shot?.fov || playFov
-  if (camera.fov !== fov) {camera.fov = fov; camera.updateProjectionMatrix()}
+  const fov = shot?.fov || playFov - (arms?.ads || 0) * 20 // über Kimme und Korn rückt das Bild heran
+  if (Math.abs(camera.fov - fov) > .01) {camera.fov = fov; camera.updateProjectionMatrix()}
   flash(dt)
   camera.updateMatrixWorld()
   // Maschine
@@ -144,6 +145,24 @@ export function scene() {
    events.fight.forEach(f => f('shot', camera.position.distanceTo(from)))
    if (q.k !== 'hit' && q.to === id) {const d = seg.set(from, impact).closestPointToPoint(camera.position, true, near).distanceTo(camera.position); if (d < 3.5) events.fight.forEach(f => f('pass', d))}
   }
+  // Schüsse der Spieler: Leuchtspur von der eigenen Mündung bzw. von der Figur des Mitspielers, Funken je nach Zone
+  if ((s.fired || 0) < lastFired) lastFired = 0
+  for (const q of s.fire || []) {
+   if (q.n <= lastFired) continue
+   lastFired = q.n
+   const by = s.players[q.by]
+   if (s.time - q.t > .4 || !by || shot || intro) continue
+   if (q.by === id && arms) arms.muzzle(muzzle); else muzzle.set(by.x, (Number.isFinite(by.y) ? by.y : height(by.x, by.z)) + 1.4, by.z)
+   impact.set(q.x, q.y, q.z)
+   fire.shoot(muzzle, impact, q.k === 'plate' || q.k === 'cover' || q.k === 'ground' || q.k === 'air' ? q.k : 'weak')
+   if (q.by !== id) events.fight.forEach(f => f('gun', camera.position.distanceTo(muzzle)))
+  }
+  // Wächter fällt aus bzw. startet neu; beschädigt raucht er am Kühler
+  const isDown = b.mode === 'down'
+  if (isDown && !wasDown) events.fight.forEach(f => f('down', camera.position.distanceTo(bot.position)))
+  if ((b.boots || 0) > lastBoots) events.fight.forEach(f => f('boot', camera.position.distanceTo(bot.position)))
+  wasDown = isDown; lastBoots = b.boots || 0
+  if ((isDown || b.hp < 45) && (smokeIn -= dt) <= 0) {smokeIn = isDown ? .28 : .55; fire.smoke(bot.vent())}
   fire.update(dt, camera.position)
   // Elena dreht sich zum Spieler, wenn er näher kommt
   if (elena) {
@@ -177,7 +196,9 @@ export function scene() {
   // Schattenkamera folgt dem Spieler in Rasterschritten (verhindert Flimmern)
   const sx = Math.round(camera.position.x / 2) * 2, sz = Math.round(camera.position.z / 2) * 2
   moon.target.position.set(sx, 0, sz); moon.position.set(sx - 24, 38, sz - 30)
-  arms?.update(dt, t, walking, run, p.energy, s.freeze, !intro && !shot, camera.aspect, act.reach)
+  const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
+  arms?.update(dt, t, walking, run, p.energy, s.freeze, !intro && !shot, camera.aspect, act.reach, {gun: act.gun, ads: act.ads, reload: p.reload > 0 ? p.reload / GUN.reload : 0, turn: [wrap(yaw - lastYaw) / Math.max(dt, 1e-3), (pitch - lastPitch) / Math.max(dt, 1e-3)]})
+  lastYaw = yaw; lastPitch = pitch
   if ((window as any).ECHORAW || (window as any).GIGRAW) {renderer.setRenderTarget(null); renderer.render(scene, camera)} else pipe.render(dt)
  }
  function introCam(k: number) {
@@ -192,7 +213,10 @@ export function scene() {
    camera.lookAt(-6.6, 1.5, 4)
   }
  }
- return Object.assign(frame, {arms, act, setTalking(v: boolean) {if (elena && v !== talking) {talking = v; elena.talking = v}},
+ return Object.assign(frame, {arms, act,
+  // Eigener Schuss: Mündungsfeuer, Rückstoß in Hand und Blick. dry = Abzug ohne Patrone.
+  shot() {arms?.shoot(); joltX += .017; joltY += (Math.random() - .5) * .012}, dry() {arms?.dry()},
+  setTalking(v: boolean) {if (elena && v !== talking) {talking = v; elena.talking = v}},
   // Bildschirmlage (0…1) des Ankers eines Objekts, null wenn hinter der Kamera oder außerhalb des Bildes
   project(k: string) {const a = dress.anchors[k]; if (!a) return null; ndc.copy(a).project(camera); return ndc.z > 1 || Math.abs(ndc.x) > 1 || Math.abs(ndc.y) > 1 ? null : [(ndc.x + 1) / 2, (1 - ndc.y) / 2]}, profile: profileKey, walkerPos: () => bot.position, strike: (k = 1) => storm.strike(k), holdFlash(v: number) {storm.fixed = v}})
 }

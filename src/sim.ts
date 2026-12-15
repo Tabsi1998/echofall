@@ -27,7 +27,7 @@ export const props = [
 export const places = {
  elena: [-6.6, 4], gate: [-10, -40], cell: [-10, -47], spare: [12, -21],
  grid: [16.2, -27], tower: [19, 16],
- note: [6.6, 4], tape: [-12.5, -6.8], bag: [-8.2, 13]
+ note: [6.6, 4], tape: [-12.5, -6.8], bag: [-8.2, 13], ammo: [-5.3, -43.3]
 }
 // Texte der Enden stehen in src/text (ending.<wahl>.title/.text)
 // Bodenhöhe: Bahnsteig/Westseite 0, Gleisfeld -0.75, Rampe am Südende, Damm im Osten.
@@ -42,14 +42,29 @@ export function height(x: number, z: number) {
 }
 // Wegpunkte des Wächters im Gleisfeld (alle mit Abstand R_BOT zu Wagen und Wänden erreichbar)
 export const route = [[1.8, 20], [1.8, -14], [5.6, -34], [12.6, -36], [12.6, -14], [5.8, -13], [5.8, 22]]
-export function spawn(i = 0) {return {x: -6 + (i % 2) * 1.3, z: 20 + Math.floor(i / 2), y: 0, yaw: 0, hp: 100, energy: 100, cool: 0, aid: 1, hits: 0}}
+export function spawn(i = 0) {return {x: -6 + (i % 2) * 1.3, z: 20 + Math.floor(i / 2), y: 0, yaw: 0, hp: 100, energy: 100, cool: 0, aid: 1, hits: 0, mag: GUN.mag, rounds: GUN.rounds, reload: 0, gun: 0}}
 export function initial() {
- return {open: false, owner: '', met: false, spare: false, grid: '', done: false, players: {}, time: 0, freeze: 0, patrol: 0, note: false, tape: false, bag: false, seed: 90,
-  bot: {x: 1.8, z: -14, h: Math.PI, wp: 1, mode: 'patrol', seen: 0, tx: 0, tz: 0, speed: 0, ...arms()}}
+ return {open: false, owner: '', met: false, spare: false, grid: '', done: false, players: {}, time: 0, freeze: 0, patrol: 0, note: false, tape: false, bag: false, ammo: false, seed: 90, fired: 0, fire: [],
+  bot: {x: 1.8, z: -14, h: Math.PI, wp: 1, mode: 'patrol', seen: 0, tx: 0, tz: 0, speed: 0, ...arms(), ...shell()}}
 }
 // Waffe des Wächters: aim = Warnzeit läuft, burst = Schüsse übrig, warn/shot zählen hoch (die Darstellung erkennt daran Neues)
 function arms() {return {aim: 0, burst: 0, gap: 0, rest: 0, target: '', warn: 0, shot: 0, shots: []}}
+// Zustand unter Beschuss: hp = Panzerung übrig, blind/slow/stagger/down = Restzeiten, struck zählt Treffer hoch (Darstellung), zone = zuletzt getroffene Zone
+function shell() {return {hp: GUN.hp, blind: 0, slow: 0, stagger: 0, down: 0, struck: 0, zone: '', boots: 0}}
 export function machine(s) {return [s.bot.x, s.bot.z]}
+// Pistole (#17) und Trefferzonen (#18). Munition ist knapp: 8 im Magazin, 16 in Reserve, eine Schachtel im Depot.
+// Schaden je Zone: Panzerung prallt fast ab, Gelenk bremst, Sensor blendet, Kühler (Rücken) trifft am härtesten.
+// Bei hp 0 fährt der Wächter herunter und startet nach `down` Sekunden mit `back` Panzerung neu.
+export const GUN = {mag: 8, rounds: 16, box: 8, gap: .19, reload: 1.7, range: 70, spread: .0035, move: .0035, hip: 2.4, loud: 34, eye: 1.58,
+ hp: 100, plate: 2, joint: 9, sensor: 22, cooler: 34, blind: 3, slow: 6, stagger: .55, down: 60, back: 50}
+// Zonen im Raum der Maschine: x rechts, y über ihrem Boden, z nach vorn. Kugel [x, y, z, r] oder Quader [x0, y0, z0, x1, y1, z1].
+// Maße am Modell abgenommen (walker.glb): leuchtendes Gitter am Rücken, Sensorkopf vorn rechts.
+export const ZONES: {k: 'sensor' | 'cooler' | 'joint' | 'plate', ball?: number[], box?: number[]}[] = [
+ {k: 'sensor', ball: [.55, 3.95, 1.85, .46]},
+ {k: 'cooler', box: [-.7, 3.45, -1.78, .7, 4.2, -1.5]}, // Gitter am Rücken, liegt knapp vor der Panzerung
+ {k: 'joint', box: [-1.95, 0, -.5, -1.05, 3.05, .5]}, {k: 'joint', box: [1.05, 0, -.5, 1.95, 3.05, .5]},
+ {k: 'plate', box: [-1.3, 2.55, -1.6, 1.3, 4.7, 1.6]},
+]
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 // Stellwerte Kampf (#90). Streuung in rad je Meter Abstand, sway zusätzlich je m/s Bewegung des Ziels.
 // Ein Treffer zählt, wenn die Kugel näher als body an der Körpermitte vorbeigeht und keine Deckung davor liegt.
@@ -78,7 +93,7 @@ export const clear = (s, x0: number, z0: number, x1: number, z1: number) => ray(
 // Sichtprüfung: Kegel 40° (in der Jagd folgt der Sensor dem Ziel, dann breiter), 17 m, freie Sichtlinie, nicht im Gebäude/Depot.
 export function sees(s, p) {
  const b = s.bot, dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz)
- if (d > FIGHT.sight || p.x < -9.2 || (p.z < -40 && p.x < -4.4) || p.shield > 0) return false
+ if (d > FIGHT.sight || p.x < -9.2 || (p.z < -40 && p.x < -4.4) || p.shield > 0 || b.blind > 0 || b.mode === 'down') return false
  if (!clear(s, b.x, b.z, p.x, p.z)) return false
  if (d < FIGHT.hear) return true // aus der Nähe hört er einen, egal wohin er schaut
  return Math.abs(wrap(Math.atan2(dx, dz) - b.h)) < (b.mode === 'hunt' ? 1.3 : .7)
@@ -88,7 +103,8 @@ export const R_BOT = 1.3
 export const solid = (s, x: number, z: number, r: number) => blockers(s).some(([a, b, w, d]) => Math.abs(x - a) < w / 2 + r && Math.abs(z - b) < d / 2 + r)
 // Schritt entlang der Blickrichtung; an Hindernissen entlanggleiten statt hindurch
 function stride(s, b, dt: number) {
- const nx = Math.max(-2.2, Math.min(13.4, b.x + Math.sin(b.h) * b.speed * dt)), nz = b.z + Math.cos(b.h) * b.speed * dt
+ const v = b.speed * (b.slow > 0 ? .45 : 1) // getroffenes Gelenk: er hinkt
+ const nx = Math.max(-2.2, Math.min(13.4, b.x + Math.sin(b.h) * v * dt)), nz = b.z + Math.cos(b.h) * v * dt
  if (!solid(s, nx, nz, R_BOT)) {b.x = nx; b.z = nz}
  else if (!solid(s, nx, b.z, R_BOT)) b.x = nx
  else if (!solid(s, b.x, nz, R_BOT)) b.z = nz
@@ -174,9 +190,20 @@ export function tick(s, dt) {
  const b = s.bot
  if (!Array.isArray(b.shots)) Object.assign(b, arms()) // Spielstände von vor #90
  if (!Number.isFinite(s.seed)) s.seed = 90
+ if (!Number.isFinite(b.hp)) Object.assign(b, shell()) // Spielstände von vor #17
+ if (!Array.isArray(s.fire)) {s.fire = []; s.fired = 0}
+ for (const k of ['blind', 'slow', 'stagger']) b[k] = Math.max(0, b[k] - dt)
+ // Heruntergefahren: liegt still, bis der Neustart durch ist
+ if (b.mode === 'down') {
+  s.freeze = Math.max(0, s.freeze - dt); b.speed = 0; b.aim = b.burst = 0
+  if ((b.down -= dt) <= 0) {b.down = 0; b.hp = GUN.back; b.mode = 'search'; b.look = 8; b.tx = b.x; b.tz = b.z; b.boots++}
+  return damage(s, dt, false)
+ }
  if (s.freeze > 0) {s.freeze = Math.max(0, s.freeze - dt); b.speed *= .9; b.aim = b.burst = 0; return damage(s, dt, false)}
  s.patrol += dt
- if (b.hold) return // nur Entwicklerkamera: Maschine steht still
+ if (b.hold) return damage(s, dt, false) // nur Entwicklerkamera: Maschine steht still
+ // Getroffen: er taumelt kurz, die Salve bricht ab
+ if (b.stagger > 0) {b.speed *= .8; b.aim = b.burst = 0; return damage(s, dt, true)}
  const seen = (Object.entries(s.players) as [string, any][]).filter(([, p]) => sees(s, p)).sort(([, a], [, c]) => Math.hypot(a.x - b.x, a.z - b.z) - Math.hypot(c.x - b.x, c.z - b.z))[0]
  if (seen) {b.mode = 'hunt'; b.seen = 5; b.tx = seen[1].x; b.tz = seen[1].z; fight(s, seen[0], seen[1], dt)}
  else {
@@ -240,13 +267,84 @@ function shoot(s, id: string, p) {
 }
 function hurt(s, p, n: number) {
  p.hp -= n
- if (p.hp <= 0) {const hits = p.hits + 1; Object.assign(p, spawn(), {hits, aid: p.aid, cool: 4, shield: FIGHT.shield}); s.bot.burst = s.bot.aim = 0}
+ // Zurück am Start: Munition und Medipacks bleiben, wie sie waren
+ if (p.hp <= 0) {const hits = p.hits + 1; Object.assign(p, spawn(), {hits, aid: p.aid, mag: p.mag, rounds: p.rounds, cool: 4, shield: FIGHT.shield}); s.bot.burst = s.bot.aim = 0}
+}
+// Strecke gegen Kugel und Quader im Raum der Maschine: Abstand bis zum Eintritt, Infinity = verfehlt
+function hitBall(o: number[], d: number[], [x, y, z, r]: number[]) {
+ const m = [o[0] - x, o[1] - y, o[2] - z], b = m[0] * d[0] + m[1] * d[1] + m[2] * d[2], c = m[0] * m[0] + m[1] * m[1] + m[2] * m[2] - r * r
+ const q = b * b - c
+ if (q < 0) return Infinity
+ const t = -b - Math.sqrt(q)
+ return t >= 0 ? t : c < 0 ? 0 : Infinity
+}
+function hitBox(o: number[], d: number[], box: number[]) {
+ let t0 = 0, t1 = Infinity
+ for (let a = 0; a < 3; a++) {
+  if (Math.abs(d[a]) < 1e-9) {if (o[a] < box[a] || o[a] > box[a + 3]) return Infinity; continue}
+  let u = (box[a] - o[a]) / d[a], v = (box[a + 3] - o[a]) / d[a]
+  if (u > v) [u, v] = [v, u]
+  t0 = Math.max(t0, u); t1 = Math.min(t1, v)
+  if (t0 > t1) return Infinity
+ }
+ return t0
+}
+// Welche Zone der Maschine trifft die Kugel zuerst? Liefert [Abstand, Zone] oder null.
+export function zoneHit(s, o: number[], d: number[]): [number, string] | null {
+ const b = s.bot, sin = Math.sin(b.h), cos = Math.cos(b.h), g = height(b.x, b.z)
+ // In den Raum der Maschine drehen: vorn = (sin h, cos h), rechts = (cos h, -sin h)
+ const local = ([x, y, z]: number[], at: number) => [(x - at * b.x) * cos - (z - at * b.z) * sin, y - at * g, (x - at * b.x) * sin + (z - at * b.z) * cos]
+ const lo = local(o, 1), ld = local(d, 0)
+ let best: [number, string] | null = null
+ for (const zone of ZONES) {
+  const t = zone.ball ? hitBall(lo, ld, zone.ball) : hitBox(lo, ld, zone.box!)
+  if (t < (best ? best[0] : Infinity)) best = [t, zone.k]
+ }
+ return best
+}
+const armed = (p) => {if (!Number.isFinite(p.mag)) Object.assign(p, {mag: GUN.mag, rounds: GUN.rounds, reload: 0, gun: 0}); return p}
+// Schuss aus der Pistole: Blickrichtung des Spielers (yaw, pitch wie die Kamera), ads = über Kimme und Korn.
+// Trifft zuerst, was am nächsten liegt: Deckung (Draufsicht, wie beim Wächter), Boden oder eine Zone der Maschine.
+export function fire(s, id: string, aim) {
+ const p = s.players[id]
+ if (!p || s.done || !Number.isFinite(aim?.yaw) || !Number.isFinite(aim?.pitch)) return false
+ armed(p)
+ if (!Array.isArray(s.fire)) {s.fire = []; s.fired = 0}
+ if (p.reload > 0 || p.gun > 0 || p.mag <= 0) return false
+ p.mag--; p.gun = GUN.gap
+ const wide = (GUN.spread + GUN.move * Math.min(8, p.v || 0)) * (aim.ads === true ? 1 : GUN.hip)
+ const yaw = aim.yaw + gauss(s) * wide, pitch = Math.max(-1.5, Math.min(1.5, aim.pitch)) + gauss(s) * wide
+ const c = Math.cos(pitch), d = [-Math.sin(yaw) * c, Math.sin(pitch), -Math.cos(yaw) * c]
+ const o = [p.x, (Number.isFinite(p.y) ? p.y : height(p.x, p.z)) + GUN.eye, p.z], L = GUN.range
+ let far = L, kind = 'air'
+ const wall = ray(s, o[0], o[2], o[0] + d[0] * L, o[2] + d[2] * L) * L
+ if (wall < far) {far = wall; kind = 'cover'}
+ for (let t = .25; t < far; t += .25) if (o[1] + d[1] * t <= height(o[0] + d[0] * t, o[2] + d[2] * t)) {far = t; kind = 'ground'; break}
+ const b = s.bot, zone = zoneHit(s, o, d)
+ if (zone && zone[0] < far) {far = zone[0]; kind = zone[1]; strike(s, kind)}
+ s.fire.push({n: ++s.fired, t: s.time, by: id, x: o[0] + d[0] * far, y: o[1] + d[1] * far, z: o[2] + d[2] * far, k: kind})
+ if (s.fire.length > 8) s.fire.shift()
+ // Der Knall verrät den Standort: er kommt nachsehen, wenn er nicht schon jagt
+ if (b.mode !== 'down' && b.mode !== 'hunt' && Math.hypot(p.x - b.x, p.z - b.z) < GUN.loud) {b.mode = 'search'; b.look = 10; b.tx = p.x; b.tz = p.z}
+ return true
+}
+function strike(s, k: string) {
+ const b = s.bot
+ if (b.mode === 'down') return
+ if (!Number.isFinite(b.hp)) Object.assign(b, shell())
+ b.hp -= GUN[k]; b.struck++; b.zone = k
+ if (k === 'sensor') b.blind = GUN.blind
+ if (k === 'joint') b.slow = GUN.slow
+ if (k !== 'plate') {b.stagger = GUN.stagger * (k === 'cooler' ? 2 : 1); b.aim = b.burst = 0}
+ if (b.hp <= 0) {b.hp = 0; b.mode = 'down'; b.down = GUN.down; b.speed = 0; b.aim = b.burst = 0; b.blind = b.slow = b.stagger = 0}
 }
 function nearest(b) {let best = 0, d = 1e9; route.forEach(([x, z], i) => {const e = Math.hypot(x - b.x, z - b.z); if (e < d) {d = e; best = i}}); return best}
 function damage(s, dt, active) {
  const b = s.bot
  for (const p of Object.values(s.players) as any[]) {
   p.cool = Math.max(0, p.cool - dt)
+  armed(p).gun = Math.max(0, p.gun - dt)
+  if (p.reload > 0 && (p.reload -= dt) <= 0) {const n = Math.min(GUN.mag - p.mag, p.rounds); p.mag += n; p.rounds -= n; p.reload = 0}
   p.shield = Math.max(0, (p.shield || 0) - dt)
   p.energy = Math.min(100, p.energy + dt * 6)
   // Tempo des Spielers (geglättet) für die Streuung
@@ -303,7 +401,7 @@ export function visible(s, k) {
 export function near(s, p) {
  if (s.done) return ''
  for (const [k, [x, z]] of Object.entries(places) as any) {
-  if (k === 'cell' && (!s.open || p.z >= -40.2)) continue
+  if ((k === 'cell' || k === 'ammo') && (!s.open || p.z >= -40.2 || p.x > -4.9)) continue // nur von innen, nicht durch die Depotwand
   if (visible(s, k) && Math.hypot(p.x - x, p.z - z) < (k === 'tower' ? 3 : 2.4)) return k
  }
  return ''
@@ -317,7 +415,8 @@ export function action(s, p) {
 export function interact(s, id, cmd) {
  const p = s.players[id]
  if (!p || s.done) return false
- if (cmd === 'pulse' && p.energy >= 50 && !s.freeze && Math.hypot(p.x - s.bot.x, p.z - s.bot.z) < 12) {s.freeze = 5; p.energy -= 50; s.bot.mode = 'search'; s.bot.look = 8; s.bot.tx = p.x; s.bot.tz = p.z; return true}
+ if (cmd === 'reload') {if (armed(p).reload > 0 || p.mag >= GUN.mag || p.rounds <= 0) return false; p.reload = GUN.reload; return true}
+ if (cmd === 'pulse' && s.bot.mode !== 'down' && p.energy >= 50 && !s.freeze && Math.hypot(p.x - s.bot.x, p.z - s.bot.z) < 12) {s.freeze = 5; p.energy -= 50; s.bot.mode = 'search'; s.bot.look = 8; s.bot.tx = p.x; s.bot.tz = p.z; return true}
  if (cmd === 'aid' && p.aid > 0 && p.hp < 100) {p.hp = Math.min(100, p.hp + 60); p.aid--; return true}
  const k = near(s, p)
  if (k === 'elena' && cmd === 'accept' && !s.met) s.met = true
@@ -325,7 +424,7 @@ export function interact(s, id, cmd) {
  else if (k === 'cell' && cmd === k) s.owner = id
  else if (k === 'grid' && s.owner && ['archive', 'water', 'both'].includes(cmd) && (cmd !== 'both' || s.spare)) s.grid = cmd
  else if (k === 'tower' && cmd === k && s.grid) s.done = true
- else if (cmd === k && ['spare', 'note', 'tape', 'bag'].includes(k)) {s[k] = true; if (k === 'bag') p.aid++}
+ else if (cmd === k && ['spare', 'note', 'tape', 'bag', 'ammo'].includes(k)) {s[k] = true; if (k === 'bag') p.aid++; if (k === 'ammo') armed(p).rounds += GUN.box}
  else return false
  return true
 }
