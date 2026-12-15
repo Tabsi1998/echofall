@@ -41,6 +41,11 @@ assert.equal(me().mag,0,'mehr als das Magazin geht nicht');assert.equal(two.fire
 d.send('use','reload');for(let i=0;i<80&&me().mag<8;i++)await new Promise(r=>setTimeout(r,50))
 assert.equal(me().mag,8);assert.equal(me().rounds,8,'Nachladen über den Server')
 console.log('Gun OK')
+// ECHO-Scan im Koop: Der Server rechnet Akku und Abklingzeit, beide Spieler im Raum bekommen die Welle
+const e0=me().energy;d.send('use','scan');d.send('use','scan');await new Promise(r=>setTimeout(r,250))
+assert.equal(two.scans,1,'zwei Nachrichten direkt hintereinander: ein Scan');assert.ok(me().energy<e0-12&&me().energy>e0-20.1,'Scan kostet Energie: '+me().energy)
+assert.equal(two.scanAt.length,3);assert.ok(Math.abs(two.scanAt[0]-me().x)<.01)
+console.log('Scan OK')
 await Promise.all([a.leave(),back.leave(),d.leave()])
 for(const path of ['/server.cjs','/node.exe','/../package.json'])assert.equal((await fetch(base+path)).status,404)
 console.log('Web root OK')
