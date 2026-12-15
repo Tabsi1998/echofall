@@ -66,9 +66,9 @@ export function update(dt: number, x: number, z: number) {
  }
 }
 // Eigener Schritt: Klang je Untergrund, im Laufen lauter
-export function playerStep(x: number, z: number, run: boolean) {
+export function playerStep(x: number, z: number, run: boolean, quiet = false) {
  if (off) return
- audio.play('player.step.' + ground(x, z), {gain: run ? 2.4 : 1.7, vary: .1}) // Spitze um -18 dBFS bei Standardreglern, klar über dem Regen
+ audio.play('player.step.' + ground(x, z), {gain: quiet ? .6 : run ? 2.4 : 1.7, vary: .1}) // Spitze um -18 dBFS bei Standardreglern, klar über dem Regen
 }
 // Donner zum Wetterleuchten: je stärker der Blitz, desto näher und lauter
 export function thunder(strength: number) {

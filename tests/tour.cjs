@@ -42,6 +42,10 @@ const out=process.argv[2]||'tour';fs.mkdirSync(out,{recursive:true})
  log.push('Start '+JSON.stringify(await state()))
  const sounds=await p.evaluate(()=>['int.hold','int.latch','int.switch','int.transmit','int.pickup'].filter(k=>!window.ECHODEV.audio.dev.has(k)))
  check(!sounds.length,'Klänge der Live-Interaktion geladen '+JSON.stringify(sounds))
+ // Bewegung (#16) im Video: ducken, nach beiden Seiten lehnen, wieder aufrichten – ohne den Platz zu verlassen
+ await p.keyboard.press('KeyC');await p.waitForTimeout(700);check((await state()).duck,'Bewegung: C duckt');await shot('01b-geduckt')
+ await p.keyboard.press('KeyC');await p.waitForTimeout(500);await hold('KeyX',600);await hold('KeyZ',600);await p.waitForTimeout(450)
+ {const m=await state();check(!m.duck&&m.lean===0&&Math.abs(m.roll)<.03,'Bewegung: nach Lehnen wieder aufrecht')}
  // Nach Norden zu Elena laufen und ansprechen: Gespräch im HUD, die Welt läuft weiter
  await hold('KeyW',4300);log.push('Bei Elena '+JSON.stringify(await state()));await shot('02-bei-elena')
  await p.keyboard.press('KeyE');await p.waitForTimeout(1200)

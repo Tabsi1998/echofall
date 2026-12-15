@@ -42,7 +42,7 @@ export function height(x: number, z: number) {
 }
 // Wegpunkte des Wächters im Gleisfeld (alle mit Abstand R_BOT zu Wagen und Wänden erreichbar)
 export const route = [[1.8, 20], [1.8, -14], [5.6, -34], [12.6, -36], [12.6, -14], [5.8, -13], [5.8, 22]]
-export function spawn(i = 0) {return {x: -6 + (i % 2) * 1.3, z: 20 + Math.floor(i / 2), y: 0, yaw: 0, hp: 100, energy: 100, cool: 0, aid: 1, hits: 0, mag: GUN.mag, rounds: GUN.rounds, reload: 0, gun: 0}}
+export function spawn(i = 0) {return {x: -6 + (i % 2) * 1.3, z: 20 + Math.floor(i / 2), y: 0, yaw: 0, hp: 100, energy: 100, cool: 0, aid: 1, hits: 0, mag: GUN.mag, rounds: GUN.rounds, reload: 0, gun: 0, duck: false, lean: 0, climb: null}}
 export function initial() {
  return {open: false, owner: '', met: false, spare: false, grid: '', done: false, players: {}, time: 0, freeze: 0, patrol: 0, note: false, tape: false, bag: false, ammo: false, seed: 90, fired: 0, fire: [],
   bot: {x: 1.8, z: -14, h: Math.PI, wp: 1, mode: 'patrol', seen: 0, tx: 0, tz: 0, speed: 0, ...arms(), ...shell()}}
@@ -70,7 +70,8 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 // Ein Treffer zählt, wenn die Kugel näher als body an der Körpermitte vorbeigeht und keine Deckung davor liegt.
 export const FIGHT = {sight: 17, warn: .8, shots: 4, gap: .13, rest: 1.8, damage: 5, spread: .036, sway: .009, body: .3, aim: .12, turn: .7, near: 8, far: 14, kick: 3, kickDamage: 20, hear: 6, shield: 4, muzzle: 3.6}
 // Deckung: alles, was höher als ein Mensch ist. Bänke und Elenas Gesprächsabstand nicht.
-const cover = (s) => blockers(s).filter(r => !benches.includes(r) && r !== talk)
+// Wer sich duckt (low), ist auch hinter einer Bank gedeckt.
+const cover = (s, low = false) => blockers(s).filter(r => (low || !benches.includes(r)) && r !== talk)
 // Strecke gegen Rechteck (Achsen-Schnitt): Anteil der Strecke bis zum Eintritt, Infinity = verfehlt
 function enter(x0: number, z0: number, dx: number, dz: number, [a, b, w, d]: number[]) {
  let t0 = 0, t1 = 1
@@ -84,18 +85,20 @@ function enter(x0: number, z0: number, dx: number, dz: number, [a, b, w, d]: num
  return t0
 }
 // Anteil der Strecke bis zur ersten Deckung (1 = frei). Draufsicht: Wände, Wagen und Stützen gelten als höher als Lauf und Kopf.
-export function ray(s, x0: number, z0: number, x1: number, z1: number) {
+export function ray(s, x0: number, z0: number, x1: number, z1: number, low = false) {
  let t = 1
- for (const r of cover(s)) t = Math.min(t, enter(x0, z0, x1 - x0, z1 - z0, r))
+ for (const r of cover(s, low)) t = Math.min(t, enter(x0, z0, x1 - x0, z1 - z0, r))
  return t
 }
-export const clear = (s, x0: number, z0: number, x1: number, z1: number) => ray(s, x0, z0, x1, z1) >= 1
+export const clear = (s, x0: number, z0: number, x1: number, z1: number, low = false) => ray(s, x0, z0, x1, z1, low) >= 1
+// Haltung (#16): geduckt sieht er einen erst ab 12 m und hört einen erst ab 3 m, wer rennt, ist auf 9 m zu hören.
+export const STANCE = {eye: 1.64, duckEye: 1.05, walk: 3.6, run: 6.2, duck: 1.9, sight: 12, hear: 3, loud: 9, lean: .45, ledge: 1.3, climb: .62}
 // Sichtprüfung: Kegel 40° (in der Jagd folgt der Sensor dem Ziel, dann breiter), 17 m, freie Sichtlinie, nicht im Gebäude/Depot.
 export function sees(s, p) {
- const b = s.bot, dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz)
- if (d > FIGHT.sight || p.x < -9.2 || (p.z < -40 && p.x < -4.4) || p.shield > 0 || b.blind > 0 || b.mode === 'down') return false
- if (!clear(s, b.x, b.z, p.x, p.z)) return false
- if (d < FIGHT.hear) return true // aus der Nähe hört er einen, egal wohin er schaut
+ const b = s.bot, dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz), low = p.duck === true
+ if (d > (low ? STANCE.sight : FIGHT.sight) || p.x < -9.2 || (p.z < -40 && p.x < -4.4) || p.shield > 0 || b.blind > 0 || b.mode === 'down') return false
+ if (!clear(s, b.x, b.z, p.x, p.z, low)) return false
+ if (d < (low ? STANCE.hear : (p.v || 0) > 5 ? STANCE.loud : FIGHT.hear)) return true // aus der Nähe hört er einen, egal wohin er schaut
  return Math.abs(wrap(Math.atan2(dx, dz) - b.h)) < (b.mode === 'hunt' ? 1.3 : .7)
 }
 // Wächter-Radius: so weit bleiben Rumpf und Füße von Wänden und Wagen weg
@@ -255,10 +258,10 @@ function shoot(s, id: string, p) {
  const dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz) || 1
  const off = gauss(s) * d * (F.spread + F.sway * Math.min(8, p.v || 0))
  const ax = p.x - dz / d * off, az = p.z + dx / d * off
- const y0 = height(b.x, b.z) + F.muzzle, y1 = (Number.isFinite(p.y) ? p.y : height(p.x, p.z)) + 1.2
+ const y0 = height(b.x, b.z) + F.muzzle, y1 = (Number.isFinite(p.y) ? p.y : height(p.x, p.z)) + (p.duck === true ? .75 : 1.2)
  // k: wie weit die Linie Lauf -> Ziel verlängert werden muss, bis sie den Boden trifft (höchstens bis 4-fach)
  const k = Math.min(4, Math.max(1, (y0 - height(ax, az)) / Math.max(.3, y0 - y1)))
- const ex = b.x + (ax - b.x) * k, ez = b.z + (az - b.z) * k, t = ray(s, b.x, b.z, ex, ez)
+ const ex = b.x + (ax - b.x) * k, ez = b.z + (az - b.z) * k, t = ray(s, b.x, b.z, ex, ez, p.duck === true)
  const hit = Math.abs(off) < F.body && t * k >= 1
  const f = hit ? 1 / k : t, at = (n: number, m: number) => n + (m - n) * f
  b.shots.push({n: ++b.shot, t: s.time, x: at(b.x, ex), z: at(b.z, ez), y: y0 + (y1 - y0) * f * k, k: hit ? 'hit' : t < 1 ? 'cover' : 'ground', to: id})
@@ -312,10 +315,11 @@ export function fire(s, id: string, aim) {
  if (!Array.isArray(s.fire)) {s.fire = []; s.fired = 0}
  if (p.reload > 0 || p.gun > 0 || p.mag <= 0) return false
  p.mag--; p.gun = GUN.gap
- const wide = (GUN.spread + GUN.move * Math.min(8, p.v || 0)) * (aim.ads === true ? 1 : GUN.hip)
+ const wide = (GUN.spread + GUN.move * Math.min(8, p.v || 0)) * (aim.ads === true ? 1 : GUN.hip) * (p.duck === true ? .7 : 1) // geduckt ruhiger
  const yaw = aim.yaw + gauss(s) * wide, pitch = Math.max(-1.5, Math.min(1.5, aim.pitch)) + gauss(s) * wide
  const c = Math.cos(pitch), d = [-Math.sin(yaw) * c, Math.sin(pitch), -Math.cos(yaw) * c]
- const o = [p.x, (Number.isFinite(p.y) ? p.y : height(p.x, p.z)) + GUN.eye, p.z], L = GUN.range
+ const [lx, lz] = leanOffset(s, p)
+ const o = [p.x + lx, (Number.isFinite(p.y) ? p.y : height(p.x, p.z)) + GUN.eye - (p.duck === true ? STANCE.eye - STANCE.duckEye : 0), p.z + lz], L = GUN.range
  let far = L, kind = 'air'
  const wall = ray(s, o[0], o[2], o[0] + d[0] * L, o[2] + d[2] * L) * L
  if (wall < far) {far = wall; kind = 'cover'}
@@ -369,18 +373,44 @@ function settle(p, dt) {
  const g = height(p.x, p.z)
  if (p.y <= g) {p.y = g; p.vy = 0}
 }
+// Lehnen: seitlicher Versatz von Auge und Mündung, so weit Platz ist (rechts = (cos yaw, -sin yaw))
+export function leanOffset(s, p): [number, number] {
+ const l = p.lean === 1 || p.lean === -1 ? p.lean : 0
+ if (!l || !Number.isFinite(p.yaw)) return [0, 0]
+ for (const d of [STANCE.lean, STANCE.lean * .66, STANCE.lean * .33]) {
+  const x = Math.cos(p.yaw) * d * l, z = -Math.sin(p.yaw) * d * l
+  if (!blockers(s).some(([a, b, w, e]) => Math.abs(p.x + x - a) < w / 2 + .12 && Math.abs(p.z + z - b) < e / 2 + .12)) return [x, z]
+ }
+ return [0, 0]
+}
+// Hochziehen an einer Kante (bis Brusthöhe): erst hoch, dann nach vorn. Läuft von selbst zu Ende, auch ohne weitere Eingabe.
+function climbing(p, dt) {
+ const c = p.climb
+ c.t = Math.min(1, c.t + dt / STANCE.climb)
+ const up = Math.min(1, c.t / .6), fwd = Math.max(0, (c.t - .45) / .55), e = (u: number) => u * u * (3 - 2 * u)
+ p.y = c.y + (c.ty - c.y) * e(up); p.x = c.x + (c.tx - c.x) * e(fwd); p.z = c.z + (c.tz - c.z) * e(fwd); p.vy = 0
+ if (c.t >= 1) {p.y = c.ty; p.climb = null}
+}
 export function move(s, p, input, dt) {
  if (s.done) return
+ if (p.climb) return climbing(p, dt)
  if (!Number.isFinite(input?.x) || !Number.isFinite(input?.z) || !Number.isFinite(input?.yaw) || Math.abs(input.x) > 2 || Math.abs(input.z) > 2) return settle(p, dt)
  const {x: dx, z: dz} = input
  p.yaw = input.yaw % (2 * Math.PI)
  if (!Number.isFinite(p.y)) p.y = height(p.x, p.z)
  if (!Number.isFinite(p.vy)) p.vy = 0
- // Absprung nur vom Boden; hoch genug für die Bahnsteigkante (0,75 m)
- if (input.jump === true && p.vy <= 0 && p.y <= height(p.x, p.z) + .05) p.vy = JUMP
- const sprint = input.run === true && p.energy > 1 && (dx || dz)
+ const onGround = p.vy <= 0 && p.y <= height(p.x, p.z) + .05, len = Math.hypot(dx, dz)
+ p.duck = input.duck === true && onGround
+ p.lean = onGround && (input.lean === 1 || input.lean === -1) ? input.lean : 0
+ if (input.jump === true && onGround) {
+  // Kante voraus, höher als eine Stufe und höchstens brusthoch: hochziehen statt springen
+  const tx = p.x + (len ? dx / len : 0) * .75, tz = p.z + (len ? dz / len : 0) * .75, rise = height(tx, tz) - p.y
+  if (len && rise > STEP && rise <= STANCE.ledge && !blocked(s, tx, tz)) {p.climb = {t: 0, x: p.x, y: p.y, z: p.z, tx, ty: height(tx, tz), tz}; p.duck = false; p.lean = 0; return}
+  p.vy = JUMP; p.duck = false // Absprung nur vom Boden; hoch genug für die Bahnsteigkante (0,75 m)
+ }
+ const sprint = input.run === true && !p.duck && p.energy > 1 && (dx || dz)
  if (sprint) p.energy = Math.max(0, p.energy - dt * 20)
- const scale = (sprint ? 6.2 : 3.6) * dt / Math.max(1, Math.hypot(dx, dz))
+ const scale = (sprint ? STANCE.run : p.duck ? STANCE.duck : STANCE.walk) * (p.lean ? .6 : 1) * dt / Math.max(1, len)
  if (!blocked(s, p.x + dx * scale, p.z, p)) p.x += dx * scale
  if (!blocked(s, p.x, p.z + dz * scale, p)) p.z += dz * scale
  settle(p, dt)
