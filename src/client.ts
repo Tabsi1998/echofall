@@ -25,7 +25,7 @@ const saveKey=KEYS.save
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}}
 const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}
 let intro=0,sceneLine=0
-let view,room,s,id,active=false,busy=false,yaw=0,pitch=0,keys=new Set(),drag=false,panel='',radEnd=0,lastSave=0,lastStep=0,wasGround=true,previous={},disconnected=false
+let view,room,s,id,active=false,busy=false,yaw=0,pitch=0,keys=new Set(),drag=false,panel='',radEnd=0,lastSave=0,lastStep=0,wasGround=true,fallV=0,lastY=0,lastPose=-1,wasWalking=false,previous={},disconnected=false
 const client=new Client(location.origin)
 const stored=read(saveKey+'.options')
 const opt=stored&&typeof stored==='object'&&!Array.isArray(stored)?stored:{name:'',sense:2} // kaputte Einträge dürfen den Start nicht verhindern
@@ -173,7 +173,7 @@ function stopIntro(){
 $('skip').onclick=stopIntro
 function exit(){
  intro=0;$('intro').hidden=true
- save();active=false;closePanel();endAsk();dropHold();$('found').hidden=true;endAt=0;weapon='echo';ads=false;duckOn=false;echoMode='pulse';pingAt=0;menuSound.enter();document.exitPointerLock?.();const old=room;room=null;old?.leave()
+ save();active=false;closePanel();endAsk();dropHold();$('found').hidden=true;endAt=0;weapon='echo';ads=false;duckOn=false;echoMode='pulse';pingAt=0;lastPose=-1;ambience.quiet();menuSound.enter();document.exitPointerLock?.();const old=room;room=null;old?.leave()
  $('menu').hidden=false;$('hud').hidden=true;$('radio').hidden=true;refresh();poll();first()
 }
 function pause(){
@@ -260,7 +260,7 @@ function shoot(){
  if(!(p.mag>0)){gunCool=now+260;audio.play('gun.empty');view?.dry();if(p.rounds>0)send('reload');else radio('system','line.system.no_ammo');return}
  const aim={yaw,pitch,ads}
  if(room){if(disconnected)return;room.send('fire',aim)}else if(!fire(s,id,aim))return
- gunCool=now+GUN.gap*1000;audio.play('gun.shot',{vary:.05});view?.shot()
+ gunCool=now+GUN.gap*1000;audio.play('gun.shot',{vary:.05});ambience.shotTail(true,0,p.x,p.z);view?.shot()
  pitch=Math.min(1.3,pitch+(ads?.006:.011));yaw+=(Math.random()-.5)*.006 // die Mündung steigt, man zieht selbst nach
 }
 function mark(k){const m=$('hitmark');m.className=k==='plate'?'plate':'';m.hidden=true;void m.offsetWidth;m.hidden=false;markEnd=performance.now()+300}
@@ -448,7 +448,7 @@ function animate(ms){
  if(!active||!s?.players[id]){
   // Hauptmenü: lebende Szene mit eigener Kamera
   if(view&&!active&&!document.hidden){
-   menu.step(dt);if(sound){ambience.update(dt,CAMERA.pos[0],CAMERA.pos[2]);menuSound.update(dt)}
+   menu.step(dt);if(sound){ambience.update(dt,CAMERA.pos[0],CAMERA.pos[2]);ambience.quiet();menuSound.update(dt)}
    let sh=devShot||menu.shot(ms/1000,dt*2.5,calm())
    if(leaveAt&&!calm())sh=approach(sh,(ms-leaveAt)/LEAVE)
    view(menu.s,menu.id,0,0,ms/1000,false,0,false,sh)
@@ -473,11 +473,18 @@ function animate(ms){
  if(ms-lastSave>2000){save();lastSave=ms}
  ambience.update(dt,p.x,p.z)
  events(p)
- if(panel==='end')return
- if(panel&&!room&&panel!=='map')return
+ if(panel==='end'||(panel&&!room&&panel!=='map')||disconnected){ambience.quiet();lastPose=-1;if(!disconnected||panel==='end')return} // Pause, Ende, Verbindung weg: eigene Schleifen still
  const onGround=grounded(p)
- if(onGround&&!wasGround){ambience.playerStep(p.x,p.z,true);lastStep=ms} // Landung
- wasGround=onGround
+ if(onGround&&!wasGround&&!p.climb){ambience.land(p.x,p.z,-fallV);lastStep=ms} // Landung: je tiefer der Fall, desto lauter
+ if(!onGround)fallV=(p.y-lastY)/Math.max(dt,1e-3)
+ wasGround=onGround;lastY=p.y
+ // Eigene Geräusche (#26): Atem nach dem Rennen, Kleidung bei Haltungswechsel und beim Loslaufen
+ if(!disconnected)ambience.exert(dt,!!i.run&&walking&&!p.duck)
+ const pose=(p.duck?1:0)+(p.lean||0)*2+(p.climb?8:0)
+ if(lastPose<0)lastPose=pose // Spielstand geladen oder Pause vorbei: die Haltung ist kein Wechsel
+ if(pose!==lastPose||(walking&&!wasWalking&&onGround)){ambience.cloth(pose!==lastPose?1:.55);lastPose=pose}
+ wasWalking=walking
+ if(!disconnected)ambience.walkerHum(Math.hypot(p.x-s.bot.x,p.z-s.bot.z),s.bot.mode)
  if(walking&&onGround&&ms-lastStep>(p.duck?720:i.run?265:445)){ambience.playerStep(p.x,p.z,i.run,!!p.duck);lastStep=ms} // geduckt leise und langsam
  const [x,z]=places[target(s)],name=t('place.'+target(s)),dist=Math.hypot(p.x-x,p.z-z),bearing=Math.atan2(x-p.x,p.z-z)+yaw
  const degrees=Math.atan2(Math.sin(bearing),Math.cos(bearing))*180/Math.PI

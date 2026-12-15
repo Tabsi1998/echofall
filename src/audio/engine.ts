@@ -65,6 +65,7 @@ export function play(name: string, {bus: b = 'sfx', gain: g = 1, vary = .05, rat
  const buffer = variant(name)
  if (!buffer) return false
  const src = ctx!.createBufferSource(), amp = ctx!.createGain()
+ played.push(name); if (played.length > 60) played.shift()
  src.buffer = buffer; src.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * vary)
  amp.gain.value = g * (1 - Math.random() * vary * 2)
  src.connect(amp); amp.connect(bus[b]); src.start(ctx!.currentTime + delay)
@@ -116,7 +117,9 @@ function curve(up: boolean) {
 }
 // Nur für Tests und Entwicklerhaken: Zugriff auf Kontext und Pegel am Ausgang.
 let recorder: MediaStreamAudioDestinationNode | null = null
+const played: string[] = [] // die letzten ausgelösten Klänge, nur für Prüfskripte
 export const dev = {
+ played: () => played.slice(), forget: () => {played.length = 0},
  get ctx() {return ctx},
  has: (name: string) => buffers.has(name),
  // Ausgang als Stream abgreifen, z. B. um ein Rundgang-Video mit Ton aufzunehmen
