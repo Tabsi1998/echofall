@@ -50,6 +50,10 @@ export function initial() {
 // Waffe des Wächters: aim = Warnzeit läuft, burst = Schüsse übrig, warn/shot zählen hoch (die Darstellung erkennt daran Neues)
 function arms() {return {aim: 0, burst: 0, gap: 0, rest: 0, target: '', warn: 0, shot: 0, shots: []}}
 // Zustand unter Beschuss: hp = Panzerung übrig, blind/slow/stagger/down = Restzeiten, struck zählt Treffer hoch (Darstellung), zone = zuletzt getroffene Zone
+// ECHO-Gerät (#25): Impuls und Scan teilen sich einen Akku (p.energy, lädt 6 je Sekunde; Rennen zehrt am selben Akku).
+// Scan: zeigt den Wächter für `show` Sekunden durch Wände (Schwachstellen, Sichtkegel), auch wenn er weit weg ist.
+// Preis: näher als `notice` hört er das Signal und sieht am Ort des Senders nach.
+export const ECHO = {pulse: 50, reach: 12, freeze: 5, scan: 20, range: 45, show: 8, gap: 1.5, notice: 28, look: 5}
 function shell() {return {hp: GUN.hp, blind: 0, slow: 0, stagger: 0, down: 0, struck: 0, zone: '', boots: 0}}
 export function machine(s) {return [s.bot.x, s.bot.z]}
 // Pistole (#17) und Trefferzonen (#18). Munition ist knapp: 8 im Magazin, 16 in Reserve, eine Schachtel im Depot.
@@ -196,6 +200,7 @@ export function tick(s, dt) {
  if (!Number.isFinite(b.hp)) Object.assign(b, shell()) // Spielstände von vor #17
  if (!Array.isArray(s.fire)) {s.fire = []; s.fired = 0}
  for (const k of ['blind', 'slow', 'stagger']) b[k] = Math.max(0, b[k] - dt)
+ b.scan = Math.max(0, (b.scan || 0) - dt) // so lange zeigt der Scan ihn an
  // Heruntergefahren: liegt still, bis der Neustart durch ist
  if (b.mode === 'down') {
   s.freeze = Math.max(0, s.freeze - dt); b.speed = 0; b.aim = b.burst = 0
@@ -348,6 +353,7 @@ function damage(s, dt, active) {
  for (const p of Object.values(s.players) as any[]) {
   p.cool = Math.max(0, p.cool - dt)
   armed(p).gun = Math.max(0, p.gun - dt)
+  p.scan = Math.max(0, (p.scan || 0) - dt)
   if (p.reload > 0 && (p.reload -= dt) <= 0) {const n = Math.min(GUN.mag - p.mag, p.rounds); p.mag += n; p.rounds -= n; p.reload = 0}
   p.shield = Math.max(0, (p.shield || 0) - dt)
   p.energy = Math.min(100, p.energy + dt * 6)
@@ -446,7 +452,17 @@ export function interact(s, id, cmd) {
  const p = s.players[id]
  if (!p || s.done) return false
  if (cmd === 'reload') {if (armed(p).reload > 0 || p.mag >= GUN.mag || p.rounds <= 0) return false; p.reload = GUN.reload; return true}
- if (cmd === 'pulse' && s.bot.mode !== 'down' && p.energy >= 50 && !s.freeze && Math.hypot(p.x - s.bot.x, p.z - s.bot.z) < 12) {s.freeze = 5; p.energy -= 50; s.bot.mode = 'search'; s.bot.look = 8; s.bot.tx = p.x; s.bot.tz = p.z; return true}
+ if (cmd === 'pulse' && s.bot.mode !== 'down' && p.energy >= ECHO.pulse && !s.freeze && Math.hypot(p.x - s.bot.x, p.z - s.bot.z) < ECHO.reach) {s.freeze = ECHO.freeze; p.energy -= ECHO.pulse; s.bot.mode = 'search'; s.bot.look = 8; s.bot.tx = p.x; s.bot.tz = p.z; return true}
+ if (cmd === 'scan') {
+  if (!(p.energy >= ECHO.scan) || p.scan > 0) return false
+  const b = s.bot, d = Math.hypot(p.x - b.x, p.z - b.z)
+  p.energy -= ECHO.scan; p.scan = ECHO.gap
+  s.scans = (s.scans || 0) + 1; s.scanAt = [p.x, p.z, d < ECHO.range ? 1 : 0, s.time] // Welle für alle sichtbar; 1 = etwas gefunden; Zeitpunkt, damit Nachzügler keine alte Welle hören
+  if (d < ECHO.range) b.scan = ECHO.show
+  // Er bemerkt das Signal: auf Streife oder Suche geht er zum Sender. In der Jagd, erstarrt oder still ändert es nichts.
+  if (d < ECHO.notice && !s.freeze && !b.hold && (b.mode === 'patrol' || b.mode === 'search')) {b.look = Math.max(b.mode === 'search' ? b.look || 0 : 0, ECHO.look); b.mode = 'search'; b.tx = p.x; b.tz = p.z}
+  return true
+ }
  if (cmd === 'aid' && p.aid > 0 && p.hp < 100) {p.hp = Math.min(100, p.hp + 60); p.aid--; return true}
  const k = near(s, p)
  if (k === 'elena' && cmd === 'accept' && !s.met) s.met = true

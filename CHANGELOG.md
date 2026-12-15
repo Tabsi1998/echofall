@@ -9,6 +9,10 @@
 - Weiße Welt bei langsamer Leitung: Das Spiel wartet jetzt, bis alle Texturen geladen sind, und zeigt den Fortschritt.
 
 ### Neu
+- ECHO-Scan (#25): Taste T (oder Scan-Modus am Gerät und Linksklick) schickt eine Welle los. Ist der Wächter näher als 45 m, zeigt das Gerät ihn 8 Sekunden lang auch durch Wände: Marken auf Sensor, Kühler und Gelenken, eine Marke über dem Rumpf und sein Sichtkegel als Fächer am Boden. Kostet 20 Energie, 1,5 s Abklingzeit.
+- Preis des Scans: Näher als 28 m bemerkt der Wächter das Signal und sieht am Ort des Senders nach.
+- Impuls und Scan teilen sich den Akku. Der Modus steht auf dem Gerät (IMPULS / SCAN); Taste 1 mit dem Gerät in der Hand oder das Mausrad (Impuls → Scan → Pistole) wechseln ihn.
+- Neue Klänge für Scan, Fund und Moduswechsel (`tools/audio/build_echo.py`). Logiktests in `tests/echo.test.mjs`, Prüfung mit echten Tasten: `tests/echo_check.cjs`.
 - Bewegung (#16): Ducken mit C (umschalten oder halten, einstellbar): man geht langsam und leise, der Wächter sieht einen erst ab 12 m statt 17 m und hört einen erst ab 3 m statt 6 m, Bänke decken, die Pistole streut weniger. Wer rennt, ist dagegen auf 9 m zu hören.
 - Lehnen mit Y (links) und X (rechts): Blick und Mündung rücken bis 45 cm zur Seite, der Körper bleibt in Deckung – so schießt man an Stützen und Wagenecken vorbei. In Wände lehnt man nicht hinein.
 - Hochziehen: Leertaste an der Bahnsteigkante zieht einen aus dem Gleisbett hoch (0,6 s, Blick nickt zur Kante, die Hände sind kurz weg) statt des Hopsers. Auf freier Fläche springt man wie bisher.
