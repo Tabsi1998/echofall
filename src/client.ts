@@ -228,7 +228,7 @@ async function leaveMenu(){
  await new Promise(r=>setTimeout(r,ms+80)) // kleine Reserve, damit die Blende sicher ganz schwarz ist
 }
 function send(cmd){if(room){if(!disconnected)room.send('use',cmd)}else if(interact(s,id,cmd))save()}
-// In der Hand: ECHO-Gerät (1) oder Pistole (2). Linksklick/F benutzt, was man hält: Impuls bzw. Schuss. Rechtsklick zielt, R lädt nach.
+// In der Hand: ECHO-Gerät (1) oder Pistole (2). Linksklick benutzt, was man hält: Impuls bzw. Schuss. Rechtsklick zielt, R lädt nach.
 // Munition, Schussfolge und Treffer rechnet sim.ts (solo) bzw. der Server; hier nur Eingabe, Rückstoß und Klang.
 let weapon='echo',ads=false,gunCool=0,lastFire=0,gunTold=false,markEnd=0,swapAt=0
 function swapTo(w){
@@ -242,7 +242,7 @@ function pulse(){
  if(p.energy<ECHO.pulse||Math.hypot(p.x-m[0],p.z-m[1])>=ECHO.reach)return radio('system',p.energy<ECHO.pulse?'line.system.no_energy':'line.system.out_of_range')
  send('pulse');view?.arms?.pulse()
 }
-// ECHO-Modi (#25): Impuls und Scan aus einem Akku. Linksklick/F löst den gewählten Modus aus, Taste 1 (Gerät schon in der Hand)
+// ECHO-Modi (#25): Impuls und Scan aus einem Akku. Linksklick löst den gewählten Modus aus, Taste 1 (Gerät schon in der Hand)
 // oder das Mausrad wechseln ihn; T scannt direkt, auch mit der Pistole in der Hand. Regeln in sim.ts (ECHO).
 let echoMode='pulse',pingAt=0
 function setMode(m){if(echoMode===m)return;echoMode=m;audio.play('echo.mode')}
@@ -265,7 +265,7 @@ function shoot(){
 }
 function mark(k){const m=$('hitmark');m.className=k==='plate'?'plate':'';m.hidden=true;void m.offsetWidth;m.hidden=false;markEnd=performance.now()+300}
 // Live-Interaktion (Regeln in sim.ts, Abläufe in live.ts): Gespräch und Wahl stehen als Auswahl im HUD, Tor, Zellen, Schaltwarte
-// und Mast werden mit gehaltenem E bedient (Ring ums Fadenkreuz). Kein Fenster, die Welt läuft weiter.
+// und Mast werden mit gehaltenem F bedient (Ring ums Fadenkreuz). Kein Fenster, die Welt läuft weiter.
 let ask=null,hold=idle(),holdV=0,holdLoop=null,speakEnd=0,foundEnd=0,endAt=0,turnUntil=0
 function offer(kind,tag,line,choices,note=''){
  ask={kind,choices}
@@ -350,15 +350,14 @@ onkeydown=e=>{
  if(e.code==='KeyJ')return journal()
  keys.add(e.code)
  if(ask){const i=choiceKey(e.code,ask.choices.length);if(i>=0)return choose(i)}
- if(e.code==='KeyE')use()
+ if(e.code==='KeyF')use()
  if(e.code==='KeyH')send('aid')
- if(e.code==='KeyQ'||e.code==='KeyG')pulse()
+ if(e.code==='KeyG')pulse()
  if(e.code==='KeyT')scan()
  if(e.code==='KeyC'&&opt.duck!=='hold')duckOn=!duckOn
  if(!ask){
   if(e.code==='Digit1'){if(weapon==='echo')setMode(echoMode==='scan'?'pulse':'scan');else swapTo('echo')}
   if(e.code==='Digit2')swapTo('gun')
-  if(e.code==='KeyF')shoot()
   if(e.code==='KeyR'&&weapon==='gun')send('reload')
  }
 }
@@ -387,13 +386,13 @@ onwheel=e=>{
 onmousemove=e=>{if(!active)menu.point(e.clientX/innerWidth*2-1,e.clientY/innerHeight*2-1)
  if(active&&!panel&&(drag||document.pointerLockElement)){const k=.001*opt.sense*(ads&&weapon==='gun'?.6:1);turnUntil=0;yaw-=e.movementX*k;pitch=Math.max(-1.3,Math.min(1.3,pitch-e.movementY*k))}}
 const down=c=>Number(keys.has(c))
-// Ducken mit C: umschalten (Standard) oder halten, je nach Einstellung. Sprung und Sprint richten einen auf. Lehnen: Y links, X rechts
-// (e.code nennt die Tasten nach ihrer Lage: KeyZ ist auf deutschen Tastaturen das Y).
+// Ducken mit C: umschalten (Standard) oder halten, je nach Einstellung. Sprung und Sprint richten einen auf. Lehnen: Q links, E rechts.
+// Benutzen und Halten liegt auf F, der Impuls auf G, geschossen wird nur mit der linken Maustaste.
 let duckOn=false
 function input(){
  const a=down('KeyD')-down('KeyA'),b=down('KeyS')-down('KeyW')
  if(down('Space')||down('ShiftLeft'))duckOn=false
- return {x:a*Math.cos(yaw)+b*Math.sin(yaw),z:b*Math.cos(yaw)-a*Math.sin(yaw),yaw,run:!!down('ShiftLeft'),jump:!!down('Space'),duck:opt.duck==='hold'?!!down('KeyC')&&!down('ShiftLeft')&&!down('Space'):duckOn,lean:down('KeyX')-down('KeyZ')}
+ return {x:a*Math.cos(yaw)+b*Math.sin(yaw),z:b*Math.cos(yaw)-a*Math.sin(yaw),yaw,run:!!down('ShiftLeft'),jump:!!down('Space'),duck:opt.duck==='hold'?!!down('KeyC')&&!down('ShiftLeft')&&!down('Space'):duckOn,lean:down('KeyE')-down('KeyQ')}
 }
 setInterval(()=>{if(active&&room&&!disconnected)room.send('move',input())},50)
 function events(p){
@@ -493,7 +492,7 @@ function animate(ms){
  $('goal').textContent=t(goal(s));$('range').textContent=t('hud.range',{name,m:Math.ceil(dist)})
  const a=action(s,p),[mx,mz]=machine(s),k=near(s,p),free=!ask&&!s.done&&!!a&&!a.endsWith('.locked')
  // Halten: E gedrückt, Ziel im Blick und frei. Der Befehl geht erst am Ende los, die Regeln prüft sim.ts.
- const r=holdStep(hold,free&&k in HOLD?k:'',!panel&&down('KeyE'),dt);hold=r.h;holdV=r.v
+ const r=holdStep(hold,free&&k in HOLD?k:'',!panel&&down('KeyF'),dt);hold=r.h;holdV=r.v
  if(r.done){if(k==='grid')gridAsk();else send(k)}
  if(holdV>0&&!holdLoop)holdLoop=audio.loop('int.hold',{bus:'sfx',gain:.8,fade:.15})
  else if(!holdV&&holdLoop){holdLoop.stop(.12);holdLoop=null}

@@ -14,6 +14,7 @@ const url=env('URL')||'http://127.0.0.1:32171'
  await p.waitForFunction(()=>ECHODEV.ambience.dev.own().length===2);await p.waitForTimeout(1500)
  let bad=0
  const ok=(c,text)=>{console.log((c?'OK     ':'FEHLER ')+text);if(!c)bad++}
+ const pull=async()=>{if(!await p.evaluate(()=>!!document.pointerLockElement)){await p.mouse.click(800,450);await p.waitForTimeout(120)}await p.mouse.click(800,450)} // Schuss: linke Maustaste bei gefangenem Zeiger
  const wait=ms=>p.waitForTimeout(ms),st=()=>p.evaluate(()=>ECHODEV.state())
  const heard=async()=>{const l=await p.evaluate(()=>{const l=ECHODEV.audio.dev.played();ECHODEV.audio.dev.forget();return l});return l}
  const has=(l,k)=>l.includes(k)
@@ -26,7 +27,7 @@ const url=env('URL')||'http://127.0.0.1:32171'
  // Kleidung: Ducken, Aufstehen, Lehnen, Loslaufen
  await p.keyboard.press('KeyC');await wait(250);let l=await heard();ok(has(l,'player.cloth'),'Ducken raschelt')
  await p.keyboard.press('KeyC');await wait(250);l=await heard();ok(has(l,'player.cloth'),'Aufstehen raschelt')
- await p.keyboard.down('KeyX');await wait(250);await p.keyboard.up('KeyX');await wait(200);l=await heard();ok(l.filter(k=>k==='player.cloth').length===2,'Lehnen und Aufrichten rascheln je einmal: '+l.filter(k=>k==='player.cloth').length)
+ await p.keyboard.down('KeyE');await wait(250);await p.keyboard.up('KeyE');await wait(200);l=await heard();ok(l.filter(k=>k==='player.cloth').length===2,'Lehnen und Aufrichten rascheln je einmal: '+l.filter(k=>k==='player.cloth').length)
  await wait(400);await heard();await p.keyboard.down('KeyW');await wait(700);l=await heard();ok(has(l,'player.cloth')&&has(l,'player.step.stone'),'Loslaufen: Rascheln und Schritt auf Pflaster')
  // Atem: 6 s rennen (auch wenn der Akku leer ist, hält man die Taste und strengt sich an)
  ok(await p.evaluate(()=>ECHODEV.ambience.dev.effort)<.2,'Im Gehen keine Anstrengung')
@@ -43,7 +44,7 @@ const url=env('URL')||'http://127.0.0.1:32171'
  await p.keyboard.press('Digit2');await wait(700)
  for(const [name,x,z,tail] of [['im Freien',5,14,'gun.tail.open'],['unter dem Dach',-6,14,'gun.tail.roof'],['im Depot',-10,-46,'gun.tail.inside']]){
   await p.evaluate(a=>ECHODEV.cam(a[0],a[1],0,.6),[x,z]);await wait(1200);await heard()
-  await p.keyboard.press('KeyF');await wait(300);l=await heard()
+  await pull();await wait(300);l=await heard()
   ok(has(l,'gun.shot')&&has(l,tail)&&has(l,'gun.shell'),'Schuss '+name+': Knall, Nachhall ('+tail+'), Hülse')
   ok(l.filter(k=>k.startsWith('gun.tail.')).length===1,'… und nur ein Nachhall')
  }

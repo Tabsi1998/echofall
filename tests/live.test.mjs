@@ -33,8 +33,8 @@ test('Halten: Zielwechsel oder nichts Haltbares im Blick sperrt bis zum Loslasse
 })
 test('Auswahl: Ziffern und Ziffernblock, E nimmt die erste, sonst nichts',()=>{
  assert.equal(choiceKey('Digit1',3),0);assert.equal(choiceKey('Digit3',3),2);assert.equal(choiceKey('Numpad2',3),1)
- assert.equal(choiceKey('Digit4',3),-1);assert.equal(choiceKey('Digit0',3),-1);assert.equal(choiceKey('KeyE',3),0)
- assert.equal(choiceKey('KeyE',0),-1,'reine Sprechzeile: E wählt nichts');assert.equal(choiceKey('KeyW',3),-1);assert.equal(choiceKey('Space',2),-1)
+ assert.equal(choiceKey('Digit4',3),-1);assert.equal(choiceKey('Digit0',3),-1);assert.equal(choiceKey('KeyF',3),0);assert.equal(choiceKey('KeyE',3),-1,'E lehnt, wählt nichts')
+ assert.equal(choiceKey('KeyF',0),-1,'reine Sprechzeile: F wählt nichts');assert.equal(choiceKey('KeyW',3),-1);assert.equal(choiceKey('Space',2),-1)
 })
 test('Gespräch mit Elena: Zusage über beide Wege, „Später“ ändert nichts, Rückweg führt zum Anfang',()=>{
  assert.equal(opening(initial()),'first');assert.equal(opening({...initial(),met:true}),'again')

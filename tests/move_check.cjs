@@ -25,14 +25,14 @@ fs.mkdirSync(out,{recursive:true})
  let z0=s.z;await p.keyboard.down('KeyW');await wait(1000);await p.keyboard.up('KeyW');s=await st()
  ok(z0-s.z>1.5&&z0-s.z<2.4,'Geduckt langsam: '+(z0-s.z).toFixed(2)+' m in 1 s')
  await p.keyboard.press('KeyC');await wait(600);s=await st();ok(!s.duck&&s.eye>1.58,'C richtet wieder auf')
- await p.keyboard.press('KeyC');await wait(300);await p.keyboard.press('Space');await wait(900);s=await st();ok(!s.duck,'Sprung richtet auf')
- // Lehnen: X rechts, Y (KeyZ) links
+ await p.keyboard.press('KeyC');await wait(300);await p.keyboard.down('Space');await wait(120);await p.keyboard.up('Space');await wait(900);s=await st();ok(!s.duck,'Sprung richtet auf')
+ // Lehnen: E rechts, Q links
  await p.evaluate(()=>ECHODEV.cam(-6,14,0,0));await wait(400)
- await p.keyboard.down('KeyX');await wait(600);s=await st()
+ await p.keyboard.down('KeyE');await wait(600);s=await st()
  let cx=await p.evaluate(()=>ECHOSCENE.camera.position.x)
- ok(s.lean===1&&cx-s.x>.38&&s.roll<-.06,'X lehnt nach rechts: Versatz '+(cx-s.x).toFixed(2)+' m, Neigung '+s.roll);await shot('move-2-rechts')
- await p.keyboard.up('KeyX');await p.keyboard.down('KeyZ');await wait(600);s=await st();cx=await p.evaluate(()=>ECHOSCENE.camera.position.x)
- ok(s.lean===-1&&cx-s.x<-.38&&s.roll>.06,'Y lehnt nach links: Versatz '+(cx-s.x).toFixed(2)+' m');await p.keyboard.up('KeyZ');await wait(500)
+ ok(s.lean===1&&cx-s.x>.38&&s.roll<-.06,'E lehnt nach rechts: Versatz '+(cx-s.x).toFixed(2)+' m, Neigung '+s.roll);await shot('move-2-rechts')
+ await p.keyboard.up('KeyE');await p.keyboard.down('KeyQ');await wait(600);s=await st();cx=await p.evaluate(()=>ECHOSCENE.camera.position.x)
+ ok(s.lean===-1&&cx-s.x<-.38&&s.roll>.06,'Q lehnt nach links: Versatz '+(cx-s.x).toFixed(2)+' m');await p.keyboard.up('KeyQ');await wait(500)
  s=await st();ok(s.lean===0&&Math.abs(s.roll)<.02,'Loslassen richtet auf')
  // An der Stütze (x -4,1 z 12): nach links ist kein Platz für den vollen Versatz... rechts an der Stütze vorbei sehen
  // Vom Bahnsteig ins Gleisbett fallen: Landung federt
@@ -47,6 +47,9 @@ fs.mkdirSync(out,{recursive:true})
  for(let i=0;i<5;i++){await wait(60);const q=await st();seen=seen||q.climb;top=Math.max(top,q.y);if(i===2)await shot('move-3-hochziehen')}
  await wait(700);await p.keyboard.up('KeyW');s=await st()
  ok(seen,'Leertaste an der Kante: hochziehen');ok(s.y===0&&s.x<-3.2&&top<=.01,'Oben auf dem Bahnsteig ohne Hopser: x='+s.x+', höchster Punkt '+top)
+ // Q/E lehnen nur: neben der Maschine kein Impuls, nichts benutzt
+ await p.evaluate(()=>ECHODEV.bot(-6,8,Math.PI,true));await wait(300);await p.keyboard.down('KeyQ');await wait(300);await p.keyboard.up('KeyQ');await p.keyboard.down('KeyE');await wait(300);await p.keyboard.up('KeyE');await wait(200);s=await st()
+ ok(s.freeze===0&&s.energy>90,'Q/E neben der Maschine: kein Impuls ('+s.freeze+', '+s.energy+')')
  console.log('Fehler:',JSON.stringify(errors));if(errors.length)bad++
  console.log(bad?'NICHT BESTANDEN ('+bad+')':'BESTANDEN')
  await b.close();process.exit(bad?1:0)
