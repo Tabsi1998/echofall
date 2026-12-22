@@ -1,5 +1,5 @@
 import {Client} from '@colyseus/sdk'
-import {initial,spawn,move,tick,action,near,interact,target,goal,places,machine,grounded,fire,GUN,ECHO} from './sim'
+import {initial,spawn,move,tick,action,near,interact,target,goal,places,machine,grounded,fire,toss,GUN,ECHO} from './sim'
 import {t} from './text/index'
 import {texturesReady,sharpen} from './render/materials'
 import {scene,load,events as viewEvents} from './view'
@@ -230,7 +230,7 @@ async function leaveMenu(){
 function send(cmd){if(room){if(!disconnected)room.send('use',cmd)}else if(interact(s,id,cmd))save()}
 // In der Hand: ECHO-Gerät (1) oder Pistole (2). Linksklick benutzt, was man hält: Impuls bzw. Schuss. Rechtsklick zielt, R lädt nach.
 // Munition, Schussfolge und Treffer rechnet sim.ts (solo) bzw. der Server; hier nur Eingabe, Rückstoß und Klang.
-let weapon='echo',ads=false,gunCool=0,lastFire=0,gunTold=false,markEnd=0,swapAt=0
+let droneTold=false,weapon='echo',ads=false,gunCool=0,lastFire=0,gunTold=false,markEnd=0,swapAt=0
 function swapTo(w){
  if(weapon===w||!active||intro)return
  weapon=w;ads=false;swapAt=performance.now();audio.play('gun.draw')
@@ -262,6 +262,12 @@ function shoot(){
  if(room){if(disconnected)return;room.send('fire',aim)}else if(!fire(s,id,aim))return
  gunCool=now+GUN.gap*1000;audio.play('gun.shot',{vary:.05});ambience.shotTail(true,0,p.x,p.z);view?.shot()
  pitch=Math.min(1.3,pitch+(ads?.006:.011));yaw+=(Math.random()-.5)*.006 // die Mündung steigt, man zieht selbst nach
+}
+// Steinwurf (#46): V wirft in Blickrichtung, die Maschinen gehen dem Geräusch nach. Regeln in sim.ts (toss, NOISE).
+function throwStone(){
+ if(!active||intro||panel||ask||s.done)return
+ const aim={yaw}
+ if(room){if(!disconnected)room.send('toss',aim)}else if(toss(s,id,aim))save()
 }
 function mark(k){const m=$('hitmark');m.className=k==='plate'?'plate':'';m.hidden=true;void m.offsetWidth;m.hidden=false;markEnd=performance.now()+300}
 // Live-Interaktion (Regeln in sim.ts, Abläufe in live.ts): Gespräch und Wahl stehen als Auswahl im HUD, Tor, Zellen, Schaltwarte
@@ -354,6 +360,7 @@ onkeydown=e=>{
  if(e.code==='KeyH')send('aid')
  if(e.code==='KeyG')pulse()
  if(e.code==='KeyT')scan()
+ if(e.code==='KeyV')throwStone()
  if(e.code==='KeyC'&&opt.duck!=='hold')duckOn=!duckOn
  if(!ask){
   if(e.code==='Digit1'){if(weapon==='echo')setMode(echoMode==='scan'?'pulse':'scan');else swapTo('echo')}
@@ -424,9 +431,18 @@ function events(p){
  // Pistole: Nachladen hören, eigene Treffer am Fadenkreuz sehen, Ausfall und Neustart des Wächters über Funk
  if(p.reload>0&&!(previous.reload>0))audio.play('gun.reload')
  if((s.fired||0)<lastFire)lastFire=0
- for(const q of s.fire||[]){if(q.n<=lastFire)continue;lastFire=q.n;if(q.by===id&&s.time-q.t<.5&&['sensor','joint','cooler','plate'].includes(q.k))mark(q.k)}
+ for(const q of s.fire||[]){if(q.n<=lastFire)continue;lastFire=q.n;if(q.by===id&&s.time-q.t<.5){if(['sensor','joint','cooler','plate'].includes(q.k))mark(q.k);else if(q.k?.startsWith('drone.'))mark(q.k==='drone.body'?'plate':'weak')}}
  if(s.bot.mode==='down'&&previous.botMode!=='down')radio('marcus','line.marcus.bot_down')
  if((s.bot.boots||0)>previous.boots)radio('marcus','line.marcus.bot_back')
+ // Steinwurf, Drohne und Alarm (#46, #47)
+ const q=s.drone,was=previous.drone
+ if(s.tossed&&s.tossed.n>(previous.tossed?.n||0)&&s.time-s.tossed.t<.5){audio.play('ai.toss');setTimeout(()=>audio.play('ai.stone',{gain:Math.max(.15,1-Math.hypot(s.tossed.x-p.x,s.tossed.z-p.z)/20)}),360)}
+ if(q&&was){
+  if(q.mode!=='dock'&&was.mode==='dock')radio('marcus','line.marcus.drone')
+  if(q.reports>was.reports){audio.play('drone.report');if(!droneTold){droneTold=true;radio('marcus','line.marcus.drone_call')}}
+  if(q.mode==='down'&&was.mode!=='down'){audio.play('drone.down');radio('marcus','line.marcus.drone_down')}
+ }
+ if((s.alert?.lv||0)===2&&(previous.alert?.lv||0)<2)audio.play('ai.alarm')
  previous={...s,hp:p.hp,hits:p.hits,reload:p.reload,botMode:s.bot.mode,boots:s.bot.boots||0}
 }
 // Treffer: roter Rand auf der Seite, von der geschossen wurde
@@ -484,6 +500,7 @@ function animate(ms){
  if(pose!==lastPose||(walking&&!wasWalking&&onGround)){ambience.cloth(pose!==lastPose?1:.55);lastPose=pose}
  wasWalking=walking
  if(!disconnected)ambience.walkerHum(Math.hypot(p.x-s.bot.x,p.z-s.bot.z),s.bot.mode)
+ if(!disconnected&&s.drone)ambience.droneHum(Math.hypot(p.x-s.drone.x,p.z-s.drone.z,(p.y||0)-s.drone.y),s.drone.mode)
  if(walking&&onGround&&ms-lastStep>(p.duck?720:i.run?265:445)){ambience.playerStep(p.x,p.z,i.run,!!p.duck);lastStep=ms} // geduckt leise und langsam
  const [x,z]=places[target(s)],name=t('place.'+target(s)),dist=Math.hypot(p.x-x,p.z-z),bearing=Math.atan2(x-p.x,p.z-z)+yaw
  const degrees=Math.atan2(Math.sin(bearing),Math.cos(bearing))*180/Math.PI
@@ -531,7 +548,7 @@ if(new URLSearchParams(location.search).has('dev'))(window as any).ECHODEV={
  cam(x,z,y,pi){const p=s?.players?.[id];if(!p)return;p.x=x;p.z=z;yaw=y;pitch=pi;closePanel();endAsk();dropHold();radEnd=0;$('radio').hidden=true;return true},
  info:()=>(window as any).ECHOINFO?.(),
  state:()=>{const p=s?.players?.[id];return p&&{x:+p.x.toFixed(2),z:+p.z.toFixed(2),y:+p.y.toFixed(2),hp:p.hp,energy:p.energy,met:s.met,freeze:+s.freeze.toFixed(1),bot:s.bot.mode,botDist:+Math.hypot(p.x-s.bot.x,p.z-s.bot.z).toFixed(1),panel,
-  time:+s.time.toFixed(2),open:s.open,owner:!!s.owner,spare:s.spare,grid:s.grid,done:s.done,note:s.note,tape:s.tape,bag:s.bag,ask:ask?.kind||'',choices:ask?.choices.length||0,hold:+holdV.toFixed(2),found:!$('found').hidden,prompt:$('prompt').textContent,hits:p.hits,shot:s.bot.shot,warn:s.bot.warn,aim:+(s.bot.aim||0).toFixed(2),weapon,mag:p.mag,rounds:p.rounds,reload:+(p.reload||0).toFixed(2),fired:s.fired,last:s.fire?.at(-1)?.k||'',botHp:s.bot.hp,blind:+(s.bot.blind||0).toFixed(1),slow:+(s.bot.slow||0).toFixed(1),down:+(s.bot.down||0).toFixed(1),boots:s.bot.boots,ammo:s.ammo,mark:!$('hitmark').hidden,scan:+(s.bot.scan||0).toFixed(1),scans:s.scans||0,mode:echoMode,shown:+(view?.scan?.shown||0).toFixed(2),duck:!!p.duck,lean:p.lean||0,climb:!!p.climb,eye:+(view?ECHOSCENE.camera.position.y-p.y:0).toFixed(2),roll:+(view?ECHOSCENE.camera.rotation.z:0).toFixed(3)}},
+  time:+s.time.toFixed(2),open:s.open,owner:!!s.owner,spare:s.spare,grid:s.grid,done:s.done,note:s.note,tape:s.tape,bag:s.bag,ask:ask?.kind||'',choices:ask?.choices.length||0,hold:+holdV.toFixed(2),found:!$('found').hidden,prompt:$('prompt').textContent,hits:p.hits,shot:s.bot.shot,warn:s.bot.warn,aim:+(s.bot.aim||0).toFixed(2),weapon,mag:p.mag,rounds:p.rounds,reload:+(p.reload||0).toFixed(2),fired:s.fired,last:s.fire?.at(-1)?.k||'',botHp:s.bot.hp,blind:+(s.bot.blind||0).toFixed(1),slow:+(s.bot.slow||0).toFixed(1),down:+(s.bot.down||0).toFixed(1),boots:s.bot.boots,ammo:s.ammo,mark:!$('hitmark').hidden,scan:+(s.bot.scan||0).toFixed(1),scans:s.scans||0,drone:s.drone?.mode||'',lit:+(s.drone?.lit||0).toFixed(2),reports:s.drone?.reports||0,alert:s.alert?.lv||0,tosses:s.tosses||0,mode:echoMode,shown:+(view?.scan?.shown||0).toFixed(2),duck:!!p.duck,lean:p.lean||0,climb:!!p.climb,eye:+(view?ECHOSCENE.camera.position.y-p.y:0).toFixed(2),roll:+(view?ECHOSCENE.camera.rotation.z:0).toFixed(3)}},
  // Pistole in Prüfskripten: Wechsel, Schuss in Blickrichtung, Zielen, Blick auf einen Punkt in der Welt
  weapon:w=>swapTo(w),fire:()=>shoot(),ads:v=>{ads=!!v},give:o=>{Object.assign(s,o)},me:o=>{Object.assign(s.players[id],o)},
  lookAt(x,y,z){const p=s.players[id];yaw=Math.atan2(-(x-p.x),-(z-p.z));pitch=Math.atan2(y-(p.y+GUN.eye),Math.hypot(x-p.x,z-p.z));return [yaw,pitch]},
@@ -540,6 +557,8 @@ if(new URLSearchParams(location.search).has('dev'))(window as any).ECHODEV={
  // Prüfbilder von der Seite: Testfigur als Ziel, der eigene Spieler wird für den Wächter unsichtbar (nur Zuschauer)
  decoy(x,z,y=-.75){if(!s?.players?.[id])return;s.players[id].shield=1e9;s.players.decoy=Object.assign(s.players.decoy||{...spawn(),name:'Test'},{x,z,y});return true},
  bot(x,z,h,free=false){if(!s?.bot)return;Object.assign(s.bot,{x,z,h,wp:1,mode:'patrol',hold:!free,hp:GUN.hp,down:0,blind:0,slow:0,stagger:0});return true} // free: Maschine läuft und kämpft von dort weiter
+ // Drohne (#47): an (x, z) in den Flug schicken, Lichtkreis voraus; toss: Stein in Blickrichtung (#46)
+ drone(x,z,h=0){if(!s?.drone)return;Object.assign(s.drone,{x,z,h,mode:'patrol',lx:x+Math.sin(h)*5.5,lz:z+Math.cos(h)*5.5,hp:60,down:0,blind:0,lit:0});return true},dronepos:()=>s.drone&&[s.drone.x,s.drone.y,s.drone.z],toss:()=>throwStone(),
 }
 // Alte Namen der Entwicklerhaken gelten weiter, mit Hinweis in der Konsole
 for(const [old,now] of [['GIGDEV','ECHODEV'],['GIGSCENE','ECHOSCENE'],['GIGTHREE','ECHOTHREE'],['GIGINFO','ECHOINFO']]){

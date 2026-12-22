@@ -15,6 +15,7 @@ import {human, Human} from './actors/human'
 import {walker} from './actors/walker'
 import {gunfire} from './actors/gunfire'
 import {scanView} from './actors/scan'
+import {droneView} from './actors/drone'
 import {jonas} from './actors/jonas'
 import {viewmodel} from './actors/viewmodel'
 import {places, visible, height, GUN, STANCE, leanOffset} from './sim'
@@ -77,6 +78,8 @@ export function scene() {
  const bot = walker(scene, profile.lampShadows > 0, botModel)
  bot.onStep.push(p => {const d = camera.position.distanceTo(p); events.step.forEach(f => f(d)); stepShake = Math.max(stepShake, Math.max(0, 1 - d / 22))})
  const scan = scanView(scene)
+ const drone = droneView(scene, profile.spots) // Späher-Drohne (#47)
+ let droneSmoke = 0
  const fire = gunfire(scene, (kind, at) => events.fight.forEach(f => f(kind, camera.position.distanceTo(at))))
  let lastShot = 0, lastWarn = 0, lastHp = 100, joltX = 0, joltY = 0, lastFired = 0, lastBoots = 0, wasDown = false, lastMode = '', lastTime = 0, smokeIn = 0, lastYaw = 0, lastPitch = 0
  const muzzle = new THREE.Vector3()
@@ -94,7 +97,7 @@ export function scene() {
  const act = {focus: '', hold: '', v: 0, reach: 0, calm: false, gun: false, ads: false, mode: 'pulse'}, ndc = new THREE.Vector3()
  const pipe = pipeline(renderer, scene, camera, profile)
 
- ;(window as any).ECHOSCENE = {scene, renderer, camera, moon, elena, pipe, arms, hero, scan}; (window as any).ECHOTHREE = THREE
+ ;(window as any).ECHOSCENE = {scene, renderer, camera, moon, elena, pipe, arms, hero, scan, drone}; (window as any).ECHOTHREE = THREE
  ;(window as any).ECHOINFO = () => ({profile: profileKey, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs?.length, trees})
  renderer.info.autoReset = false
  const eye = new THREE.Vector3()
@@ -166,7 +169,7 @@ export function scene() {
    if (s.time - q.t > .4 || !by || shot || intro) continue
    if (q.by === id && arms) arms.muzzle(muzzle); else muzzle.set(by.x, (Number.isFinite(by.y) ? by.y : height(by.x, by.z)) + 1.4, by.z)
    impact.set(q.x, q.y, q.z)
-   fire.shoot(muzzle, impact, q.k === 'plate' || q.k === 'cover' || q.k === 'ground' || q.k === 'air' ? q.k : 'weak')
+   fire.shoot(muzzle, impact, q.k === 'plate' || q.k === 'cover' || q.k === 'ground' || q.k === 'air' ? q.k : q.k === 'drone.body' ? 'plate' : 'weak')
    if (q.by !== id) events.fight.forEach(f => f('gun', camera.position.distanceTo(muzzle)))
   }
   // Wächter fällt aus bzw. startet neu; beschädigt raucht er am Kühler
@@ -184,6 +187,8 @@ export function scene() {
   wasDown = isDown; lastBoots = b.boots || 0
   if ((isDown || b.hp < 45) && (smokeIn -= dt) <= 0) {smokeIn = isDown ? .28 : .55; fire.smoke(bot.vent())}
   fire.update(dt, camera.position)
+  drone.update(dt, t, s.drone)
+  if (s.drone?.mode === 'down' && (droneSmoke -= dt) <= 0) {droneSmoke = .45; fire.smoke(drone.position)}
   scan.update(dt, t, s.scans || 0, s.scanAt, b, b.mode === 'down' ? 1.55 : 0)
   // Elena dreht sich zum Spieler, wenn er näher kommt
   if (elena) {
