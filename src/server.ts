@@ -2,7 +2,7 @@ import {Room,Server} from '@colyseus/core'
 import {WebSocketTransport} from '@colyseus/ws-transport'
 import express from 'express'
 import {join} from 'node:path'
-import {initial,move,spawn,interact,tick,fire} from './sim'
+import {initial,move,spawn,interact,tick,fire,COOP} from './sim'
 const [host='127.0.0.1',port='3100',web=join(__dirname,'public')]=process.argv.slice(2)
 // Erlaubte Browser-Herkünfte: lokal, zusätzlich ECHOFALL_ORIGINS (alter Name GIG_ORIGINS gilt weiter) (Komma-Liste, z. B. https://spiel.example.org).
 // Mit Host 0.0.0.0 (Heimnetz) jede Adresse auf demselben Port.
@@ -12,14 +12,15 @@ const lan=host==='0.0.0.0'
 const accepted=(origin)=>!origin||allowed.has(origin)||(lan&&/^http:\/\/[^/]+:(\d+)$/.exec(origin)?.[1]===port)
 const rooms=new Map()
 class Depot extends Room{
- maxClients=8
- sim=initial()
+ // Story-Koop bis 4 Spieler (Entscheidung 14.12.2026; 8 erst im Team-Deathmatch)
+ maxClients=COOP.players
+ sim={...initial(),coop:true}
  inputs=new Map()
  onCreate(){
   this.maxMessagesPerSecond=55
   rooms.set(this.roomId,this)
   this.onMessage('move',(c,data)=>{if(data&&typeof data.x==='number'&&typeof data.z==='number'&&typeof data.yaw==='number')this.inputs.set(c.sessionId,{...data,at:Date.now()})})
-  this.onMessage('use',(c,cmd)=>interact(this.sim,c.sessionId,cmd))
+  this.onMessage('use',(c,cmd)=>{if(typeof cmd==='string'&&cmd.length<=24)interact(this.sim,c.sessionId,cmd)})
   // Schuss: nur Blickrichtung kommt vom Client, Munition, Schussfolge und Treffer rechnet der Server
   this.onMessage('fire',(c,aim)=>{if(aim&&typeof aim.yaw==='number'&&typeof aim.pitch==='number')fire(this.sim,c.sessionId,{yaw:aim.yaw,pitch:aim.pitch,ads:aim.ads===true})})
   this.setSimulationInterval(()=>{
@@ -45,7 +46,7 @@ const server=new Server({greet:false,transport:new WebSocketTransport({maxPayloa
   res.set('X-Content-Type-Options','nosniff');res.set('Cache-Control','no-cache');next()
  })
  app.get('/healthz',(_,res)=>res.json({app:'echofall',version:'0.4.0-dev'}))
- app.get('/rooms',(_,res)=>res.json([...rooms].map(([id,r])=>({id,n:Object.keys(r.sim.players).length,leader:Object.values(r.sim.players)[0]?.name||'Gast',done:r.sim.done}))))
+ app.get('/rooms',(_,res)=>res.json([...rooms].map(([id,r])=>({id,n:Object.keys(r.sim.players).length,max:r.maxClients,leader:Object.values(r.sim.players)[0]?.name||'Gast',done:r.sim.done}))))
  app.use(express.static(web,{index:'index.html',dotfiles:'deny'}))
 }})
 server.define('grayford02',Depot)

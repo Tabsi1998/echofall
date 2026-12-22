@@ -19,6 +19,7 @@ export function detect(gl: WebGLRenderingContext): string {
   const saved = JSON.parse(localStorage.getItem(KEYS.graphics) || 'null')
   if (saved && profiles[saved]) return saved
  } catch {}
+ if (new URLSearchParams(location.search).has('desktop')) return 'ultra' // Desktop-Version (#54): ohne eigene Wahl höchste Stufe
  const ext = gl.getExtension('WEBGL_debug_renderer_info')
  const name = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : ''
  return /Intel|UHD|Iris|Mali|Adreno|SwiftShader/i.test(name) ? 'niedrig' : 'hoch'
