@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
 import {t,languages,setLanguage,language} from '../src/text/index.ts'
 import de from '../src/text/de.ts'
-import {places,initial,spawn,goal,action} from '../src/sim.ts'
+import {places,initial,spawn,goal,action,ENDINGS} from '../src/sim.ts'
 import {order} from '../src/render/quality.ts'
 import {BUSES} from '../src/audio/mix.ts'
 
@@ -28,7 +28,7 @@ test('Jeder im Code und in der Seite benutzte Schlüssel steht in der Sprachdate
 })
 test('Zusammengesetzte Schlüssel: Orte, Ziele, Aktionen, Enden, Profile, Lautstärken, Sprecher',()=>{
  const need=[...Object.keys(places).map(k=>'place.'+k),...order.map(k=>'quality.'+k),...['master',...BUSES].map(k=>'volume.'+k),
-  ...['archive','water','both'].flatMap(k=>['ending.'+k+'.title','ending.'+k+'.text','journal.grid.'+k]),...['marcus','elena','emma','system'].map(k=>'who.'+k),'intro.emma','intro.marcus']
+  ...ENDINGS.flatMap(k=>['ending.'+k+'.title','ending.'+k+'.text','journal.grid.'+k]),...['marcus','elena','emma','system','morpheus'].map(k=>'who.'+k),'intro.emma','intro.marcus','intro.plus.emma','intro.plus.morpheus','intro.plus.label']
  // Alle Ziele und Aktionen, die die Spiellogik liefern kann
  for(const met of [false,true])for(const open of [false,true])for(const owner of ['','solo'])for(const grid of ['','both']){
   const s=Object.assign(initial(),{met,open,owner,grid});need.push(goal(s))

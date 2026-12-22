@@ -1,5 +1,5 @@
 import {Client} from '@colyseus/sdk'
-import {initial,spawn,move,tick,action,near,interact,target,goal,places,machine,grounded,fire,GUN,ECHO} from './sim'
+import {initial,spawn,move,tick,action,near,interact,target,goal,places,machine,grounded,fire,GUN,ECHO,ENDINGS,ends,newGamePlus} from './sim'
 import {t} from './text/index'
 import {texturesReady,sharpen} from './render/materials'
 import {scene,load,events as viewEvents} from './view'
@@ -66,7 +66,11 @@ addEventListener('pointerdown',wake,true);addEventListener('keydown',wake,true)
 document.addEventListener('focusin',e=>{if(sound&&scope()?.contains(e.target as Node))menuSound.ui('move')})
 document.addEventListener('click',e=>{if(sound&&(e.target as HTMLElement).closest?.('button'))menuSound.ui('ok')},true)
 function saved(){const v=read(saveKey);return v?.s?.players?.solo&&Number.isFinite(v.yaw)?v:null}
-function refresh(){const v=saved();$('resume').hidden=!v;if(v)$('resumeInfo').textContent=t('menu.resume.info',{min:Math.floor((v.s.time||0)/60)})}
+function refresh(){
+ const v=saved();$('resume').hidden=!v;if(v)$('resumeInfo').textContent=t('menu.resume.info',{min:Math.floor((v.s.time||0)/60)})
+ // Neues Spiel+ (#66): nur aus einem beendeten Solo-Spielstand
+ $('plus').hidden=!v?.s?.done;if(v?.s?.done)$('plusInfo').textContent=t('menu.plus.info',{n:(v.s.plus||0)+2,ends:ends(v.s).length,all:ENDINGS.length})
+}
 refresh()
 const first=()=>nav.items($('menu'))[0]?.focus()
 first()
@@ -165,10 +169,11 @@ $('lan').onclick=()=>{$('start').hidden=true;$('rooms').hidden=false;poll();$('n
 $('back').onclick=()=>{$('start').hidden=false;$('rooms').hidden=true;$('lan').focus()}
 $('solo').onclick=()=>saved()?show('confirm',t('confirm.tag'),t('confirm.title'),t('confirm.text'),[[t('menu.new'),()=>start('')],[t('cancel')]]):start('')
 $('resume').onclick=()=>start('',saved())
+$('plus').onclick=()=>{const v=saved(),n=v&&newGamePlus(v.s);if(n)start('',null,n)}
 $('create').onclick=()=>start('+')
 function stopIntro(){
  intro=0;$('intro').hidden=true;$('hud').hidden=false
- radio('marcus','line.marcus.find_elena')
+ if(s.plus>0)radio('morpheus','line.morpheus.again');else radio('marcus','line.marcus.find_elena')
 }
 $('skip').onclick=stopIntro
 function exit(){
@@ -188,13 +193,13 @@ function radio(who,key){
  $('speaker').textContent=t('radio.tag',{who:t('who.'+who).toUpperCase()});$('line').textContent=line;$('radio').hidden=false
  radEnd=performance.now()+Math.max(6200,line.length*72);audio.play('ui.radio',{bus:'voice'})
 }
-async function start(code,v=null){
+async function start(code,v=null,fresh=null){
  if(busy||active)return
  busy=true;$('error').textContent=progress||t('load.start')
  try{
  wake();audio.hush(false);const sounds=ambience.init();await boot()
  await sounds // sonst gingen die ersten Klänge (Funk, Tor) verloren, wenn die Grafik schon im Cache liegt
- s=v?.s||initial();yaw=v?.yaw||0;pitch=v?.pitch||0;id='solo';disconnected=false
+ s=v?.s||fresh||initial();yaw=v?.yaw||0;pitch=v?.pitch||0;id='solo';disconnected=false
  if(code){
   opt.name=$('name').value.trim().slice(0,16);put(saveKey+'.options',opt)
   const r=room=await(code==='+'?client.create('grayford02',{name:opt.name}):client.joinById(code,{name:opt.name}))
@@ -212,6 +217,8 @@ async function start(code,v=null){
  if(s.done)finish()
  else if(!v&&!room){
   intro=.001;lastIntro=0;sceneLine=0;$('intro').hidden=false;$('hud').hidden=true
+  // Neues Spiel+: Traumbild (rot verschattet, eigene Zeilen, MORPHEUS spricht dazwischen)
+  $('intro').classList.toggle('dream',s.plus>0);$('intro').querySelector('label').textContent=t(s.plus>0?'intro.plus.label':'intro.label')
  }else if(!v)radio('marcus','line.marcus.coop_start')
  save()
  }catch(e){exit();$('error').textContent=t('start.failed',{reason:e.message});console.error(e)}
@@ -305,7 +312,8 @@ function use(){
 function finish(){
  const title=t('ending.'+s.grid+'.title'),line=t('ending.'+s.grid+'.text')
  const trophies=Number(s.tape)+Number(s.note)
- show('end',t('end.tag'),title,line+'\n\n'+t('end.stats',{found:trophies,min:Math.floor(s.time/60),sec:Math.floor(s.time%60),hits:s.players[id].hits})+'\n\n'+t('end.next'),[[t('end.menu'),exit]])
+ const seen=room?'':'\n\n'+t('end.ends',{n:ends(s).length,all:ENDINGS.length})+' · '+t('end.plus') // Enden zählen nur solo, dort gibt es Neues Spiel+
+ show('end',t('end.tag'),title,line+'\n\n'+t('end.stats',{found:trophies,min:Math.floor(s.time/60),sec:Math.floor(s.time%60),hits:s.players[id].hits})+seen+'\n\n'+t('end.next'),[[t('end.menu'),exit]])
 }
 function map(){
  show('map',t('map.tag'),t('map.title'),t('map.legend'),[[t('back')]])
@@ -402,13 +410,13 @@ function events(p){
  if(ask?.kind==='grid'&&s.grid)endAsk()
  // Zusage: Elena antwortet im Gespräch selbst, sonst (Mitspieler, weiter weg) per Funk
  if(s.met&&!previous.met){if(ask?.kind==='talk'||near(s,p)==='elena')speak('talk.elena.tag','line.elena.gate_open',[]);else radio('elena','line.elena.gate_open')}
- if(s.open&&!previous.open){audio.play('world.gate');radio('marcus','line.marcus.tape_hint')}
+ if(s.open&&!previous.open){audio.play('world.gate');if(s.plus>0&&s.tape)radio('morpheus','line.morpheus.gate');else radio('marcus','line.marcus.tape_hint')}
  if(s.owner&&!previous.owner){audio.play('int.latch');radio('elena','line.elena.cell_taken')}
  for(const k of ['note','tape','bag','ammo'])if(s[k]&&!previous[k]){audio.play('int.pickup');foundCard(k)}
  if(s.note&&!previous.note)radio('marcus','line.marcus.logbook')
  if(s.tape&&!previous.tape)radio('emma','line.emma.tape')
  if(s.spare&&!previous.spare){audio.play('int.latch');radio('elena','line.elena.spare')}
- if(s.grid&&!previous.grid){audio.play('int.switch');radio('marcus','line.marcus.tower')}
+ if(s.grid&&!previous.grid){audio.play('int.switch');if(s.grid==='echo')radio('morpheus','line.morpheus.listen');else radio('marcus','line.marcus.tower')}
  if(s.freeze&&!previous.freeze)audio.play('echo.pulse')
  // Scan: Welle hören; hat sie etwas gefunden, meldet sich das Gerät, sobald sie dort ankommt
  if((s.scans||0)>(previous.scans||0)&&!(s.time-(s.scanAt?.[3]??s.time)>1)){
@@ -426,7 +434,7 @@ function events(p){
  if((s.fired||0)<lastFire)lastFire=0
  for(const q of s.fire||[]){if(q.n<=lastFire)continue;lastFire=q.n;if(q.by===id&&s.time-q.t<.5&&['sensor','joint','cooler','plate'].includes(q.k))mark(q.k)}
  if(s.bot.mode==='down'&&previous.botMode!=='down')radio('marcus','line.marcus.bot_down')
- if((s.bot.boots||0)>previous.boots)radio('marcus','line.marcus.bot_back')
+ if((s.bot.boots||0)>previous.boots){if(s.plus>0)radio('morpheus','line.morpheus.bot_back');else radio('marcus','line.marcus.bot_back')}
  previous={...s,hp:p.hp,hits:p.hits,reload:p.reload,botMode:s.bot.mode,boots:s.bot.boots||0}
 }
 // Treffer: roter Rand auf der Seite, von der geschossen wurde
@@ -457,11 +465,11 @@ function animate(ms){
  yaw+=dt*1.6*(down('ArrowLeft')-down('ArrowRight'))
  const p=s.players[id],i=input(),walking=!!(i.x||i.z)
  if(intro){
-  const n=intro<4.2?1:2
+  const dream=s.plus>0,n=dream?(intro<3?1:intro<6?3:2):intro<4.2?1:2
   if(sceneLine!==n){
    sceneLine=n
-   const who=n===1?'emma':'marcus'
-   $('subtitle').textContent=t('intro.tag',{who:t('who.'+who).toUpperCase(),line:t('intro.'+who)})
+   const who=['emma','marcus','morpheus'][n-1],key=dream&&n<3?'intro.plus.'+who:'intro.'+who
+   $('subtitle').textContent=t('intro.tag',{who:t('who.'+who).toUpperCase(),line:t(key)})
   }
   view(s,id,0,0,ms/1000,false,intro)
   intro+=Math.min(.5,(ms-(lastIntro||ms))/1000);lastIntro=ms
