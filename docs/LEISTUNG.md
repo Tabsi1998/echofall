@@ -55,3 +55,7 @@ Die Menü-Szene kostet etwa so viel wie das Spiel an derselben Stelle. Messung m
 Mit Jonas im Bild (#8, 35 zusätzliche Teile) in 1600×900: Niedrig 448, Mittel 291, Hoch 274, Ultra 233.
 
 Onboard-Grafik ist auf diesem PC nicht messbar. Ersatzwert: Niedrig lag im Spiel auf Intel UHD bei 31–40 FPS (M1); das Menü zeigt dieselbe Welt mit demselben Profil, gemessen ist es dort aber nicht.
+
+## Raytracing-Probe (#36)
+
+Messweg, Schwelle und Tabelle in `docs/RAYTRACING.md` (`tests/rt_check.cjs`). Messung auf der RTX 5080 steht aus.

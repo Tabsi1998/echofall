@@ -31,6 +31,7 @@ Browser-Ego-Shooter „ECHOFALL“ (früherer Codename „GIG“; alte Namen `GI
 - Logo und Symbole neu erzeugen: `node tools/brand/build_logo.mjs` (PNG-Symbole nur mit `PW_PATH`). `public/logo*.svg`, `favicon.svg` und `icons/` nicht von Hand ändern.
 - Audio im Browser prüfen: `node tests/audio_check.cjs` (Server muss laufen); Rundgang mit Ton als Video: `node tests/audio_tour.cjs <ordner>`
 - Spielklänge neu schneiden: `python tools/audio/build_grayford.py <ordner mit Rohaufnahmen>` (Rohaufnahmen liegen außerhalb des Repos, auf Fabians PC in `C:\Programmieren\echofall-tools\audio-src`)
+- Raytracing-Probe (#36): `src/render/bvh.ts` (BVH, Prozessor-Vergleich), `src/render/rtprobe.ts` (WebGPU-Compute, nur Messwerkzeug, eigenes Gerät neben WebGL). `ECHODEV.rt({rough,runs,scale})`, Prüfen: `node tests/rt_check.cjs <ordner>`. Bericht und Empfehlung in `docs/RAYTRACING.md`.
 - Dev-Hooks mit `?dev=1`: `ECHODEV.cam/bot/state/face`, `window.ECHOSCENE`, `ECHORAW`
 
 ## Festgelegte Richtung (Fabian, 14.12.2026)

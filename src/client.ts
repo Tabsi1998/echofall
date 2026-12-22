@@ -536,6 +536,8 @@ if(new URLSearchParams(location.search).has('dev'))(window as any).ECHODEV={
  weapon:w=>swapTo(w),fire:()=>shoot(),ads:v=>{ads=!!v},give:o=>{Object.assign(s,o)},me:o=>{Object.assign(s.players[id],o)},
  lookAt(x,y,z){const p=s.players[id];yaw=Math.atan2(-(x-p.x),-(z-p.z));pitch=Math.atan2(y-(p.y+GUN.eye),Math.hypot(x-p.x,z-p.z));return [yaw,pitch]},
  botpos:()=>[s.bot.x,s.bot.z],
+ // Raytracing-Probe (#36): BVH der festen Welt, Strahlen im WebGPU-Compute-Shader, Bilder und Zeiten je Durchgang
+ rt:async(o={})=>{const {rtProbe}=await import('./render/rtprobe'),E=(window as any).ECHOSCENE;return rtProbe({...E,skip:[E.elena?.root,E.hero?.root,E.bot]},o)},
  face(x,z){const p=s.players[id];const w=Math.atan2(-(x-p.x),-(z-p.z));yaw+=Math.atan2(Math.sin(w-yaw),Math.cos(w-yaw))*.35;pitch+=(.18-pitch)*.3},
  // Prüfbilder von der Seite: Testfigur als Ziel, der eigene Spieler wird für den Wächter unsichtbar (nur Zuschauer)
  decoy(x,z,y=-.75){if(!s?.players?.[id])return;s.players[id].shield=1e9;s.players.decoy=Object.assign(s.players.decoy||{...spawn(),name:'Test'},{x,z,y});return true},
