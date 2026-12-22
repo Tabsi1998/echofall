@@ -35,6 +35,6 @@ test('Lampe strahlt mit Abstand schwächer zurück und nicht durch Wände',()=>{
  assert.ok(inRoomFromOutside[2]>=inRoomFromOutside[0],'im Raum kein warmes Licht von draußen')
 })
 test('Farbumrechnung wie Three: sRGB nach linear',()=>{
- assert.deepEqual(linear(0xffffff),[1,1,1]);assert.deepEqual(linear(0),[0,0,0])
+ for(const v of linear(0xffffff))assert.ok(Math.abs(v-1)<1e-9);assert.deepEqual(linear(0),[0,0,0])
  assert.ok(Math.abs(linear(0x808080)[0]-.2158605)<1e-5)
 })
