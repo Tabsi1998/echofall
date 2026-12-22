@@ -118,7 +118,7 @@ export function scene() {
  const climateView = (w: any) => {
   weatherNow = w && Number.isFinite(w.hour) ? w : weatherNow
   const {hour, cloud, fog, rain, storm} = weatherNow, e = sun(hour), L = daylight(hour)
-  const D = Math.max(0, Math.min(1, (.42 - Math.abs(e + .1)) / .34)), Ds = D * D * (3 - 2 * D)
+  const D = Math.max(0, Math.min(1, (.42 - Math.abs(e + .1)) / .3)), Ds = D * D * (3 - 2 * D) // um 18,8 Uhr (Spielstart, Menü) volle Dämmerung wie bisher
   for (const k of ['zenith', 'mid', 'horizon', 'glow', 'fog'] as const) {
    tmp.copy(tone.day[k]).lerp(tone.grey[k], cloud * .8)
    calm[k].copy(tone.night[k]).lerp(tmp, L).lerp(tone.dusk[k], Ds)
@@ -130,7 +130,7 @@ export function scene() {
   if (e > -.05) {skyState.sunDir.value.copy(sunHome); skyState.sunCol.value.setRGB(1, .93, .8).multiplyScalar(Math.max(L, .2) * (1 - cloud * .7))}
   else {skyState.sunDir.value.set(-sunHome.x, -e, -sunHome.z).normalize(); skyState.sunCol.value.setRGB(.5, .56, .68).multiplyScalar(.5 * (1 - L) * (1 - cloud * .8))}
   skyState.cover.value = .12 + cloud * .59
-  skyState.stars.value = (1 - L) * (1 - Ds * .7)
+  skyState.stars.value = (1 - L) * (1 - Ds) // in der vollen Dämmerung noch keine Sterne
   skyState.rags.value = cloud
   skyState.night.value = 1 - L
   skyState.cloudLit.value.setScalar(mix3(.25, 1, 2.2 * (1 - .3 * cloud), L, Ds))
@@ -188,6 +188,7 @@ export function scene() {
   if (Math.abs(camera.fov - fov) > .01) {camera.fov = fov; camera.updateProjectionMatrix()}
   flash(dt, s.sky)
   camera.updateMatrixWorld()
+  shared.uEye.value.copy(camera.position)
   // Maschine
   bot.update(dt, t, s.bot.x, s.bot.z, s.bot.h, s.freeze, s.bot.mode, s.bot)
   // Kampf: Warnung beginnt, neue Schüsse aus der Simulation werden Mündungsfeuer und Leuchtspur

@@ -2,6 +2,9 @@
 
 ## [Unreleased] – 0.4.0 „Erster Eindruck“
 ### Behoben
+- Blitz von Hand (`ECHODEV.strike()`) zeigt jetzt den Blitzkanal und löst den Donner aus; vorher ging der Einschlag vor der Abfrage verloren.
+- Ausgeblendete Nah-Bäume im Übergangsgürtel werfen keine vollen Schatten mehr, der Schatten blendet gleich mit aus (#38).
+- Spielstart und Menü (18,8 Uhr) stehen wieder in voller Dämmerung ohne Sterne wie bisher abgestimmt (#39).
 - Wächter-Feinschliff nach eigenem Durchspielen: Er bemerkt einen aus der Nähe (6 m) auch von hinten, trifft aber weniger hart (5 statt 7 je Schuss, Tritt 20, Pause 1,8 s) – im Offenen hält man rund 20 s statt 10 s durch.
 - Ego-Arme: Die linke Hand kommt nicht mehr alle halbe Minute leer ins Bild (Animation auf die ruhige Phase begrenzt).
 - Schaltwarte lesbar: drei gedimmte Anzeigen statt des grellen Streifens, kein Gras mehr im Stellwerk.

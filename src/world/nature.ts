@@ -14,8 +14,8 @@ const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
 // gerastert aus (aus = true) bzw. ein, so wechseln Nah-Baum und Impostor ohne harten Sprung.
 function windy(m: THREE.Material, amount: number, key: string, fade?: [number, number, boolean]) {
  m.onBeforeCompile = s => {
-  s.uniforms.uTime = shared.uTime; s.uniforms.uWind = shared.uWind
-  s.vertexShader = 'uniform float uTime, uWind;\nvarying float vFade;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  s.uniforms.uTime = shared.uTime; s.uniforms.uWind = shared.uWind; s.uniforms.uEye = shared.uEye
+  s.vertexShader = 'uniform float uTime, uWind;\nuniform vec3 uEye;\nvarying float vFade;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
    {
     vec4 wp = vec4(transformed, 1.), org = vec4(0., 0., 0., 1.);
     #ifdef USE_INSTANCING
@@ -26,7 +26,7 @@ function windy(m: THREE.Material, amount: number, key: string, fade?: [number, n
     float k = max(position.y, 0.) * ${amount.toFixed(3)} * uWind * (.6 + gust * .8);
     transformed.x += sin(uTime * 1.7 + org.x * .35 + org.z * .2) * k + sin(uTime * 4.1 + wp.z + wp.y) * k * .25;
     transformed.z += cos(uTime * 1.3 + org.z * .3) * k * .6 + sin(uTime * 5.3 + wp.x * 2.1) * k * .08;
-    vFade = ${fade ? `clamp((length(org.xyz - cameraPosition) - ${fade[0].toFixed(1)}) / ${(fade[1] - fade[0]).toFixed(1)}, 0., 1.)` : '0.'};
+    vFade = ${fade ? `clamp((length(org.xyz - uEye) - ${fade[0].toFixed(1)}) / ${(fade[1] - fade[0]).toFixed(1)}, 0., 1.)` : '0.'};
    }`)
   if (fade) s.fragmentShader = 'varying float vFade;\n' + s.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
    {
@@ -35,6 +35,18 @@ function windy(m: THREE.Material, amount: number, key: string, fade?: [number, n
    }`)
  }
  m.customProgramCacheKey = () => 'wind' + key + (fade ? fade.join() : '')
+}
+
+// Schatten-Tiefenmaterial für den Übergangsgürtel: gleicher Wind, gleiches gerastertes Ausblenden wie das Bild
+const depthCache = new Map<THREE.Material, THREE.MeshDepthMaterial>()
+function fadeDepth(m: THREE.MeshStandardMaterial) {
+ let d = depthCache.get(m)
+ if (!d) {
+  d = new THREE.MeshDepthMaterial({depthPacking: THREE.RGBADepthPacking, map: m.map, alphaTest: m.alphaTest, side: m.side})
+  windy(d, .012, 'depth' + (m.alphaTest ? 'leaf' : 'bark'), [FADE[0], FADE[1], true])
+  depthCache.set(m, d)
+ }
+ return d
 }
 
 // Grasbüschel: gebogene Halme mit Farbverlauf, als InstancedMesh.
@@ -225,6 +237,8 @@ export function forest(root: THREE.Object3D, profile: Profile, renderer: THREE.W
     : band ? [[lod.bg, fadeOut.bark, true], [lod.lg, fadeOut.leaves, true], [v.imp.geo, fadeIn, false]] : [[lod.bg, v.bark, true], [lod.lg, v.leaves, true]]
    for (const [geo, mat, near] of parts) {
     const im = new THREE.InstancedMesh(geo, mat, list.length)
+    // Ausgeblendete Nah-Bäume werfen ihren Schatten gleich gerastert, sonst bleiben Schattenreste stehen
+    if (band && near) im.customDepthMaterial = fadeDepth(mat as THREE.MeshStandardMaterial)
     list.forEach((m, i) => im.setMatrixAt(i, m))
     im.castShadow = near; im.receiveShadow = true; im.computeBoundingSphere()
     root.add(im)
