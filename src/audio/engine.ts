@@ -72,10 +72,13 @@ export function play(name: string, {bus: b = 'sfx', gain: g = 1, vary = .05, rat
  src.onended = () => amp.disconnect()
  return true
 }
-type Loop = {bus?: Bus, gain?: number, fade?: number, cross?: number}
+// Uhr des Ton-Kontexts in Sekunden (für taktgenaue Musik), ohne Kontext 0
+export const now = () => ctx ? ctx.currentTime : 0
+type Loop = {bus?: Bus, gain?: number, fade?: number, cross?: number, at?: number}
 // Dauerschleife. cross > 0: Ende und Anfang werden überblendet (für Aufnahmen, die nicht nahtlos geschnitten sind).
-// Rückgabe: Regler für den Pegel und Stopp mit Ausblenden.
-export function loop(name: string, {bus: b = 'ambience', gain: g = 1, fade = 1.5, cross = 0}: Loop = {}) {
+// at: Startzeit auf der Uhr des Kontexts (now()); Schleifen gleicher Länge mit gleichem at laufen sampelgenau gleich.
+// Rückgabe: Regler für den Pegel (auch ab einem Zeitpunkt) und Stopp mit Ausblenden.
+export function loop(name: string, {bus: b = 'ambience', gain: g = 1, fade = 1.5, cross = 0, at: start = 0}: Loop = {}) {
  const buffer = variant(name)
  if (!buffer) return null
  const c = ctx!, out = c.createGain()
@@ -98,9 +101,13 @@ export function loop(name: string, {bus: b = 'ambience', gain: g = 1, fade = 1.5
   const nextAt = end - cross
   timer = window.setTimeout(() => {if (!stopped) one(nextAt)}, Math.max(0, (nextAt - c.currentTime - 1) * 1000))
  }
- one(c.currentTime + .02)
+ one(Math.max(start, c.currentTime + .02))
  return {
-  gain(v: number, seconds = .5) {out.gain.setTargetAtTime(v, c.currentTime, Math.max(.01, seconds / 3))},
+  gain(v: number, seconds = .5, at = 0) {
+   const t = Math.max(at, c.currentTime)
+   if (at) out.gain.cancelScheduledValues(t) // geplante, noch nicht erreichte Blende ersetzen
+   out.gain.setTargetAtTime(v, t, Math.max(.01, seconds / 3))
+  },
   stop(seconds = fade) {
    if (stopped) return
    stopped = true; clearTimeout(timer)

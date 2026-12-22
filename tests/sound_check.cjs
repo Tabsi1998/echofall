@@ -1,4 +1,4 @@
-// Verdrahtung der Klänge im echten Spiel (#15, #19, #26): Welche Klänge löst welche Handlung aus? Prüft die Auslösung, nicht den Höreindruck.
+// Verdrahtung der Klänge im echten Spiel (#15, #19, #26, #41): Welche Klänge löst welche Handlung aus? Prüft die Auslösung, nicht den Höreindruck.
 // node tests/sound_check.cjs     PW_PATH auf Playwright, ECHOFALL_URL auf den Testserver. Exit-Code 1 bei Fehler.
 const {chromium}=require(process.env.PW_PATH||'playwright')
 const env=require('./env.cjs')
@@ -18,7 +18,7 @@ const url=env('URL')||'http://127.0.0.1:32171'
  const wait=ms=>p.waitForTimeout(ms),st=()=>p.evaluate(()=>ECHODEV.state())
  const heard=async()=>{const l=await p.evaluate(()=>{const l=ECHODEV.audio.dev.played();ECHODEV.audio.dev.forget();return l});return l}
  const has=(l,k)=>l.includes(k)
- const names=['player.cloth','player.land','gun.shell','gun.tail.open','gun.tail.roof','gun.tail.inside','walker.hydraulic','bot.alert','bot.search','bot.calm','player_breath','walker_hum']
+ const names=['player.cloth','player.land','gun.shell','gun.tail.open','gun.tail.roof','gun.tail.inside','walker.hydraulic','bot.alert','bot.search','bot.calm','player_breath','walker_hum','player.step.metal','player.step.water','gun.mech','gun.suppressed','music.explore','music.tension','music.combat']
  const missing=await p.evaluate(n=>n.filter(k=>!ECHODEV.audio.dev.has(k)),names)
  ok(!missing.length,'Alle neuen Klänge geladen '+JSON.stringify(missing))
  ok(JSON.stringify(await p.evaluate(()=>ECHODEV.ambience.dev.own().sort()))==='["breath","hum"]','Schleifen für Atem und Summen laufen')
@@ -40,14 +40,24 @@ const url=env('URL')||'http://127.0.0.1:32171'
  await p.evaluate(()=>ECHODEV.cam(-3.6,14,-Math.PI/2,0));await wait(200);await heard()
  await p.keyboard.down('KeyW');await wait(900);await p.keyboard.up('KeyW');l=await heard()
  ok(has(l,'player.land')&&has(l,'player.step.gravel'),'Fall ins Gleisbett: Aufsetzer auf Schotter')
+ // Weitere Untergründe (#26): auf der Schiene entlang, in der Pfütze auf dem Bahnsteig, auf der Stahlplatte und dem Beton im Depot
+ for(const [name,x,z,y,g] of [['Schiene',.7525,12,-.75,'metal'],['Pfütze',-5.2,-24.4,0,'water'],['Stahlplatte im Depot',-10,-44,0,'metal'],['Beton im Depot',-14,-46,0,'stone']]){
+  await p.evaluate(a=>{ECHODEV.cam(a[0],a[1],0,0);ECHODEV.me({y:a[2]})},[x,z,y]);await wait(500);await heard()
+  await p.keyboard.down('KeyW');await wait(150);await p.keyboard.up('KeyW');await wait(150);l=await heard()
+  ok(has(l,'player.step.'+g),'Schritt '+name+': '+g+' '+JSON.stringify(l.filter(k=>k.startsWith('player.step'))))
+ }
  // Schuss-Nachhall je Umgebung und Hülse
  await p.keyboard.press('Digit2');await wait(700)
  for(const [name,x,z,tail] of [['im Freien',5,14,'gun.tail.open'],['unter dem Dach',-6,14,'gun.tail.roof'],['im Depot',-10,-46,'gun.tail.inside']]){
   await p.evaluate(a=>ECHODEV.cam(a[0],a[1],0,.6),[x,z]);await wait(1200);await heard()
   await pull();await wait(300);l=await heard()
-  ok(has(l,'gun.shot')&&has(l,tail)&&has(l,'gun.shell'),'Schuss '+name+': Knall, Nachhall ('+tail+'), Hülse')
+  ok(has(l,'gun.shot')&&has(l,'gun.mech')&&has(l,tail)&&has(l,'gun.shell'),'Schuss '+name+': Knall, Mechanik, Nachhall ('+tail+'), Hülse')
   ok(l.filter(k=>k.startsWith('gun.tail.')).length===1,'… und nur ein Nachhall')
  }
+ // Dämpfer (#19): dumpfer Stoß statt Knall, Mechanik bleibt
+ await p.evaluate(()=>{ECHODEV.silencer(true);ECHODEV.cam(5,14,0,.6)});await wait(500);await heard();await pull();await wait(300);l=await heard()
+ ok(has(l,'gun.suppressed')&&!has(l,'gun.shot')&&has(l,'gun.mech'),'Schuss mit Dämpfer: eigener Klang, kein Knall '+JSON.stringify(l))
+ await p.evaluate(()=>ECHODEV.silencer(false))
  // Wächter: Schritt mit Hydraulik, Zustandstöne
  await p.evaluate(()=>{ECHODEV.me({shield:1e9});ECHODEV.bot(5,-8,0,true);ECHODEV.cam(5,8,0,.05)});await wait(2500);l=await heard()
  ok(has(l,'walker.step')&&has(l,'walker.hydraulic'),'Schritt des Wächters mit Hydraulik')

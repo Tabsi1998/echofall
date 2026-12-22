@@ -12,6 +12,7 @@ import {KEYS,migrate} from './store'
 import * as audio from './audio/engine'
 import * as ambience from './audio/ambience'
 import * as menuSound from './audio/menu'
+import * as music from './audio/music'
 import {CAMERA} from './menu'
 import {normalize,BUSES} from './audio/mix'
 import {HOLD,holdStep,idle,choiceKey,TALK,opening,gridChoices,speakTime,FOUND} from './live'
@@ -173,7 +174,7 @@ function stopIntro(){
 $('skip').onclick=stopIntro
 function exit(){
  intro=0;$('intro').hidden=true
- save();active=false;closePanel();endAsk();dropHold();$('found').hidden=true;endAt=0;weapon='echo';ads=false;duckOn=false;echoMode='pulse';pingAt=0;lastPose=-1;ambience.quiet();menuSound.enter();document.exitPointerLock?.();const old=room;room=null;old?.leave()
+ save();active=false;closePanel();endAsk();dropHold();$('found').hidden=true;endAt=0;weapon='echo';ads=false;duckOn=false;echoMode='pulse';pingAt=0;lastPose=-1;ambience.quiet();music.leave(1.5);menuSound.enter();document.exitPointerLock?.();const old=room;room=null;old?.leave()
  $('menu').hidden=false;$('hud').hidden=true;$('radio').hidden=true;refresh();poll();first()
 }
 function pause(){
@@ -192,7 +193,7 @@ async function start(code,v=null){
  if(busy||active)return
  busy=true;$('error').textContent=progress||t('load.start')
  try{
- wake();audio.hush(false);const sounds=ambience.init();await boot()
+ wake();audio.hush(false);const sounds=Promise.all([ambience.init(),music.init()]);await boot()
  await sounds // sonst gingen die ersten Klänge (Funk, Tor) verloren, wenn die Grafik schon im Cache liegt
  s=v?.s||initial();yaw=v?.yaw||0;pitch=v?.pitch||0;id='solo';disconnected=false
  if(code){
@@ -208,7 +209,7 @@ async function start(code,v=null){
  previous={...s,hp:s.players[id].hp,hits:s.players[id].hits,reload:s.players[id].reload,botMode:s.bot.mode,boots:s.bot.boots||0};lastFire=s.fired||0
  $('error').textContent='';await leaveMenu()
  if(code&&!room)return // Raum wurde während des Übergangs geschlossen, exit() hat schon aufgeräumt
- $('menu').hidden=true;$('hud').hidden=false;active=true
+ $('menu').hidden=true;$('hud').hidden=false;active=true;music.enter()
  if(s.done)finish()
  else if(!v&&!room){
   intro=.001;lastIntro=0;sceneLine=0;$('intro').hidden=false;$('hud').hidden=true
@@ -230,6 +231,7 @@ async function leaveMenu(){
 function send(cmd){if(room){if(!disconnected)room.send('use',cmd)}else if(interact(s,id,cmd))save()}
 // In der Hand: ECHO-Gerät (1) oder Pistole (2). Linksklick benutzt, was man hält: Impuls bzw. Schuss. Rechtsklick zielt, R lädt nach.
 // Munition, Schussfolge und Treffer rechnet sim.ts (solo) bzw. der Server; hier nur Eingabe, Rückstoß und Klang.
+let silencer=false // Dämpfer (#19): Klang steht bereit, der Aufsatz selbst kommt mit dem Waffenbaukasten; bis dahin nur über ECHODEV.silencer
 let weapon='echo',ads=false,gunCool=0,lastFire=0,gunTold=false,markEnd=0,swapAt=0
 function swapTo(w){
  if(weapon===w||!active||intro)return
@@ -260,7 +262,7 @@ function shoot(){
  if(!(p.mag>0)){gunCool=now+260;audio.play('gun.empty');view?.dry();if(p.rounds>0)send('reload');else radio('system','line.system.no_ammo');return}
  const aim={yaw,pitch,ads}
  if(room){if(disconnected)return;room.send('fire',aim)}else if(!fire(s,id,aim))return
- gunCool=now+GUN.gap*1000;audio.play('gun.shot',{vary:.05});ambience.shotTail(true,0,p.x,p.z);view?.shot()
+ gunCool=now+GUN.gap*1000;ambience.gunShot(p.x,p.z,silencer);view?.shot()
  pitch=Math.min(1.3,pitch+(ads?.006:.011));yaw+=(Math.random()-.5)*.006 // die Mündung steigt, man zieht selbst nach
 }
 function mark(k){const m=$('hitmark');m.className=k==='plate'?'plate':'';m.hidden=true;void m.offsetWidth;m.hidden=false;markEnd=performance.now()+300}
@@ -472,6 +474,7 @@ function animate(ms){
  if(ms-lastSave>2000){save();lastSave=ms}
  ambience.update(dt,p.x,p.z)
  events(p)
+ music.update(dt,s.bot.mode,panel==='end'||(!!panel&&!room&&panel!=='map')||disconnected) // Musik folgt dem Wächter (#41), schweigt in Pause und am Ende
  if(panel==='end'||(panel&&!room&&panel!=='map')||disconnected){ambience.quiet();lastPose=-1;if(!disconnected||panel==='end')return} // Pause, Ende, Verbindung weg: eigene Schleifen still
  const onGround=grounded(p)
  if(onGround&&!wasGround&&!p.climb){ambience.land(p.x,p.z,-fallV);lastStep=ms} // Landung: je tiefer der Fall, desto lauter
@@ -527,13 +530,13 @@ function animate(ms){
 requestAnimationFrame(animate)
 // Entwicklerhaken nur mit ?dev=1: feste Kamerapunkte für reproduzierbare Vergleichsbilder.
 if(new URLSearchParams(location.search).has('dev'))(window as any).ECHODEV={
- audio,ambience,menu,menuSound,shot(v){devShot=v},strike:k=>view?.strike(k),holdFlash:v=>view?.holdFlash(v),walkerPos:()=>view?.walkerPos(),
+ audio,ambience,music,menu,menuSound,shot(v){devShot=v},strike:k=>view?.strike(k),holdFlash:v=>view?.holdFlash(v),walkerPos:()=>view?.walkerPos(),
  cam(x,z,y,pi){const p=s?.players?.[id];if(!p)return;p.x=x;p.z=z;yaw=y;pitch=pi;closePanel();endAsk();dropHold();radEnd=0;$('radio').hidden=true;return true},
  info:()=>(window as any).ECHOINFO?.(),
  state:()=>{const p=s?.players?.[id];return p&&{x:+p.x.toFixed(2),z:+p.z.toFixed(2),y:+p.y.toFixed(2),hp:p.hp,energy:p.energy,met:s.met,freeze:+s.freeze.toFixed(1),bot:s.bot.mode,botDist:+Math.hypot(p.x-s.bot.x,p.z-s.bot.z).toFixed(1),panel,
   time:+s.time.toFixed(2),open:s.open,owner:!!s.owner,spare:s.spare,grid:s.grid,done:s.done,note:s.note,tape:s.tape,bag:s.bag,ask:ask?.kind||'',choices:ask?.choices.length||0,hold:+holdV.toFixed(2),found:!$('found').hidden,prompt:$('prompt').textContent,hits:p.hits,shot:s.bot.shot,warn:s.bot.warn,aim:+(s.bot.aim||0).toFixed(2),weapon,mag:p.mag,rounds:p.rounds,reload:+(p.reload||0).toFixed(2),fired:s.fired,last:s.fire?.at(-1)?.k||'',botHp:s.bot.hp,blind:+(s.bot.blind||0).toFixed(1),slow:+(s.bot.slow||0).toFixed(1),down:+(s.bot.down||0).toFixed(1),boots:s.bot.boots,ammo:s.ammo,mark:!$('hitmark').hidden,scan:+(s.bot.scan||0).toFixed(1),scans:s.scans||0,mode:echoMode,shown:+(view?.scan?.shown||0).toFixed(2),duck:!!p.duck,lean:p.lean||0,climb:!!p.climb,eye:+(view?ECHOSCENE.camera.position.y-p.y:0).toFixed(2),roll:+(view?ECHOSCENE.camera.rotation.z:0).toFixed(3)}},
  // Pistole in Prüfskripten: Wechsel, Schuss in Blickrichtung, Zielen, Blick auf einen Punkt in der Welt
- weapon:w=>swapTo(w),fire:()=>shoot(),ads:v=>{ads=!!v},give:o=>{Object.assign(s,o)},me:o=>{Object.assign(s.players[id],o)},
+ weapon:w=>swapTo(w),fire:()=>shoot(),silencer:v=>{silencer=!!v},ads:v=>{ads=!!v},give:o=>{Object.assign(s,o)},me:o=>{Object.assign(s.players[id],o)},
  lookAt(x,y,z){const p=s.players[id];yaw=Math.atan2(-(x-p.x),-(z-p.z));pitch=Math.atan2(y-(p.y+GUN.eye),Math.hypot(x-p.x,z-p.z));return [yaw,pitch]},
  botpos:()=>[s.bot.x,s.bot.z],
  face(x,z){const p=s.players[id];const w=Math.atan2(-(x-p.x),-(z-p.z));yaw+=Math.atan2(Math.sin(w-yaw),Math.cos(w-yaw))*.35;pitch+=(.18-pitch)*.3},
