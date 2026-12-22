@@ -59,7 +59,7 @@ test('Nebel in der Nacht: aus 15 m sieht er einen nicht mehr, im Regen der Dämm
 
 test('Schussknall: im Gewitter hört er ihn auf kürzere Strecke',()=>{
  const shotAt=(kind,dz)=>{const s=initial(),p=s.players.a={...spawn(),x:1.8,z:-14+dz,y:-.75,yaw:0};Object.assign(s.bot,{x:1.8,z:-14,h:Math.PI,mode:'patrol'});setSky(s,undefined,kind);fire(s,'a',{yaw:0,pitch:.3,ads:false});return s.bot.mode}
- const d=GUN.loud*.9
+ const d=GUN.loud*.95
  assert.equal(shotAt('rain',d),'search')
  assert.equal(shotAt('storm',d),'patrol')
 })

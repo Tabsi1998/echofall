@@ -103,7 +103,7 @@ export const SKY = {day: 2880, start: 18.8, hold: [180, 420], blend: 45}
 export const WEATHER = {
  clear: {rain: 0, fog: .15, cloud: .3, storm: 0},
  cloudy: {rain: 0, fog: .35, cloud: .7, storm: 0},
- rain: {rain: 1, fog: .5, cloud: .85, storm: .15},
+ rain: {rain: 1, fog: .5, cloud: .85, storm: .4},
  storm: {rain: 1, fog: .55, cloud: 1, storm: 1},
  fog: {rain: .1, fog: 1, cloud: .75, storm: 0},
 }
