@@ -9,6 +9,9 @@
 - Weiße Welt bei langsamer Leitung: Das Spiel wartet jetzt, bis alle Texturen geladen sind, und zeigt den Fortschritt.
 
 ### Neu
+- Story-Bibel zur Freigabe (#27) in `docs/story/`: Welt und Vorgeschichte, Figuren (Jonas, Emma, Elena, Marcus, MORPHEUS), 16 Kapitel in drei Akten, 8 Hubs mit Lager und je drei Nebenmissionen, 4 Enden mit Bedingungen, Lager/Crafting/Fähigkeiten und Gegner 6 × 3.
+- Drehbuch Kapitel 1 „Grayford“ (#28): Szenenfolge mit Zielen, alle Zeilen mit ID. Neu in `de.ts` (noch nicht eingebaut): sechs MORPHEUS-Durchsagen (`line.morpheus.*`) und drei Fundstücke (`lore.01.*`). `tests/story.test.mjs` prüft, dass Drehbuch und Sprachdatei wortgleich sind.
+- Zerlegung der Regionen 2–8 in Meilensteine M3–M10 mit Issue-Liste (#57), noch nicht auf GitHub angelegt.
 - Tastenbelegung: Lehnen auf Q (links) und E (rechts). Benutzen, Halten und die erste Antwort liegen jetzt auf F, der Impuls auf G. Geschossen wird nur noch mit der linken Maustaste.
 - Spieler-Geräusche (#26): Nach dem Rennen hört man den eigenen Atem, er beruhigt sich in einigen Sekunden. Kleidung raschelt beim Ducken, Aufstehen, Lehnen und Loslaufen. Landen hat einen eigenen Aufsetzer, lauter nach tieferem Fall.
 - Waffenklang (#19): Der Schuss hat einen Nachhall je Umgebung – im Freien kommt der Widerhall spät von den Bergen, unter dem Bahnsteigdach flattert er kurz und hart, im Depot ist er dicht und dumpf. Die Hülse fällt hörbar auf Pflaster, Holz oder (leiser) Schotter.
