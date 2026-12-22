@@ -18,6 +18,8 @@ import {scanView} from './actors/scan'
 import {jonas} from './actors/jonas'
 import {viewmodel} from './actors/viewmodel'
 import {places, visible, height, GUN, STANCE, leanOffset} from './sim'
+import {elena as elenaInit, step as elenaStep, stride, quiet} from './elena'
+import {mouthAt, Track} from './audio/lips'
 
 let lib: Record<string, GLTF> = {}
 export async function load(report: (n: number, total: number) => void) {lib = await loadAll(report)}
@@ -69,8 +71,14 @@ export function scene() {
  const weather = rain(scene, profile)
  const mist = groundMist(scene, profile.mist)
  // Figuren
- const elena = lib.elena ? human(lib.elena, {idle: ['f_hold_bag_idle_01', 'f_idle_breathe_01', 'f_idle_look_around_01', 'f_idle_nervous_01'], talk: ['f_hold_bag_talk', 'f_gestic_talk_nervous_01'], bag: true}) : null
- if (elena) {elena.root.position.set(places.elena[0] as number, 0, places.elena[1] as number); elena.root.rotation.y = Math.PI * .85; scene.add(elena.root)}
+ // Elena (#21): Gehen mit dem Gehzyklus des Rocketbox-Manns (sie hat keinen eigenen), Gesten beim Sprechen, Verhalten in elena.ts
+ const elena = lib.elena ? human(lib.elena, {idle: ['f_hold_bag_idle_01', 'f_idle_breathe_01', 'f_idle_look_around_01', 'f_idle_nervous_01'], talk: ['f_hold_bag_talk', 'f_gestic_talk_nervous_01', 'f_gestic_talk_neutral_01'], bag: true,
+  walk: lib.daniel?.animations.find(a => a.name === 'm_walk_neutral_01')}) : null
+ const her = elenaInit()
+ if (elena) {elena.root.position.set(her.x, height(her.x, her.z), her.z); elena.root.rotation.y = her.h; scene.add(elena.root)}
+ // Gesprochene Zeile: Mundspur und Startzeit (setTalking)
+ let speech: {track: Track, at: number} | null = null
+ const lipW: number[] = new Array(15).fill(0), herLook = new THREE.Vector3()
  // Fehlt eine Stufe des Modells, nimmt der Wächter die andere; ohne Modell gibt es eine klare Meldung statt eines Folgefehlers
  const botModel = (profileKey === 'niedrig' ? lib.walker_low : lib.walker) || lib.walker || lib.walker_low
  if (!botModel) throw new Error('Wächter-Modell fehlt (assets/actors/walker.glb)')
@@ -185,11 +193,13 @@ export function scene() {
   if ((isDown || b.hp < 45) && (smokeIn -= dt) <= 0) {smokeIn = isDown ? .28 : .55; fire.smoke(bot.vent())}
   fire.update(dt, camera.position)
   scan.update(dt, t, s.scans || 0, s.scanAt, b, b.mode === 'down' ? 1.55 : 0)
-  // Elena dreht sich zum Spieler, wenn er näher kommt
+  // Elena: geht ihre Runde, bleibt beim Gespräch stehen, schaut zum Spieler, duckt sich vor dem Wächter
   if (elena) {
-   const dx = camera.position.x - elena.root.position.x, dz = camera.position.z - elena.root.position.z, d = Math.hypot(dx, dz)
-   if (d < 7 && !intro) {const want = Math.atan2(dx, dz); elena.root.rotation.y += Math.atan2(Math.sin(want - elena.root.rotation.y), Math.cos(want - elena.root.rotation.y)) * Math.min(1, dt * 1.2)}
-   elena.update(dt, t, d < 9 || intro ? camera.position : null)
+   elenaStep(her, {player: shot ? null : {x: camera.position.x, z: camera.position.z}, bot: b, talking: talking || !!intro}, dt)
+   elena.root.position.set(her.x, height(her.x, her.z), her.z); elena.root.rotation.y = her.h
+   const look = intro ? camera.position : her.look === 'bot' ? herLook.copy(bot.position).setY(bot.position.y + 1.2) : her.look === 'player' ? camera.position : null
+   const vis = speech ? mouthAt(speech.track, now - speech.at, lipW) : null
+   elena.update(dt, t, look, 0, {gait: stride(her), crouch: her.crouch, visemes: vis})
   }
   // Mitspieler
   for (const [key, q] of Object.entries(s.players) as any) {
@@ -237,7 +247,14 @@ export function scene() {
  return Object.assign(frame, {arms, act, scan,
   // Eigener Schuss: Mündungsfeuer, Rückstoß in Hand und Blick. dry = Abzug ohne Patrone.
   shot() {arms?.shoot(); joltX += .017; joltY += (Math.random() - .5) * .012}, dry() {arms?.dry()},
-  setTalking(v: boolean) {if (elena && v !== talking) {talking = v; elena.talking = v}},
+  // track: Mundspur der Zeile (lips.ts); jede neue Zeile startet sie von vorn
+  setTalking(v: boolean, track: Track | null = null) {
+   if (v && track) speech = {track, at: performance.now() / 1000}
+   if (!v) speech = null
+   if (elena && v !== talking) {talking = v; elena.talking = v}
+  },
+  // Wo Elena steht und wie leise sie spricht (Ton der Stimme, Untertitel)
+  elena: () => ({x: her.x, y: height(her.x, her.z) + 1.55 - her.crouch * .5, z: her.z, quiet: quiet(her)}),
   // Bildschirmlage (0…1) des Ankers eines Objekts, null wenn hinter der Kamera oder außerhalb des Bildes
   project(k: string) {const a = dress.anchors[k]; if (!a) return null; ndc.copy(a).project(camera); return ndc.z > 1 || Math.abs(ndc.x) > 1 || Math.abs(ndc.y) > 1 ? null : [(ndc.x + 1) / 2, (1 - ndc.y) / 2]}, profile: profileKey, walkerPos: () => bot.position, strike: (k = 1) => storm.strike(k), holdFlash(v: number) {storm.fixed = v}})
 }

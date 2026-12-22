@@ -232,6 +232,7 @@ export default {
  "talk.elena.ok": "Verstanden",
  "talk.elena.other": "Gibt es keine andere Möglichkeit?",
  "talk.elena.tag": "ELENA VOSS   /   SANITÄTERIN",
+ "talk.quiet": "(flüstert – der Wächter ist nah)",
  "talk.elena.tag2": "ELENA VOSS   /   WESTGLEIS",
 
  "volume.ambience": "Umgebung",

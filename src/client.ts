@@ -12,6 +12,7 @@ import {KEYS,migrate} from './store'
 import * as audio from './audio/engine'
 import * as ambience from './audio/ambience'
 import * as menuSound from './audio/menu'
+import * as voice from './audio/voice'
 import {CAMERA} from './menu'
 import {normalize,BUSES} from './audio/mix'
 import {HOLD,holdStep,idle,choiceKey,TALK,opening,gridChoices,speakTime,FOUND} from './live'
@@ -192,7 +193,7 @@ async function start(code,v=null){
  if(busy||active)return
  busy=true;$('error').textContent=progress||t('load.start')
  try{
- wake();audio.hush(false);const sounds=ambience.init();await boot()
+ wake();audio.hush(false);const sounds=Promise.all([ambience.init(),voice.init()]);await boot()
  await sounds // sonst gingen die ersten Klänge (Funk, Tor) verloren, wenn die Grafik schon im Cache liegt
  s=v?.s||initial();yaw=v?.yaw||0;pitch=v?.pitch||0;id='solo';disconnected=false
  if(code){
@@ -274,9 +275,17 @@ function offer(kind,tag,line,choices,note=''){
  $('askHint').textContent=choices.length?t('hud.ask',{n:choices.length}):''
  $('ask').hidden=false;$('hud').classList.add('asking')
 }
-function endAsk(){if(!ask)return;ask=null;speakEnd=0;$('ask').hidden=true;$('hud').classList.remove('asking');view?.setTalking(false)}
-// Elena spricht die Zeile (Untertitel, Mundbewegung); Antworten bleiben stehen, bis man wählt oder weggeht
-function speak(tag,key,choices){const line=t(key);offer('talk',t(tag),line,choices);view?.setTalking(true);speakEnd=performance.now()+speakTime(line)*1000}
+function endAsk(){if(!ask)return;ask=null;speakEnd=0;talkSound?.stop();talkSound=null;$('ask').hidden=true;$('hud').classList.remove('asking');view?.setTalking(false)}
+// Elena spricht die Zeile (Untertitel, Mundbewegung, Stimme von ihrem Platz aus); Antworten bleiben stehen, bis man wählt oder weggeht.
+// Mit Aufnahme bestimmt deren Länge Untertitel und Mund, sonst die Textlänge. Ist sie vor dem Wächter in Deckung, flüstert sie.
+let talkSound=null
+const herAt=()=>view?.elena?.()||{x:places.elena[0],y:1.55,z:places.elena[1],quiet:0}
+function speak(tag,key,choices){
+ const line=t(key),e=herAt()
+ offer('talk',t(tag),line,choices,e.quiet>.5?t('talk.quiet'):'')
+ talkSound?.stop();const v=voice.say(key,line,speakTime(line),[e.x,e.y,e.z],1-e.quiet*.6);talkSound=v.sound
+ view?.setTalking(true,v.track);speakEnd=performance.now()+v.duration*1000
+}
 const talk=node=>speak(TALK[node].tag,TALK[node].line,TALK[node].choices)
 function choose(i){
  const c=ask.choices[i];menuSound.ui('ok')
@@ -520,7 +529,9 @@ function animate(ms){
  if(panel==='map')draw($('text').firstChild,s,id,yaw,true)
  $('hud').classList.toggle('calm',p.hp>=100&&p.energy>=99&&!s.freeze&&!a&&!ask&&!gunOut&&!p.duck)
  // Zu Beginn des Gesprächs wendet sich der Blick weich zum Gesicht, danach ist Umsehen frei
- if(ask?.kind==='talk'&&performance.now()<turnUntil){const ey=1.55-(p.y||0)-1.64,dx=places.elena[0]-p.x,dz=places.elena[1]-p.z,d=Math.hypot(dx,dz),wy=Math.atan2(-dx,-dz),wp=Math.atan2(ey,d)
+ if(talkSound){const e=herAt();talkSound.place([e.x,e.y,e.z]);talkSound.gain(1-e.quiet*.6)}
+ audio.listen(p.x,(p.y||0)+1.6,p.z,-Math.sin(yaw),-Math.cos(yaw)) // Hörer = Kamera, für räumliche Stimmen
+ if(ask?.kind==='talk'&&performance.now()<turnUntil){const he=herAt(),ey=he.y-(p.y||0)-1.64,dx=he.x-p.x,dz=he.z-p.z,d=Math.hypot(dx,dz),wy=Math.atan2(-dx,-dz),wp=Math.atan2(ey,d)
   yaw+=Math.atan2(Math.sin(wy-yaw),Math.cos(wy-yaw))*.08;pitch+=(wp-pitch)*.08}
  view(s,id,yaw,pitch,ms/1000,walking,0,i.run&&walking&&!p.duck)
 }
