@@ -182,13 +182,13 @@ export function dressing(scene: THREE.Scene, root: THREE.Object3D, lib: Lib, M: 
    items.cell.rotation.y += dt * .5 * (1 - cellLift); items.spare.rotation.y -= dt * .4 * (1 - spareLift)
    items.cell.position.y = .47 + cellLift * .16 + (cellLift > .85 && !act.calm ? Math.sin(t * 60) * .004 : 0)
    items.spare.position.y = BED + spareLift * .16
-   // Schaltwarte: Haupthebel folgt dem Halten, Leuchten blinken beim Hochfahren; nach der Wahl liegen die Leitungshebel um
-   const boot = s.grid ? 1 : held('grid'), on = (k: string) => s.grid === k || s.grid === 'both' ? 1 : 0
+   // Schaltwarte: Haupthebel folgt dem Halten, Leuchten blinken beim Hochfahren; nach der Wahl liegen die Leitungshebel um (bei „echo“ alle, die Hauptleuchte pulsiert)
+   const boot = s.grid ? 1 : held('grid'), on = (k: string) => s.grid === k || s.grid === 'both' || s.grid === 'echo' ? 1 : 0
    // Aus: zum Spieler geneigt, ein: aufrecht (weiter nach hinten verschwände der Griff im Pult)
    levers.main.rotation.z = ease(levers.main.rotation.z, .75 - boot * .9, k6)
    levers.archive.rotation.z = ease(levers.archive.rotation.z, .75 - on('archive') * .9, k6)
    levers.water.rotation.z = ease(levers.water.rotation.z, .75 - on('water') * .9, k6)
-   lampMain.emissiveIntensity = s.grid ? 2.5 : boot >= 1 ? 2.5 : boot > 0 ? (Math.sin(t * 14) > 0 ? 3 : .3) : .15
+   lampMain.emissiveIntensity = s.grid === 'echo' ? (Math.sin(t * 9) > 0 ? 3.5 : 1.2) : s.grid ? 2.5 : boot >= 1 ? 2.5 : boot > 0 ? (Math.sin(t * 14) > 0 ? 3 : .3) : .15
    lampArchive.emissiveIntensity = on('archive') * 3; lampWater.emissiveIntensity = on('water') * 3
    // Dezentes Aufleuchten des Ziels im Blick (beim Halten etwas stärker)
    for (const k in glows) {

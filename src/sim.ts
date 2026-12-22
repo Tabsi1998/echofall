@@ -73,6 +73,29 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 // Stellwerte Kampf (#90). Streuung in rad je Meter Abstand, sway zusätzlich je m/s Bewegung des Ziels.
 // Ein Treffer zählt, wenn die Kugel näher als body an der Körpermitte vorbeigeht und keine Deckung davor liegt.
 export const FIGHT = {sight: 17, warn: .8, shots: 4, gap: .13, rest: 1.8, damage: 5, spread: .036, sway: .009, body: .3, aim: .12, turn: .7, near: 8, far: 14, kick: 3, kickDamage: 20, hear: 6, shield: 4, muzzle: 3.6}
+// Neues Spiel+ (#66): MORPHEUS erinnert sich. Die Maschine sieht und hört weiter, warnt kürzer, schießt öfter und härter,
+// hat mehr Panzerung, fährt schneller wieder hoch, startet am Depot und läuft ihre Runde andersherum.
+export const PLUS = {sight: 21, hear: 8, warn: .6, shots: 5, rest: 1.4, damage: 7, hp: 150, back: 75, down: 40, start: 3}
+const HARD = {...FIGHT, sight: PLUS.sight, hear: PLUS.hear, warn: PLUS.warn, shots: PLUS.shots, rest: PLUS.rest, damage: PLUS.damage}
+// Stellwerte des Kampfs für diesen Durchlauf
+export const fightOf = (s) => s.plus > 0 ? HARD : FIGHT
+// Alle Enden: drei im ersten Durchlauf, „echo“ (dem zweiten Signal antworten) erst im Neuen Spiel+
+export const ENDINGS = ['archive', 'water', 'both', 'echo']
+// Bisher erreichte Enden, einschließlich des laufenden Durchlaufs, wenn er beendet ist
+export const ends = (s) => ENDINGS.filter(k => (s.ends || []).includes(k) || s.done && s.grid === k)
+// Neuer Durchlauf aus einem beendeten Spielstand. Ausrüstung (Munition, Medipacks) und die Erinnerung an die Enden bleiben,
+// die Welt fängt von vorn an. Liefert null, wenn der Spielstand nicht beendet ist.
+export function newGamePlus(old) {
+ const was = old?.players?.solo
+ if (!old?.done || !was) return null
+ const s = initial(), b = s.bot, [x, z] = route[PLUS.start]
+ s.plus = (old.plus || 0) + 1; s.ends = ends(old)
+ const rounds = Number.isFinite(was.mag) ? Math.max(GUN.rounds, was.mag + was.rounds - GUN.mag) : GUN.rounds
+ s.players.solo = {...spawn(), aid: Math.max(1, was.aid || 0), rounds}
+ const [nx, nz] = route[PLUS.start - 1] // nächster Punkt, denn die Runde läuft rückwärts
+ Object.assign(b, {x, z, h: Math.atan2(nx - x, nz - z), wp: PLUS.start - 1, hp: PLUS.hp})
+ return s
+}
 // Deckung: alles, was höher als ein Mensch ist. Bänke und Elenas Gesprächsabstand nicht.
 // Wer sich duckt (low), ist auch hinter einer Bank gedeckt.
 const cover = (s, low = false) => blockers(s).filter(r => (low || !benches.includes(r)) && r !== talk)
@@ -100,9 +123,9 @@ export const STANCE = {eye: 1.64, duckEye: 1.05, walk: 3.6, run: 6.2, duck: 1.9,
 // Sichtprüfung: Kegel 40° (in der Jagd folgt der Sensor dem Ziel, dann breiter), 17 m, freie Sichtlinie, nicht im Gebäude/Depot.
 export function sees(s, p) {
  const b = s.bot, dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz), low = p.duck === true
- if (d > (low ? STANCE.sight : FIGHT.sight) || p.x < -9.2 || (p.z < -40 && p.x < -4.4) || p.shield > 0 || b.blind > 0 || b.mode === 'down') return false
+ if (d > (low ? STANCE.sight : fightOf(s).sight) || p.x < -9.2 || (p.z < -40 && p.x < -4.4) || p.shield > 0 || b.blind > 0 || b.mode === 'down') return false
  if (!clear(s, b.x, b.z, p.x, p.z, low)) return false
- if (d < (low ? STANCE.hear : (p.v || 0) > 5 ? STANCE.loud : FIGHT.hear)) return true // aus der Nähe hört er einen, egal wohin er schaut
+ if (d < (low ? STANCE.hear : (p.v || 0) > 5 ? STANCE.loud : fightOf(s).hear)) return true // aus der Nähe hört er einen, egal wohin er schaut
  return Math.abs(wrap(Math.atan2(dx, dz) - b.h)) < (b.mode === 'hunt' ? 1.3 : .7)
 }
 // Wächter-Radius: so weit bleiben Rumpf und Füße von Wänden und Wagen weg
@@ -204,7 +227,7 @@ export function tick(s, dt) {
  // Heruntergefahren: liegt still, bis der Neustart durch ist
  if (b.mode === 'down') {
   s.freeze = Math.max(0, s.freeze - dt); b.speed = 0; b.aim = b.burst = 0
-  if ((b.down -= dt) <= 0) {b.down = 0; b.hp = GUN.back; b.mode = 'search'; b.look = 8; b.tx = b.x; b.tz = b.z; b.boots++}
+  if ((b.down -= dt) <= 0) {b.down = 0; b.hp = s.plus > 0 ? PLUS.back : GUN.back; b.mode = 'search'; b.look = 8; b.tx = b.x; b.tz = b.z; b.boots++}
   return damage(s, dt, false)
  }
  if (s.freeze > 0) {s.freeze = Math.max(0, s.freeze - dt); b.speed *= .9; b.aim = b.burst = 0; return damage(s, dt, false)}
@@ -227,7 +250,7 @@ export function tick(s, dt) {
    }
   } else {
    const [tx, tz] = route[b.wp]
-   if (go(s, tx, tz, 1.25, dt) < 1.2) b.wp = (b.wp + 1) % route.length
+   if (go(s, tx, tz, 1.25, dt) < 1.2) b.wp = (b.wp + (s.plus > 0 ? route.length - 1 : 1)) % route.length // im Neuen Spiel+ andersherum
   }
  }
  volley(s, dt)
@@ -235,7 +258,7 @@ export function tick(s, dt) {
 }
 // Mit Sichtlinie: stehen bleiben, ausrichten, warnen, schießen. Zu nah: zurückweichen. Nachrücken nur ohne Sichtlinie.
 function fight(s, id: string, p, dt: number) {
- const b = s.bot, F = FIGHT, d = Math.hypot(p.x - b.x, p.z - b.z)
+ const b = s.bot, F = fightOf(s), d = Math.hypot(p.x - b.x, p.z - b.z)
  const diff = turn(b, Math.atan2(p.x - b.x, p.z - b.z), dt)
  b.speed += ((d < F.near ? -.9 : 0) - b.speed) * Math.min(1, dt * 1.4)
  stride(s, b, dt)
@@ -255,11 +278,11 @@ function volley(s, dt: number) {
  if (!p) {b.burst = 0; return}
  if ((b.gap -= dt) > 1e-9) return
  shoot(s, b.target, p); b.gap = FIGHT.gap
- if (--b.burst === 0) b.rest = FIGHT.rest
+ if (--b.burst === 0) b.rest = fightOf(s).rest
 }
 // Ein Schuss: Streuung quer zur Schussrichtung, Weiterflug bis zum Boden, Deckung davor fängt ihn ab.
 function shoot(s, id: string, p) {
- const b = s.bot, F = FIGHT
+ const b = s.bot, F = fightOf(s)
  const dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz) || 1
  const off = gauss(s) * d * (F.spread + F.sway * Math.min(8, p.v || 0))
  const ax = p.x - dz / d * off, az = p.z + dx / d * off
@@ -345,7 +368,7 @@ function strike(s, k: string) {
  if (k === 'sensor') b.blind = GUN.blind
  if (k === 'joint') b.slow = GUN.slow
  if (k !== 'plate') {b.stagger = GUN.stagger * (k === 'cooler' ? 2 : 1); b.aim = b.burst = 0}
- if (b.hp <= 0) {b.hp = 0; b.mode = 'down'; b.down = GUN.down; b.speed = 0; b.aim = b.burst = 0; b.blind = b.slow = b.stagger = 0}
+ if (b.hp <= 0) {b.hp = 0; b.mode = 'down'; b.down = s.plus > 0 ? PLUS.down : GUN.down; b.speed = 0; b.aim = b.burst = 0; b.blind = b.slow = b.stagger = 0}
 }
 function nearest(b) {let best = 0, d = 1e9; route.forEach(([x, z], i) => {const e = Math.hypot(x - b.x, z - b.z); if (e < d) {d = e; best = i}}); return best}
 function damage(s, dt, active) {
@@ -468,7 +491,7 @@ export function interact(s, id, cmd) {
  if (k === 'elena' && cmd === 'accept' && !s.met) s.met = true
  else if (k === 'gate' && cmd === k && s.met) s.open = true
  else if (k === 'cell' && cmd === k) s.owner = id
- else if (k === 'grid' && s.owner && ['archive', 'water', 'both'].includes(cmd) && (cmd !== 'both' || s.spare)) s.grid = cmd
+ else if (k === 'grid' && s.owner && ENDINGS.includes(cmd) && (cmd !== 'both' || s.spare) && (cmd !== 'echo' || s.plus > 0)) s.grid = cmd
  else if (k === 'tower' && cmd === k && s.grid) s.done = true
  else if (cmd === k && ['spare', 'note', 'tape', 'bag', 'ammo'].includes(k)) {s[k] = true; if (k === 'bag') p.aid++; if (k === 'ammo') armed(p).rounds += GUN.box}
  else return false

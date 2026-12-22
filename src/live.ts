@@ -34,11 +34,17 @@ export const TALK: Record<string, Node> = {
  again: {tag: 'talk.elena.tag', line: 'line.elena.talk_detail', choices: [{text: 'talk.elena.ok'}]},
 }
 export const opening = (s: any) => s.met ? 'again' : 'first'
-// Schaltwarte: Wahl erst nach dem Hochfahren (Halten). „Beide“ nur mit Reservezelle.
+// Schaltwarte: Wahl erst nach dem Hochfahren (Halten). „Beide“ nur mit Reservezelle, „dem zweiten Signal antworten“ nur im Neuen Spiel+.
 export function gridChoices(s: any): Choice[] {
- return [...(s.spare ? [{text: 'grid.both', cmd: 'both'}] : []), {text: 'grid.archive', cmd: 'archive'}, {text: 'grid.water', cmd: 'water'}, {text: 'grid.later'}]
+ return [...(s.spare ? [{text: 'grid.both', cmd: 'both'}] : []), {text: 'grid.archive', cmd: 'archive'}, {text: 'grid.water', cmd: 'water'}, ...(s.plus > 0 ? [{text: 'grid.echo', cmd: 'echo'}] : []), {text: 'grid.later'}]
 }
 // Wie lange eine Zeile gesprochen wird (Mundbewegung, Ausblenden reiner Sprechzeilen)
+// Vorspann: wer zu welcher Sekunde spricht und welcher Text-Schlüssel dazu gehört.
+// Normal: Emma, dann Marcus. Neues Spiel+ (Traumbild): Emma, MORPHEUS, Marcus – Emma und MORPHEUS mit eigenen Sätzen.
+export function introLine(time: number, dream: boolean): {who: string, key: string} {
+ const who = dream ? (time < 3 ? 'emma' : time < 6 ? 'morpheus' : 'marcus') : time < 4.2 ? 'emma' : 'marcus'
+ return {who, key: dream && who !== 'marcus' ? 'intro.plus.' + who : 'intro.' + who}
+}
 export const speakTime = (line: string) => Math.max(2.4, line.length * .06)
 // Fundstücke: Einblendung am Rand, nachlesen im Journal (journal: true)
 export const FOUND: Record<string, {title: string, text: string, journal: boolean}> = {

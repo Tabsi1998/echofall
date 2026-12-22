@@ -32,8 +32,10 @@ export default {
 
  "decimal": ",",
 
+ "end.ends": "{n} von {all} Enden gefunden",
  "end.menu": "Zum Hauptmenü",
  "end.next": "Nächste Spur   /   Blackwood Forest",
+ "end.plus": "Im Hauptmenü wartet Neues Spiel+",
  "end.stats": "{found} von 2 Spuren · {min} min {sec} s · {hits} Rettungen",
  "end.tag": "KAPITEL 01   /   ABGESCHLOSSEN",
 
@@ -41,6 +43,8 @@ export default {
  "ending.archive.title": "Eine Stimme im Schnee",
  "ending.both.text": "Die Schule ist trocken und das Archiv sendet. Unter Emmas Stimme identifiziert Elena ein zweites Signal. Es wiederholt jedes Wort, eine Sekunde vor ihr.",
  "ending.both.title": "Zwei Wunder",
+ "ending.echo.text": "Der ganze Strom geht auf den Mast. Du antwortest dem Signal, das jedes Wort eine Sekunde zu früh spricht. Es verstummt. Dann fragt MORPHEUS zum ersten Mal nicht nach dir, sondern nach Emma.",
+ "ending.echo.title": "Die zweite Stimme",
  "ending.water.text": "Die Pumpen laufen. Alle 19 Menschen aus der Schule sind in Sicherheit. Ein Junge erkennt Emmas Foto. „Sie hat mir den letzten Platz im Zug überlassen.“",
  "ending.water.title": "Land unter den Füßen",
 
@@ -57,6 +61,7 @@ export default {
 
  "grid.archive": "Archiv · Emmas Signal retten",
  "grid.both": "Beide Leitungen versorgen",
+ "grid.echo": "Mast · Dem zweiten Signal antworten",
  "grid.hint": "Vielleicht liegt am Gütergleis noch eine Reservezelle.",
  "grid.later": "Weiter erkunden",
  "grid.sealed": "Nach dem Einschalten ist der Stromkreis versiegelt.",
@@ -98,12 +103,16 @@ export default {
  "intro.emma": "Papa? Wenn du das hörst … ich bin schon auf der anderen Seite.",
  "intro.label": "GRAYFORD   /   05:46",
  "intro.marcus": "Jonas, dieser Zug steht seit November still. Woher kommt das Signal?",
+ "intro.plus.emma": "Papa? Du warst schon einmal hier. Diesmal hört er mit.",
+ "intro.plus.label": "GRAYFORD   /   05:46   /   SCHON EINMAL",
+ "intro.plus.morpheus": "Jonas Falk. Ich kenne deine Schritte. Ich habe sie gezählt.",
  "intro.skip": "Überspringen   ·   Leertaste",
  "intro.tag": "{who}    /    {line}",
 
  "journal.grid": "Versorgung · {what}",
  "journal.grid.archive": "Archiv",
  "journal.grid.both": "Archiv und Schule",
+ "journal.grid.echo": "Mast, Antwort an MORPHEUS",
  "journal.grid.water": "Schule",
  "journal.head": "Jonas Falk  /  2. Februar 2048",
  "journal.map": "Karte",
@@ -136,6 +145,10 @@ export default {
  "line.marcus.power_first": "Schalte zuerst den Strom an der Schaltwarte im Nordosten ein.",
  "line.marcus.tape_hint": "Da drin ist ein altes Tonband. Rechts hinten. Nimm es mit, wenn du kannst.",
  "line.marcus.tower": "Der Mast im Südosten ist online. Sende das Signal.",
+ "line.morpheus.again": "Willkommen zurück, Jonas. Meine Wächter haben aus deinem letzten Besuch gelernt.",
+ "line.morpheus.bot_back": "Du hast ihn schon einmal abgeschaltet. Diesmal steht er schneller wieder auf.",
+ "line.morpheus.gate": "Das Tonband kennst du schon. Glaubst du noch, was die Stimme sagt?",
+ "line.morpheus.listen": "Du antwortest mir. Das hat noch keiner getan. Sende, Jonas. Ich höre zu.",
  "line.system.no_energy": "Impuls braucht 50 Energie.",
  "line.system.no_ammo": "Keine Munition mehr.",
  "line.system.no_scan": "Scan braucht 20 Energie.",
@@ -157,6 +170,8 @@ export default {
  "menu.label": "Hauptmenü",
  "menu.new": "Neue Geschichte",
  "menu.new.hint": "Solo",
+ "menu.plus": "Neues Spiel+",
+ "menu.plus.info": "Durchlauf {n} · {ends}/{all} Enden",
  "menu.resume": "Fortsetzen",
  "menu.resume.info": "Grayford · {min} min",
  "menu.teaser": "Elf Wochen nach dem Blackout meldet sich Emma.\nDer Zug, aus dem sie funkt, steht seit November still.",
@@ -243,5 +258,6 @@ export default {
  "who.elena": "Elena",
  "who.emma": "Emma",
  "who.marcus": "Marcus",
+ "who.morpheus": "MORPHEUS",
  "who.system": "System",
 } as Record<string, string>
