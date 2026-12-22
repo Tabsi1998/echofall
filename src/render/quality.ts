@@ -24,7 +24,8 @@ const SOFTWARE = /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i
 const ONBOARD = /Intel|UHD|Iris|Mali|Adreno|PowerVR|Radeon(\(TM\))? Graphics|Radeon(\(TM\))? (R[2-7] )?Graphics|Vega \d+|Radeon(\(TM\))? \d{3}M\b/i
 export function classify(renderer: string): string {
  if (SOFTWARE.test(renderer)) return 'sehrniedrig'
- if (/Arc\b|Arc\(TM\)/i.test(renderer)) return 'hoch' // Intel Arc ist eine eigene Karte
+ // Intel Arc mit Modellnummer (A770, A370M, B580, Pro A60) ist eine eigene Karte; „Arc(TM) Graphics“ und „Arc 140V“ sind Core-Ultra-Onboard
+ if (/Arc(\(TM\))?\s+(Pro\s+)?[AB]\d{2,3}/i.test(renderer)) return 'hoch'
  if (/\bRX\s?\d|Radeon Pro|\bR9\b/i.test(renderer)) return 'hoch'
  return ONBOARD.test(renderer) ? 'niedrig' : 'hoch'
 }

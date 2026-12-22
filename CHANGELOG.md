@@ -10,7 +10,7 @@
 
 ### Neu
 - Leistung auf Onboard-Grafik (#102): Neue Grafikstufe „Sehr niedrig“ ohne Nachbearbeitung und ohne Schatten, mit wenig Gras, Regen und Bäumen und halber Auflösung. Software-Darstellung (SwiftShader, llvmpipe) startet dort.
-- AMD-Onboard-Grafik (Radeon Graphics, Vega, 680M/780M) wird jetzt erkannt und startet auf Niedrig statt Hoch; Erkennung per Test (`tests/quality.test.mjs`).
+- AMD-Onboard-Grafik (Radeon Graphics, Vega, 680M/780M) und Intels Core-Ultra-Onboard („Arc(TM) Graphics“, „Arc 140V“) werden jetzt erkannt und starten auf Niedrig statt Hoch; Erkennung per Test (`tests/quality.test.mjs`).
 - Bildraten-Deckel aus dem Profil: Sehr niedrig und Niedrig zeichnen ruhige 30 Bilder, Mittel 60, Hoch und Ultra laufen im Bildschirmtakt.
 - Dynamische Auflösung: Fällt die Bildrate eine Sekunde lang deutlich unter das Ziel der Stufe, sinkt die Renderauflösung in Schritten (bis zur Untergrenze der Stufe); läuft es wieder flüssig, steigt sie langsam zurück. Messungen schalten beides mit `?fps=0&dyn=0` ab.
 - Tastenbelegung: Lehnen auf Q (links) und E (rechts). Benutzen, Halten und die erste Antwort liegen jetzt auf F, der Impuls auf G. Geschossen wird nur noch mit der linken Maustaste.

@@ -64,3 +64,7 @@ Messung der Bildzeit je Stufe auf der AMD-Onboard-Grafik steht aus (im Linux-Wor
 ```powershell
 foreach ($q in 'sehrniedrig','niedrig','mittel','hoch') { $env:ECHOFALL_Q="&q=$q"; $env:ECHOFALL_UNCAP="1"; node tests/shots.cjs C:/Programmieren/echofall-shots/leistung amd-$q }
 ```
+
+Hinweise:
+- Eine früher gespeicherte Grafikstufe hat Vorrang vor der Erkennung. Wer schon einmal Einstellungen gespeichert hat, bleibt auf der alten Stufe und stellt sie einmal von Hand auf „Niedrig“ oder „Sehr niedrig“.
+- Die dynamische Auflösung sinkt auch, wenn nicht die Grafik bremst, sondern z. B. der Chrome-Energiesparmodus (Akku, 30 Bilder) oder ein 50-Hz-Bildschirm. Abschalten mit `?dyn=0`.
