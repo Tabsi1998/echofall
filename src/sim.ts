@@ -12,10 +12,21 @@ export const walls = [
  // Stellwerk (Schaltwarte) im Osten
  [19.5, -30, 5, .3], [19.5, -24, 5, .3], [22, -27, .3, 6], [17, -29.2, .3, 1.6], [17, -24.8, .3, 1.6],
 ]
+// Begehbarer Personenwagen (#23) auf Gleis 3: Wagenkasten x 7,575…10,425, Boden 0,37 m über dem Bahnsteig.
+// Je Seite zwei Türen (1,1 m) mit zwei Trittstufen außen, Sitzreihen links und rechts vom Mittelgang.
+export const COACH = {x: 9, z0: -10.8, z1: 11.6, w: 2.85, floor: BED + .172 + .95, doors: [-9.9, 10.7], door: .55, step: .3, seats: [] as number[]}
+for (let z = COACH.z0 + 2.3; z < COACH.z1 - 2.2; z += 1.55) COACH.seats.push(z)
+const coachWalls = [-1, 1].flatMap(side => {
+ const x = COACH.x + side * (COACH.w / 2 - .06), [a, b] = COACH.doors, d = COACH.door
+ return [[COACH.z0, a - d], [a + d, b - d], [b + d, COACH.z1]].map(([z0, z1]) => [x, (z0 + z1) / 2, .12, z1 - z0])
+}).concat([[COACH.x, COACH.z0 + .06, COACH.w, .12], [COACH.x, COACH.z1 - .06, COACH.w, .12]])
+// Sitzbänke im Wagen: halten auf, decken aber nur geduckt (wie die Bänke am Bahnsteig)
+const seats = COACH.seats.flatMap(z => [-1, 1].map(side => [COACH.x + side * .855, z, .9, .5]))
 // Bänke und der Gesprächsabstand um Elena halten auf, decken aber nicht (siehe cover)
-const benches = [[-7.6, 9.5, 1.8, .6], [-7.6, -12, 1.8, .6]], talk = [-6.6, 4, 1.5, 1.5]
+const benches = [[-7.6, 9.5, 1.8, .6], [-7.6, -12, 1.8, .6], ...seats], talk = [-6.6, 4, 1.5, 1.5]
 export const props = [
- [9, 12, 3, 46],          // abgestellte Wagen auf Gleis 3
+ ...coachWalls,           // begehbarer Wagen auf Gleis 3
+ [9, 23.2, 3, 22.8],      // zweiter Personenwagen (geschlossen)
  [9, -24, 3, 12],         // Güterwagen
  ...benches,              // Bänke
  [19, 16, 2.4, 2.4],      // Sendemast-Fundament
@@ -30,8 +41,15 @@ export const places = {
  note: [6.6, 4], tape: [-12.5, -6.8], bag: [-8.2, 13], ammo: [-5.3, -43.3]
 }
 // Texte der Enden stehen in src/text (ending.<wahl>.title/.text)
-// Bodenhöhe: Bahnsteig/Westseite 0, Gleisfeld -0.75, Rampe am Südende, Damm im Osten.
+// Bodenhöhe mit Wagenboden und Trittstufen (Spieler, Kamera). Gelände ohne Wagen: terrain().
 export function height(x: number, z: number) {
+ const C = COACH, o = Math.abs(x - C.x) - C.w / 2
+ if (o < 0 && z > C.z0 && z < C.z1) return C.floor
+ if (o >= 0 && o < 2 * C.step && C.doors.some(d => Math.abs(z - d) < C.door)) return C.floor - (o < C.step ? .37 : .74)
+ return terrain(x, z)
+}
+// Bodenhöhe des Geländes: Bahnsteig/Westseite 0, Gleisfeld -0.75, Rampe am Südende, Damm im Osten.
+export function terrain(x: number, z: number) {
  if (x < -3) {
   if (x > -9 && z > 24) return BED * Math.min(1, (z - 24) / 6)
   return 0
@@ -107,7 +125,9 @@ export function sees(s, p) {
 }
 // Wächter-Radius: so weit bleiben Rumpf und Füße von Wänden und Wagen weg
 export const R_BOT = 1.3
-export const solid = (s, x: number, z: number, r: number) => blockers(s).some(([a, b, w, d]) => Math.abs(x - a) < w / 2 + r && Math.abs(z - b) < d / 2 + r)
+// Für den Wächter ist der Wagen ein Block: er passt weder durch die Türen noch in den Gang
+const coachBlock = [COACH.x, (COACH.z0 + COACH.z1) / 2, COACH.w, COACH.z1 - COACH.z0]
+export const solid = (s, x: number, z: number, r: number) => [...blockers(s), coachBlock].some(([a, b, w, d]) => Math.abs(x - a) < w / 2 + r && Math.abs(z - b) < d / 2 + r)
 // Schritt entlang der Blickrichtung; an Hindernissen entlanggleiten statt hindurch
 function stride(s, b, dt: number) {
  const v = b.speed * (b.slow > 0 ? .45 : 1) // getroffenes Gelenk: er hinkt

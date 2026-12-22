@@ -72,6 +72,35 @@ export function play(name: string, {bus: b = 'sfx', gain: g = 1, vary = .05, rat
  src.onended = () => amp.disconnect()
  return true
 }
+// Räumlicher Klang (#22): Quelle an einem Ort der Welt, gehört von der Kamera aus (listen()).
+// Liefert Dauer und Regler (Ort nachführen, Pegel, Stopp) oder null, wenn die Aufnahme fehlt.
+type Spot = {bus?: Bus, gain?: number, at: [number, number, number], ref?: number, roll?: number}
+export function spatial(name: string, {bus: b = 'voice', gain: g = 1, at, ref = 2, roll = 1.1}: Spot) {
+ const buffer = variant(name)
+ if (!buffer) return null
+ const c = ctx!, src = c.createBufferSource(), amp = c.createGain(), pan = c.createPanner()
+ pan.panningModel = 'HRTF'; pan.distanceModel = 'inverse'; pan.refDistance = ref; pan.rolloffFactor = roll
+ const place = ([x, y, z]: number[]) => {pan.positionX.setTargetAtTime(x, c.currentTime, .05); pan.positionY.setTargetAtTime(y, c.currentTime, .05); pan.positionZ.setTargetAtTime(z, c.currentTime, .05)}
+ pan.positionX.value = at[0]; pan.positionY.value = at[1]; pan.positionZ.value = at[2]
+ played.push(name); if (played.length > 60) played.shift()
+ src.buffer = buffer; amp.gain.value = g
+ src.connect(amp); amp.connect(pan); pan.connect(bus[b]); src.start()
+ src.onended = () => {amp.disconnect(); pan.disconnect()}
+ return {
+  duration: buffer.duration, place,
+  gain(v: number) {amp.gain.setTargetAtTime(v, c.currentTime, .1)},
+  stop() {amp.gain.setTargetAtTime(0, c.currentTime, .05); try {src.stop(c.currentTime + .2)} catch {}},
+ }
+}
+// Hörer = Kamera: Ort und Blickrichtung (waagerecht) je Bild setzen
+export function listen(x: number, y: number, z: number, fx: number, fz: number) {
+ if (!ctx) return
+ const l = ctx.listener
+ if (l.positionX) {
+  l.positionX.value = x; l.positionY.value = y; l.positionZ.value = z
+  l.forwardX.value = fx; l.forwardY.value = 0; l.forwardZ.value = fz; l.upX.value = 0; l.upY.value = 1; l.upZ.value = 0
+ } else {l.setPosition(x, y, z); l.setOrientation(fx, 0, fz, 0, 1, 0)}
+}
 type Loop = {bus?: Bus, gain?: number, fade?: number, cross?: number}
 // Dauerschleife. cross > 0: Ende und Anfang werden überblendet (für Aufnahmen, die nicht nahtlos geschnitten sind).
 // Rückgabe: Regler für den Pegel und Stopp mit Ausblenden.

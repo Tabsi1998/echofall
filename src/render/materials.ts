@@ -221,3 +221,39 @@ export function paintTexture(base: string, rust = .4, size = 1024, seed = 3) {
  t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = anisotropy
  return t
 }
+
+// Verwitterter Lack (#23): Grundfarbe mit Rost aus paintTexture, dazu abblätternde Stellen
+// (heller Grundierungsrand, darunter Rost) und eine passende Rauheit: Lack glatt und nass glänzend,
+// Rost und Blätterstellen stumpf, Laufspuren unter den Fenstern feucht.
+export function weathered(base: string, {rust = .5, peel = .5, size = 1024, seed = 3} = {}) {
+ const map = paintTexture(base, rust, size, seed)
+ const c = map.image as HTMLCanvasElement, g = c.getContext('2d')!
+ const rc = document.createElement('canvas'); rc.width = rc.height = size
+ const q = rc.getContext('2d')!
+ q.fillStyle = 'rgb(120,120,120)'; q.fillRect(0, 0, size, size) // Lack: Rauheit ~0,47
+ let s = seed * 7 + 1
+ const r = () => (s = (s * 16807) % 2147483647) / 2147483647
+ const blob = (ctx: CanvasRenderingContext2D, x: number, y: number, rad: number, k: number) => {
+  ctx.beginPath()
+  for (let i = 0; i <= 14; i++) {const a = i / 14 * Math.PI * 2, d = rad * (.55 + k * Math.sin(a * 3 + x) * .25 + r() * .35); i ? ctx.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d * .7) : ctx.moveTo(x + Math.cos(a) * d, y + Math.sin(a) * d * .7)}
+  ctx.closePath()
+ }
+ for (let i = 0; i < 160 * peel; i++) {
+  const x = r() * size, y = r() * size, rad = 4 + r() * 30 * peel, k = r()
+  g.fillStyle = 'rgba(150,146,134,.85)'; blob(g, x, y, rad * 1.18, k); g.fill() // Grundierung am Rand
+  g.fillStyle = `rgba(${78 + r() * 30},${38 + r() * 14},${18 + r() * 8},.95)`; blob(g, x, y, rad, k); g.fill() // blankes, rostiges Blech
+  q.fillStyle = 'rgb(235,235,235)'; blob(q, x, y, rad * 1.18, k); q.fill()
+ }
+ // Feuchte Laufspuren: glänzen (niedrige Rauheit), Farbe etwas dunkler
+ for (let i = 0; i < 70; i++) {
+  const x = r() * size, y = r() * size * .7, len = 40 + r() * 200, w = 2 + r() * 6
+  const grad = q.createLinearGradient(0, y, 0, y + len); grad.addColorStop(0, 'rgba(40,40,40,.8)'); grad.addColorStop(1, 'rgba(40,40,40,0)')
+  q.fillStyle = grad; q.fillRect(x, y, w, len)
+  const dark = g.createLinearGradient(0, y, 0, y + len); dark.addColorStop(0, 'rgba(20,14,10,.25)'); dark.addColorStop(1, 'rgba(20,14,10,0)')
+  g.fillStyle = dark; g.fillRect(x, y, w, len)
+ }
+ map.needsUpdate = true
+ const roughnessMap = new THREE.CanvasTexture(rc)
+ roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping; roughnessMap.anisotropy = map.anisotropy
+ return {map, roughnessMap}
+}
