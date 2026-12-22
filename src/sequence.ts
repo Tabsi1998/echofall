@@ -32,7 +32,13 @@ export function cue(s) {
  if (!Array.isArray(s.cut)) s.cut = Object.keys(SEQ).filter(id => !!s[SEQ[id].on])
  if (s.seq && (!SEQ[s.seq.id] || !(s.time - s.seq.at < SEQ[s.seq.id].len))) s.seq = null
  if (s.seq) return
- for (const [id, q] of Object.entries(SEQ)) if (s[q.on] && !s.cut.includes(id)) {s.seq = {id, at: s.time}; s.cut.push(id); return}
+ for (const [id, q] of Object.entries(SEQ)) if (s[q.on] && !s.cut.includes(id)) {
+  s.seq = {id, at: s.time}; s.cut.push(id)
+  // Im Koop stehen alle still und sehen nur die Sequenz: Schutz für alle, solange sie läuft (der Wächter sieht und trifft niemanden)
+  for (const p of Object.values(s.players || {}) as any[]) p.shield = Math.max(p.shield || 0, q.len)
+  if (s.bot) s.bot.burst = s.bot.aim = 0
+  return
+ }
 }
 
 // Sicht und Hände zum Zeitpunkt t (Sekunden seit Start): Versatz zu Blick beim Start

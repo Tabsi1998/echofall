@@ -73,7 +73,7 @@ test('Freischaltung: Schleier mit dem Tonband, Überlast mit der Energiezelle',(
 
 test('Schleier: Sensoren verlieren den Spieler, kostet Energie, lange Abklingzeit',()=>{
  const {s,p}=start(5,6,{x:5,z:0,h:0,mode:'patrol',hold:true}) // 6 m vor ihm, er schaut her
- s.tape=true;assert.ok(sees(s,p))
+ s.tape=true;s.cut=['tape'];assert.ok(sees(s,p)) // Sequenz schon gesehen, sonst schützt sie ihn
  assert.ok(interact(s,'a','veil'));assert.equal(p.energy,100-ECHO.veil);assert.ok(!sees(s,p),'verloren')
  assert.ok(!interact(s,'a','veil'),'Abklingzeit');run(s,ECHO.hide+.1);assert.equal(p.veil,0);assert.ok(sees(s,p),'nach dem Schleier wieder sichtbar')
  run(s,ECHO.veilGap-ECHO.hide);p.energy=ECHO.veil-1;assert.ok(!interact(s,'a','veil'),'zu wenig Energie')

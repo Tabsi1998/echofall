@@ -56,3 +56,14 @@ test('Alter Spielstand: schon gefundenes Band spielt keine Sequenz nach',()=>{
  // unbekannte Sequenz im Spielstand wird beendet
  s.seq={id:'weg',at:0};cue(s);assert.equal(s.seq,null)
 })
+
+test('Koop: während der Sequenz sind alle geschützt, der Wächter sieht und trifft niemanden',()=>{
+ const s=atTape()
+ // Mitspieler draußen, nah vor der Maschine (ohne Schutz würde sie ihn sehen und schießen)
+ s.players.b={...spawn(),x:12.6,z:26,y:0};Object.assign(s.bot,{hold:false})
+ interact(s,'a','tape');tick(s,.05)
+ assert.equal(s.seq?.id,'tape')
+ assert.ok(s.players.a.shield>=SEQ.tape.len-.1&&s.players.b.shield>=SEQ.tape.len-.1,'Schutz für alle')
+ const hp=s.players.b.hp;run(s,SEQ.tape.len-.5)
+ assert.equal(s.players.b.hp,hp,'Mitspieler bleibt unversehrt, solange die Sequenz läuft')
+})
