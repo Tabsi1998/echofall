@@ -2,7 +2,7 @@
 
 Stand 22.12.2026. Die jetzige Menümusik ist rechnerisch erzeugt (`tools/audio/build_menu.py`) und wirkt laut Fabian (15.12.2026) traurig und billig. Gesucht: freie Orchester-/Trailer-Stücke (CC0 oder CC-BY), im Menü getragener Einstieg und dann Aufbau, im Spiel nur leise Spannung.
 
-**Noch nichts geladen.** Die Stücke kommen erst nach Fabians OK ins Repo. Lizenzen unten sind auf den Quellseiten am 22.12.2026 nachgelesen.
+**Noch nichts geladen.** Die Stücke kommen erst nach Fabians OK ins Repo. Lizenzen unten sind auf den Quellseiten am 22.12.2026 nachgelesen (Nr. 1–3 abends ein zweites Mal gegengeprüft: Lizenz, Urheber, Dateiart). Issue #104 bleibt offen, bis Fabian die Auswahl abgenommen hat; der PR verweist deshalb nur mit `Refs #104` darauf.
 
 ## Vorschläge
 
