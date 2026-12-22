@@ -23,7 +23,12 @@ $env:ECHOFALL_Q="&q=ultra"; node tests/shots.cjs C:/Programmieren/echofall-shots
 # TAA ohne Hochskalieren (reine Kosten der TAA-Stufe)
 $env:ECHOFALL_Q="&q=ultra&up=native"; node tests/shots.cjs C:/Programmieren/echofall-shots/taa ultra-native-3840x2160
 ```
-Dasselbe mit `ECHOFALL_SIZE=2560x1440` und für Hoch. Das indirekte Licht lässt sich nicht abschalten; „vorher“ dafür ist die Tabelle vom 14.12.2026. `ECHOINFO()` zeigt Plan (`plan.render`, `plan.factor`) und Lampenzahl der Lichtkarte (`gi`).
+Dasselbe mit `ECHOFALL_SIZE=2560x1440` und für Hoch. Indirektes Licht vorher/nachher (wichtig für Niedrig auf Intel-Grafik):
+```powershell
+$env:ECHOFALL_Q="&q=niedrig&gi=0"; node tests/shots.cjs C:/Programmieren/echofall-shots/gi niedrig-ohne-gi-1920x1080
+$env:ECHOFALL_Q="&q=niedrig"; node tests/shots.cjs C:/Programmieren/echofall-shots/gi niedrig-gi-1920x1080
+```
+`?gi=0` baut den Shader-Abschnitt gar nicht ein, kostet also nichts. Kostet das Licht bei Niedrig spürbar, dort abschalten. `ECHOINFO()` zeigt Plan (`plan.render`, `plan.factor`) und Lampenzahl der Lichtkarte (`gi`).
 
 | Auflösung | Profil | vorher (SMAA) FPS Ø | TAA nativ FPS Ø | TAA + Hochskalieren FPS Ø |
 |---|---|---|---|---|
@@ -31,6 +36,11 @@ Dasselbe mit `ECHOFALL_SIZE=2560x1440` und für Hoch. Das indirekte Licht lässt
 | 2560x1440 | Ultra | 180 | offen | offen |
 | 3840x2160 | Hoch | 153 | offen | offen |
 | 3840x2160 | Ultra | 97 | offen | offen |
+
+| Auflösung | Profil | ohne Licht (`?gi=0`) FPS Ø | mit Licht FPS Ø |
+|---|---|---|---|
+| 1920x1080 | Niedrig | offen | offen |
+| 2560x1440 | Hoch | offen | offen |
 
 ## 14.12.2026 – 0.3.0-dev, NVIDIA RTX 5080, Ryzen 7 9800X3D, 64 GB, Windows 11
 | Auflösung | Profil | FPS min | FPS Ø | FPS max | Bildzeit schwächster Punkt (ms) | Längstes Bild (ms) | Schwächster Punkt |

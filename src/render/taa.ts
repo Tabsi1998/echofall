@@ -34,22 +34,27 @@ const Resolve = {
    return max(r/n,vec3(0.));
   }
   void main(){
-   vec2 uv=vUv+uJitter;
-   vec3 cur=texture2D(tCur,uv).rgb,m1=vec3(0.),m2=vec3(0.),cross=vec3(0.);
+   // Das neue Bild nicht bilinear „zurückschieben“ (zeichnet weich), sondern den gerechneten Punkt selbst nehmen:
+   // Mitte des nächsten Texels. Er zeigt die Stelle tc-uJitter des unversetzten Bildes; je näher sie an diesem
+   // Ausgabepunkt liegt, desto mehr zählt er (Gauß-Näherung an Blackman-Harris). Beim Hochskalieren füllt so jedes Bild
+   // andere Ausgabepunkte scharf, der Rest kommt aus dem Verlauf.
+   vec2 tc=(floor(vUv/uTexel)+.5)*uTexel,sp=tc-uJitter;
+   vec2 dd=(vUv-sp)/uHistTexel;float nw=exp(-2.29*dot(dd,dd));
+   vec3 cur=texture2D(tCur,tc).rgb,m1=vec3(0.),m2=vec3(0.),cross=vec3(0.);
    for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
-    vec3 s=toY(texture2D(tCur,uv+vec2(float(x),float(y))*uTexel).rgb);m1+=s;m2+=s*s;
+    vec3 s=toY(texture2D(tCur,tc+vec2(float(x),float(y))*uTexel).rgb);m1+=s;m2+=s*s;
     if(x*y==0&&x+y!=0)cross+=s;
    }
    m1/=9.;vec3 sd=sqrt(max(m2/9.-m1*m1,vec3(0.)));
    // leicht nachschärfen: Mitte gegen ihre vier Nachbarn
    vec3 cy=toY(cur);cy.x+=(cy.x-cross.x*.25)*uSharp;cur=toRGB(cy);
-   // Wo lag dieser Punkt im letzten Bild?
-   float d=uDepth>.5?texture2D(tDepth,uv).r:1.;
-   vec4 v=uInvProj*vec4(vUv*2.-1.,d*2.-1.,1.);v/=v.w;
-   vec4 pw=uPrevVP*(uCamWorld*vec4(v.xyz,1.));vec2 puv=pw.xy/pw.w*.5+.5;
+   // Wo lag dieser Punkt im letzten Bild? Tiefe vom selben Texel, Lage = unversetzte Stelle sp (passt zu uInvProj ohne Versatz)
+   float d=uDepth>.5?texture2D(tDepth,tc).r:1.;
+   vec4 v=uInvProj*vec4(sp*2.-1.,d*2.-1.,1.);v/=v.w;
+   vec4 pw=uPrevVP*(uCamWorld*vec4(v.xyz,1.));vec2 puv=vUv+(pw.xy/pw.w*.5+.5-sp);
    if(uDepth>.5&&-v.z<uNear)puv=vUv; // Hände und Gerät bewegen sich mit der Kamera
    vec2 move=(puv-vUv)/uHistTexel;float speed=length(move);
-   float w=mix(.1,.25,clamp(speed*.05,0.,1.));
+   float w=mix(.1,.25,clamp(speed*.05,0.,1.))*mix(.3,1.,nw);
    if(uValid<.5||puv.x<0.||puv.y<0.||puv.x>1.||puv.y>1.)w=1.;
    vec3 h=toY(hist(puv));
    // Begrenzen auf die Farbspanne der Nachbarschaft (Varianz-Clipping): Altes, das nicht mehr da ist, verschwindet

@@ -1,18 +1,28 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {profiles,order,imageDefault,imageOptions,renderPlan,jitter,halton} from '../src/render/quality.ts'
+import {profiles,order,imageDefault,imageOptions,renderPlan,jitter,halton,giEnabled,OVERRIDES} from '../src/render/quality.ts'
 
 // Bild (#35): Kantenglättung, Hochskalieren, Abtastversatz
 test('Vorgaben: Niedrig ohne TAA, ab Mittel TAA mit automatischem Hochskalieren',()=>{
  assert.deepEqual(imageDefault(profiles.niedrig),{aa:'smaa',up:'native'})
  for(const k of ['mittel','hoch','ultra'])assert.deepEqual(imageDefault(profiles[k]),{aa:'taa',up:'auto'},k)
 })
-test('Gespeicherte Wahl und Adresse überstimmen die Vorgabe, Unsinn wird übergangen',()=>{
- assert.deepEqual(imageOptions(profiles.hoch,{aa:'smaa',up:'perf'}),{aa:'smaa',up:'perf'})
- assert.deepEqual(imageOptions(profiles.hoch,{aa:'dlss',up:'8k'}),{aa:'taa',up:'auto'})
- assert.equal(imageOptions(profiles.hoch,null,'?taa=0').aa,'smaa')
- assert.equal(imageOptions(profiles.niedrig,null,'?taa=1').aa,'taa')
- assert.equal(imageOptions(profiles.hoch,{up:'native'},'?up=perf').up,'perf')
+test('Gespeicherte Wahl je Profil und Adresse überstimmen die Vorgabe, Unsinn wird übergangen',()=>{
+ assert.deepEqual(imageOptions(profiles.hoch,'hoch',{hoch:{aa:'smaa',up:'perf'}}),{aa:'smaa',up:'perf'})
+ assert.deepEqual(imageOptions(profiles.hoch,'hoch',{hoch:{aa:'dlss',up:'8k'}}),{aa:'taa',up:'auto'})
+ assert.equal(imageOptions(profiles.hoch,'hoch',null,'?taa=0').aa,'smaa')
+ assert.equal(imageOptions(profiles.niedrig,'niedrig',null,'?taa=1').aa,'taa')
+ assert.equal(imageOptions(profiles.hoch,'hoch',{hoch:{up:'native'}},'?up=perf').up,'perf')
+})
+test('TAA unter Hoch gespeichert wandert nicht auf Niedrig mit',()=>{
+ const saved={hoch:{aa:'taa',up:'perf'}}
+ assert.deepEqual(imageOptions(profiles.niedrig,'niedrig',saved),{aa:'smaa',up:'native'})
+ // alte flache Form aus der Entwicklung zählt für kein Profil
+ assert.deepEqual(imageOptions(profiles.niedrig,'niedrig',{aa:'taa',up:'perf'}),{aa:'smaa',up:'native'})
+})
+test('Indirektes Licht abschaltbar per ?gi=0, Adress-Schalter bekannt',()=>{
+ assert.equal(giEnabled(''),true);assert.equal(giEnabled('?gi=0'),false);assert.equal(giEnabled('?gi=1'),true)
+ for(const k of ['q','taa','up','gi'])assert.ok(OVERRIDES.includes(k),k)
 })
 test('Ohne TAA wie bisher: Ausgabe und Rechnung in Profil-Skala',()=>{
  for(const k of order){const p=renderPlan(profiles[k],{aa:'smaa',up:'auto'},1600,900,1);assert.equal(p.out,profiles[k].scale);assert.equal(p.render,p.out)}

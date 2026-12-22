@@ -7,7 +7,7 @@ import {draw} from './map'
 import {menuScene,approach} from './menu'
 import {parse} from './ui/markdown'
 import * as nav from './ui/nav'
-import {order,remember,profiles,readImage,rememberImage,UPSCALE} from './render/quality'
+import {order,remember,readImage,rememberImage,UPSCALE,OVERRIDES} from './render/quality'
 import {KEYS,migrate} from './store'
 import * as audio from './audio/engine'
 import * as ambience from './audio/ambience'
@@ -124,16 +124,20 @@ function settings(){
    b.textContent=label;b.setAttribute('role','radio');mark(key===value);(b as any).mark=mark
    b.onclick=()=>{for(const o of g.children)(o as any).mark(o===b);b.focus();set(key);keep()};g.append(b)
   }
-  row(name,g,note)
+  row(name,g,note);return g
  }
+ // Markierung einer Auswahl von außen setzen (Bild-Wahl folgt dem gewählten Profil)
+ const markAll=(g,keys,value)=>keys.forEach((k,i)=>(g.children[i] as any)?.mark(k===value))
  head(t('settings.graphics'))
  const now=view?.profile||read(KEYS.graphics)||'hoch'
- let dirty=false
- pick(t('settings.quality'),order.map(k=>[k,t('quality.'+k)]),now,k=>{remember(k);apply.hidden=k===now&&!dirty},t('settings.quality.note'))
- // Bild (#35): Kantenglättung und Hochskalieren, gelten wie das Profil nach dem Neuladen. DLSS steht bewusst nicht zur Wahl (gibt es im Browser nicht).
- const img=readImage(profiles[now]||profiles.hoch)
- pick(t('settings.aa'),[['taa',t('settings.aa.taa')],['smaa',t('settings.aa.smaa')]],img.aa,k=>{img.aa=k;rememberImage(img);dirty=true;apply.hidden=false})
- pick(t('settings.upscale'),UPSCALE.map(k=>[k,t('settings.upscale.'+k)]),img.up,k=>{img.up=k;rememberImage(img);dirty=true;apply.hidden=false},t('settings.upscale.note'))
+ let dirty=false,sel=now
+ // Bild (#35): Kantenglättung und Hochskalieren je Profil gespeichert, gelten wie das Profil nach dem Neuladen.
+ // Ohne Adress-Schalter gelesen, damit ein ?taa=0 zum Testen nicht dauerhaft gespeichert wird. DLSS steht bewusst nicht zur Wahl.
+ let img=readImage(sel,false)
+ const AA=['taa','smaa']
+ pick(t('settings.quality'),order.map(k=>[k,t('quality.'+k)]),now,k=>{remember(k);sel=k;img=readImage(k,false);markAll(aa,AA,img.aa);markAll(up,UPSCALE,img.up);apply.hidden=k===now&&!dirty},t('settings.quality.note'))
+ const aa=pick(t('settings.aa'),AA.map(k=>[k,t('settings.aa.'+k)]),img.aa,k=>{img.aa=k;rememberImage(sel,img);dirty=true;apply.hidden=false})
+ const up=pick(t('settings.upscale'),UPSCALE.map(k=>[k,t('settings.upscale.'+k)]),img.up,k=>{img.up=k;rememberImage(sel,img);dirty=true;apply.hidden=false},t('settings.upscale.note'))
  head(t('settings.sound'))
  for(const k of ['master',...BUSES])range(t('volume.'+k),0,100,5,Math.round(opt.volumes[k]*100),v=>t('percent',{v}),v=>{opt.volumes[k]=v/100;audio.volumes(opt.volumes)})
  head(t('settings.controls'))
@@ -142,9 +146,9 @@ function settings(){
  head(t('settings.display'))
  pick(t('settings.subs'),[['normal',t('settings.subs.normal')],['big',t('settings.subs.big')]],opt.subs==='big'?'big':'normal',k=>{opt.subs=k;look()})
  pick(t('settings.motion'),[['system',t('settings.motion.system')],['reduced',t('settings.motion.reduced')]],opt.motion==='reduced'?'reduced':'system',k=>{opt.motion=k;look()},t('settings.motion.note'))
- // Neues Grafikprofil gilt erst nach dem Neuladen; ein ?q= in der Adresse würde die Wahl sonst überstimmen
+ // Neues Grafikprofil gilt erst nach dem Neuladen; ?q=, ?taa=, ?up=, ?gi= in der Adresse würden die Wahl sonst überstimmen
  const apply=document.createElement('button');apply.textContent=t('settings.apply');apply.hidden=true
- apply.onclick=()=>{save();const u=new URL(location.href);u.searchParams.delete('q');location.href=u.href};$('choices').prepend(apply)
+ apply.onclick=()=>{save();const u=new URL(location.href);for(const k of OVERRIDES)u.searchParams.delete(k);location.href=u.href};$('choices').prepend(apply)
  nav.items(box)[0]?.focus()
 }
 async function credits(){

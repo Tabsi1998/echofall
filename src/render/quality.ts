@@ -34,21 +34,32 @@ export type Upscale = 'native' | 'auto' | 'perf'
 export type Image = {aa: AA, up: Upscale}
 export const UPSCALE: Upscale[] = ['native', 'auto', 'perf']
 export function imageDefault(p: Profile): Image {return {aa: p.taa ? 'taa' : 'smaa', up: p.taa ? 'auto' : 'native'}}
-export function imageOptions(p: Profile, saved: any, query = ''): Image {
- const out = imageDefault(p)
- if (saved && (saved.aa === 'taa' || saved.aa === 'smaa')) out.aa = saved.aa
- if (saved && UPSCALE.includes(saved.up)) out.up = saved.up
+// saved: gespeicherte Wahl je Profil ({hoch: {aa, up}, …}), damit TAA von Hoch nicht auf Niedrig mitwandert.
+// query: Adress-Schalter ?taa=0|1, ?up=… nur zum Vergleichen; sie gelten für diesen Aufruf und werden nie gespeichert.
+export function imageOptions(p: Profile, key: string, saved: any, query = ''): Image {
+ const out = imageDefault(p), mine = saved && typeof saved === 'object' ? saved[key] : null
+ if (mine && (mine.aa === 'taa' || mine.aa === 'smaa')) out.aa = mine.aa
+ if (mine && UPSCALE.includes(mine.up)) out.up = mine.up
  const q = new URLSearchParams(query)
  if (q.get('taa') === '0') out.aa = 'smaa'; else if (q.get('taa') === '1') out.aa = 'taa'
  const up = q.get('up') as Upscale; if (up && UPSCALE.includes(up)) out.up = up
  return out
 }
-export function readImage(p: Profile): Image {
- let saved = null
- try {saved = JSON.parse(localStorage.getItem(KEYS.image) || 'null')} catch {}
- return imageOptions(p, saved, typeof location === 'undefined' ? '' : location.search)
+function savedImages() {try {return JSON.parse(localStorage.getItem(KEYS.image) || 'null')} catch {return null}}
+// Fürs Spiel mit Adress-Schaltern, für die Einstellungen ohne (sonst würde ein ?taa=0 beim nächsten Ändern gespeichert)
+export function readImage(key: string, withQuery = true): Image {
+ const p = profiles[key] || profiles.hoch
+ return imageOptions(p, key, savedImages(), withQuery && typeof location !== 'undefined' ? location.search : '')
 }
-export function rememberImage(v: Image) {try {localStorage.setItem(KEYS.image, JSON.stringify(v))} catch {}}
+export function rememberImage(key: string, v: Image) {
+ const all = savedImages(), out = all && typeof all === 'object' && !Array.isArray(all) && !('aa' in all) ? all : {}
+ out[key] = {aa: v.aa, up: v.up}
+ try {localStorage.setItem(KEYS.image, JSON.stringify(out))} catch {}
+}
+// Adress-Schalter, die eine gespeicherte Wahl überstimmen; „Neu laden und anwenden“ nimmt sie heraus
+export const OVERRIDES = ['q', 'taa', 'up', 'gi']
+// Indirektes Licht (#34): an, außer ?gi=0 (für Vorher/Nachher-Messungen, siehe docs/LEISTUNG.md)
+export function giEnabled(query = typeof location === 'undefined' ? '' : location.search) {return new URLSearchParams(query).get('gi') !== '0'}
 // Auflösungsplan: out = Pixelverhältnis der Ausgabe, render = Pixelverhältnis, in dem die Szene gerechnet wird.
 // Ohne TAA wie bisher: beides gleich (Profil-Skala, der Browser streckt das Bild). Mit TAA ist die Ausgabe immer scharf,
 // gerechnet wird mit der Profil-Skala, bei „auto“ zusätzlich höchstens profile.budget Millionen Bildpunkte, bei „perf“ halbe Kantenlänge.

@@ -50,6 +50,9 @@ export function bakeGI(sources: Source[]) {
  cover.needsUpdate = bounce.needsUpdate = true
  // Die Materialien haben Kopien der Textur, die Daten (Source) teilen sie sich: neu hochladen lassen
  cover.source.needsUpdate = bounce.source.needsUpdate = true
- gi.uGiScale.value = r.scale // dasselbe Objekt steckt in ShaderLib: gilt für alle danach übersetzten Materialien
+ // Achtung Reihenfolge: Three kopiert die Uniforms aus ShaderLib in jedes Material (UniformsUtils.clone). Die Karten teilen
+ // ihre Daten über source, die Zahl uGiScale aber nicht: Ein Material, das vor bakeGI() angelegt bzw. übersetzt wird, behält
+ // Rückstrahlung 0. Deshalb muss bakeGI() in view.ts vor dem ersten Rendern laufen (direkt nach dressing) – so lassen.
+ gi.uGiScale.value = r.scale
  return {lamps: lamps.length, scale: r.scale}
 }

@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import {GLTF} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {pipeline} from './render/pipeline'
-import {profiles, detect, readImage} from './render/quality'
+import {profiles, detect, readImage, giEnabled} from './render/quality'
 import {shared, heightFog, setAnisotropy} from './render/materials'
 import {sky, mountains, mistLayers, skyColors} from './render/sky'
 import {loadAll} from './render/assets'
@@ -29,7 +29,9 @@ export const events = {step: [] as ((d: number) => void)[], flash: [] as ((stren
 export type Shot = {pos: [number, number, number], look: [number, number, number], fov?: number, figure?: [number, number, number]}
 
 export function scene() {
- heightFog(); installGI()
+ // ?gi=0 baut den Abschnitt gar nicht ein (keine Kosten), für Vorher/Nachher-Messungen
+ const giOn = giEnabled()
+ heightFog(); if (giOn) installGI()
  const renderer = new THREE.WebGLRenderer({powerPreference: 'high-performance', antialias: false, stencil: false})
  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap
  document.body.append(renderer.domElement)
@@ -69,8 +71,9 @@ export function scene() {
  const pool = new LightPool(scene, profile.spots, profile.points, profile.lampShadows)
  const dress = dressing(scene, world, lib, M, profile, streak, pool)
  for (const l of pool.spots) l.shadow.radius = profile.shadowSoft
- // Indirektes Licht (#34): Dach- und Raumabdeckung plus Rückstrahlung der festen Lampen, einmal beim Aufbau gerechnet
- const giInfo = bakeGI(pool.sources)
+ // Indirektes Licht (#34): Dach- und Raumabdeckung plus Rückstrahlung der festen Lampen, einmal beim Aufbau gerechnet.
+ // Muss vor dem ersten Rendern bleiben: jedes Material kopiert uGiScale beim Übersetzen (siehe gi.ts).
+ const giInfo = giOn ? bakeGI(pool.sources) : {lamps: 0, scale: 0, off: true}
  const weather = rain(scene, profile)
  const mist = groundMist(scene, profile.mist)
  // Figuren
@@ -97,7 +100,7 @@ export function scene() {
  let stepShake = 0, last = performance.now() / 1000, talking = false, bob = 0
  // Live-Interaktion, vom Client je Bild gesetzt: Ziel im Blick, gehaltene Aktion und Fortschritt
  const act = {focus: '', hold: '', v: 0, reach: 0, calm: false, gun: false, ads: false, mode: 'pulse'}, ndc = new THREE.Vector3()
- const image = readImage(profile)
+ const image = readImage(profileKey)
  const pipe = pipeline(renderer, scene, camera, profile, image)
 
  ;(window as any).ECHOSCENE = {scene, renderer, camera, moon, elena, pipe, arms, hero, scan}; (window as any).ECHOTHREE = THREE
