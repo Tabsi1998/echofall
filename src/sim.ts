@@ -45,7 +45,7 @@ export const route = [[1.8, 20], [1.8, -14], [5.6, -34], [12.6, -36], [12.6, -14
 export function spawn(i = 0) {return {x: -6 + (i % 2) * 1.3, z: 20 + Math.floor(i / 2), y: 0, yaw: 0, hp: 100, energy: 100, cool: 0, aid: 1, hits: 0, mag: GUN.mag, rounds: GUN.rounds, reload: 0, gun: 0, duck: false, lean: 0, climb: null}}
 export function initial() {
  return {open: false, owner: '', met: false, spare: false, grid: '', done: false, players: {}, time: 0, freeze: 0, patrol: 0, note: false, tape: false, bag: false, ammo: false, seed: 90, fired: 0, fire: [],
-  bot: {x: 1.8, z: -14, h: Math.PI, wp: 1, mode: 'patrol', seen: 0, tx: 0, tz: 0, speed: 0, ...arms(), ...shell()}}
+  bot: {x: 1.8, z: -14, h: Math.PI, wp: 1, mode: 'patrol', seen: 0, tx: 0, tz: 0, speed: 0, ...arms(), ...shell()}, drone: drone(), alert: calm(), noise: null, tossed: null, tosses: 0}
 }
 // Waffe des Wächters: aim = Warnzeit läuft, burst = Schüsse übrig, warn/shot zählen hoch (die Darstellung erkennt daran Neues)
 function arms() {return {aim: 0, burst: 0, gap: 0, rest: 0, target: '', warn: 0, shot: 0, shots: []}}
@@ -199,6 +199,15 @@ export function tick(s, dt) {
  if (!Number.isFinite(s.seed)) s.seed = 90
  if (!Number.isFinite(b.hp)) Object.assign(b, shell()) // Spielstände von vor #17
  if (!Array.isArray(s.fire)) {s.fire = []; s.fired = 0}
+ if (!s.drone) s.drone = drone() // Spielstände von vor #47
+ if (!s.alert) s.alert = calm() // Spielstände von vor #46
+ guard(s, dt)
+ fly(s, dt)
+ calmDown(s, dt)
+}
+// Wächter: Streife, Jagd, Suche, Kampf
+function guard(s, dt) {
+ const b = s.bot
  for (const k of ['blind', 'slow', 'stagger']) b[k] = Math.max(0, b[k] - dt)
  b.scan = Math.max(0, (b.scan || 0) - dt) // so lange zeigt der Scan ihn an
  // Heruntergefahren: liegt still, bis der Neustart durch ist
@@ -213,21 +222,25 @@ export function tick(s, dt) {
  // Getroffen: er taumelt kurz, die Salve bricht ab
  if (b.stagger > 0) {b.speed *= .8; b.aim = b.burst = 0; return damage(s, dt, true)}
  const seen = (Object.entries(s.players) as [string, any][]).filter(([, p]) => sees(s, p)).sort(([, a], [, c]) => Math.hypot(a.x - b.x, a.z - b.z) - Math.hypot(c.x - b.x, c.z - b.z))[0]
- if (seen) {b.mode = 'hunt'; b.seen = 5; b.tx = seen[1].x; b.tz = seen[1].z; fight(s, seen[0], seen[1], dt)}
+ if (seen) {b.mode = 'hunt'; b.seen = 5; b.tx = seen[1].x; b.tz = seen[1].z; b.leg = 0; raise(s, 2, b.tx, b.tz); share(s, 'bot', b.tx, b.tz); fight(s, seen[0], seen[1], dt)}
  else {
   b.aim = 0 // Ziel in Deckung: Warnung bricht ab, die nächste beginnt von vorn
-  if (b.mode === 'hunt' && (b.seen -= dt) <= 0) {b.mode = 'search'; b.look = 12}
+  if (b.mode === 'hunt' && (b.seen -= dt) <= 0) {b.mode = 'search'; b.look = 12 * (s.alert.lv === 2 ? ALERT.look : 1); b.leg = 0; b.dwell = 0}
+  const fast = s.alert.lv === 2 ? ALERT.run : 1 // Alarm im Gebiet: er geht schneller
   if (b.mode === 'hunt' || b.mode === 'search') {
-   // Ohne Sichtlinie rückt er zum letzten Sichtpunkt nach
-   const d = go(s, b.tx, b.tz, b.mode === 'hunt' ? 2.1 : 1.1, dt)
-   // Suche: am Sichtpunkt umsehen; die Zeit läuft auch, wenn der Punkt unerreichbar ist (Bahnsteig)
+   // Ohne Sichtlinie rückt er zum letzten Sichtpunkt nach, bei der Suche danach reihum zu den Punkten drumherum
+   const [wx, wz] = b.mode === 'search' ? sweep(b) : [b.tx, b.tz]
+   const d = go(s, wx, wz, (b.mode === 'hunt' ? 2.1 : 1.1) * fast, dt)
+   // Suche: an jedem Punkt kurz umsehen, dann zum nächsten; die Zeit läuft auch, wenn der Punkt unerreichbar ist (Bahnsteig)
    if (b.mode === 'search') {
+    b.dwell = (b.dwell || 0) + dt
     if (d < 1.5) b.h = wrap(b.h + .55 * dt * Math.sign(Math.sin(s.time * .4) + .01))
-    if ((b.look -= dt) <= 0) {b.mode = 'patrol'; b.wp = nearest(b)}
+    if (d < 1.5 ? (b.near = (b.near || 0) + dt) > SEARCH.dwell : b.dwell > SEARCH.leg) {b.leg = ((b.leg || 0) + 1) % (SEARCH.ring.length + 1); b.dwell = b.near = 0}
+    if ((b.look -= dt) <= 0) {b.mode = 'patrol'; b.wp = nearest(b); b.leg = 0}
    }
   } else {
    const [tx, tz] = route[b.wp]
-   if (go(s, tx, tz, 1.25, dt) < 1.2) b.wp = (b.wp + 1) % route.length
+   if (go(s, tx, tz, 1.25 * fast, dt) < 1.2) b.wp = (b.wp + 1) % route.length
   }
  }
  volley(s, dt)
@@ -329,12 +342,13 @@ export function fire(s, id: string, aim) {
  const wall = ray(s, o[0], o[2], o[0] + d[0] * L, o[2] + d[2] * L) * L
  if (wall < far) {far = wall; kind = 'cover'}
  for (let t = .25; t < far; t += .25) if (o[1] + d[1] * t <= height(o[0] + d[0] * t, o[2] + d[2] * t)) {far = t; kind = 'ground'; break}
- const b = s.bot, zone = zoneHit(s, o, d)
- if (zone && zone[0] < far) {far = zone[0]; kind = zone[1]; strike(s, kind)}
+ const zone = zoneHit(s, o, d), air = droneHit(s, o, d)
+ if (air && air[0] < far && !(zone && zone[0] < air[0])) {far = air[0]; kind = 'drone.' + air[1]; wing(s, air[1])}
+ else if (zone && zone[0] < far) {far = zone[0]; kind = zone[1]; strike(s, kind)}
  s.fire.push({n: ++s.fired, t: s.time, by: id, x: o[0] + d[0] * far, y: o[1] + d[1] * far, z: o[2] + d[2] * far, k: kind})
  if (s.fire.length > 8) s.fire.shift()
- // Der Knall verrät den Standort: er kommt nachsehen, wenn er nicht schon jagt
- if (b.mode !== 'down' && b.mode !== 'hunt' && Math.hypot(p.x - b.x, p.z - b.z) < GUN.loud) {b.mode = 'search'; b.look = 10; b.tx = p.x; b.tz = p.z}
+ // Der Knall verrät den Standort: wer ihn hört, kommt nachsehen
+ noise(s, p.x, p.z, GUN.loud, 'gun')
  return true
 }
 function strike(s, k: string) {
@@ -473,4 +487,163 @@ export function interact(s, id, cmd) {
  else if (cmd === k && ['spare', 'note', 'tape', 'bag', 'ammo'].includes(k)) {s[k] = true; if (k === 'bag') p.aid++; if (k === 'ammo') armed(p).rounds += GUN.box}
  else return false
  return true
+}
+
+// ---------------------------------------------------------------------------------------------
+// Gehör, Gruppen und Alarm (#46)
+// Lautstärke = Hörweite in m bei freier Strecke. Liegt Deckung dazwischen (Wand, Wagen), hört man nur `muffle` davon.
+// Ein geworfener Stein (`toss`) lenkt ab: er landet bis `reach` m weit und klingt `stone` m weit.
+export const NOISE = {muffle: .45, stone: 16, reach: 12, gap: 1.2, look: 16}
+// Alarmstufen für das ganze Gebiet: 0 ruhig, 1 wachsam (etwas gehört), 2 Alarm (jemand gesehen).
+// Alarm hält `alarm` s nach der letzten Sichtung, dann wachsam für `wary` s. Im Alarm gehen Wächter schneller (`run`) und suchen länger (`look`).
+export const ALERT = {alarm: 30, wary: 20, run: 1.35, look: 1.5}
+// Systematische Suche: erst der gemeldete Punkt, dann reihum die Punkte drumherum (`ring`), je `dwell` s umsehen, höchstens `leg` s Weg je Punkt.
+export const SEARCH = {ring: [[5, 0], [0, -5], [-5, 0], [0, 5]], dwell: 2.5, leg: 8}
+function calm() {return {lv: 0, t: 0, x: 0, z: 0, n: 0, calls: 0}}
+// Stufe anheben (nie senken). n zählt jeden Wechsel nach oben (Darstellung und Ton erkennen daran Neues).
+function raise(s, lv: number, x: number, z: number) {
+ const a = s.alert
+ if (lv > a.lv) a.n++
+ if (lv >= a.lv) {a.lv = lv; a.t = lv === 2 ? ALERT.alarm : ALERT.wary; a.x = x; a.z = z}
+}
+function calmDown(s, dt: number) {
+ const a = s.alert
+ if (a.lv > 0 && (a.t -= dt) <= 0) {a.lv--; a.t = a.lv ? ALERT.wary : 0}
+}
+const sweep = (b): [number, number] => {
+ const k = b.leg || 0, [ox, oz] = k ? SEARCH.ring[k - 1] : [0, 0]
+ return [b.tx + ox, b.tz + oz]
+}
+// Hört diese Maschine ein Geräusch von (x, z)?
+export function hears(s, ux: number, uz: number, x: number, z: number, loud: number) {
+ const d = Math.hypot(x - ux, z - uz)
+ return d < loud * (clear(s, ux, uz, x, z) ? 1 : NOISE.muffle)
+}
+// Ein Geräusch im Gebiet: jede Maschine, die es hört, kommt nachsehen. Wer schon jagt, bleibt dabei.
+export function noise(s, x: number, z: number, loud: number, kind: string) {
+ if (!s.alert) s.alert = calm()
+ s.noise = {n: (s.noise?.n || 0) + 1, x, z, loud, k: kind, t: s.time}
+ let heard = false
+ const b = s.bot
+ if (b.mode !== 'down' && b.mode !== 'hunt' && !b.hold && hears(s, b.x, b.z, x, z, loud)) {
+  b.look = Math.max(b.mode === 'search' ? b.look || 0 : 0, kind === 'gun' ? 10 : NOISE.look) * (s.alert.lv === 2 ? ALERT.look : 1)
+  b.mode = 'search'; b.tx = x; b.tz = z; b.leg = 0; b.dwell = b.near = 0; heard = true
+ }
+ const q = s.drone
+ if (q && q.mode !== 'down' && q.mode !== 'track' && q.mode !== 'dock' && hears(s, q.x, q.z, x, z, loud * DRONE.ear)) {q.mode = 'search'; q.tx = x; q.tz = z; q.look = DRONE.look; heard = true}
+ if (heard) raise(s, 1, x, z)
+ return heard
+}
+// Gruppe teilt eine Sichtung: der Wächter meldet sie der Drohne, die Drohne ruft den Wächter als Verstärkung.
+function share(s, from: string, x: number, z: number) {
+ const q = s.drone, b = s.bot
+ if (from === 'bot' && q && q.mode !== 'down' && q.mode !== 'track' && q.mode !== 'dock') {q.mode = 'search'; q.tx = x; q.tz = z; q.look = DRONE.look}
+ if (from === 'drone' && b.mode !== 'down' && !b.hold) {
+  if (b.mode !== 'hunt') s.alert.calls++
+  b.mode = 'hunt'; b.seen = Math.max(b.seen || 0, DRONE.call); b.tx = x; b.tz = z
+ }
+}
+// Stein werfen: fliegt in Blickrichtung bis `reach` m oder bis zur ersten Deckung und macht dort Lärm.
+export function toss(s, id: string, aim) {
+ const p = s.players[id]
+ if (!p || s.done || !Number.isFinite(aim?.yaw) || (p.toss || 0) > s.time) return false
+ const dx = -Math.sin(aim.yaw), dz = -Math.cos(aim.yaw), L = NOISE.reach
+ const t = Math.max(0, ray(s, p.x, p.z, p.x + dx * L, p.z + dz * L) * L - .4) // vor der Wand abprallen
+ const x = Math.max(-23, Math.min(23, p.x + dx * t)), z = Math.max(-55, Math.min(33, p.z + dz * t))
+ p.toss = s.time + NOISE.gap
+ s.tosses = (s.tosses || 0) + 1; s.tossed = {n: s.tosses, x, z, fx: p.x, fz: p.z, t: s.time, by: id}
+ noise(s, x, z, NOISE.stone, 'stone')
+ return true
+}
+
+// ---------------------------------------------------------------------------------------------
+// Späher-Drohne (#47): fliegt in `alt` m Höhe eine eigene Runde, ihr Suchlicht wirft einen Kegel `ahead` m voraus auf den Boden.
+// Wer im Lichtkreis (`beam`) steht und nicht unter Dach ist, wird verfolgt; nach `report` s im Licht meldet sie ihn dem Wächter.
+// Sie startet, sobald die Zelle aus dem Depot genommen ist (Modus `dock` bis dahin). Sie schießt nicht. Schwachstellen: Rotoren und Linse; der Rumpf ist gepanzert. Bei hp 0 stürzt sie ab und startet nach `down` s neu.
+export const DRONE = {alt: 7, speed: 3.4, chase: 4.6, turn: 1.6, beam: 3.4, ahead: 5.5, follow: 3, report: 1.4, lose: 3, look: 12, call: 6, ear: .8,
+ hp: 60, body: 4, rotor: 22, lens: 30, blind: 4, down: 75, back: 40, fall: 9}
+export const sky = [[2, 24], [2, -22], [8, -38], [16, -30], [16, -6], [16, 20], [8, 30]]
+// Teile im Raum der Drohne (x rechts, y hoch, z vorn), Mittelpunkt = Rumpf: Rumpf, vier Rotoren an den Auslegern, Linse vorn unten
+export const WINGS: {k: 'body' | 'rotor' | 'lens', ball: number[]}[] = [
+ {k: 'lens', ball: [0, -.22, .42, .13]},
+ {k: 'rotor', ball: [.62, .08, .62, .3]}, {k: 'rotor', ball: [-.62, .08, .62, .3]},
+ {k: 'rotor', ball: [.62, .08, -.62, .3]}, {k: 'rotor', ball: [-.62, .08, -.62, .3]},
+ {k: 'body', ball: [0, 0, 0, .42]},
+]
+function drone() {
+ const [x, z] = sky[2]
+ return {x, z, y: DRONE.alt, h: Math.PI / 2, wp: 3, mode: 'dock', tx: x, tz: z, lx: x, lz: z - DRONE.ahead, lit: 0, lost: 0, look: 0, target: '', reports: 0,
+  hp: DRONE.hp, blind: 0, down: 0, struck: 0, part: '', boots: 0}
+}
+// Unter dem Bahnsteigdach und in Gebäuden sieht sie niemanden (Draufsicht)
+export const roofed = (x: number, z: number) => x < -3.2 || (z < -40 && x < -4.4) || (x > 17 && x < 22 && z > -30 && z < -24)
+function fly(s, dt: number) {
+ const q = s.drone
+ q.blind = Math.max(0, q.blind - dt)
+ const g = height(q.x, q.z)
+ // Bis die Zelle aus dem Depot fehlt, wartet sie; dann schickt MORPHEUS sie los
+ if (q.mode === 'dock') {if (s.owner) q.mode = 'patrol'; else return}
+ if (q.mode === 'down') {
+  q.y = Math.max(g + .25, q.y - DRONE.fall * dt) // fällt zu Boden
+  if ((q.down -= dt) <= 0) {q.down = 0; q.hp = DRONE.back; q.mode = 'patrol'; q.wp = nearSky(q); q.boots++}
+  return
+ }
+ q.y += (g + DRONE.alt - q.y) * Math.min(1, dt * 1.5) // steigt nach dem Neustart wieder auf
+ // Wer steht im Lichtkreis?
+ const spot = q.blind > 0 ? null : (Object.entries(s.players) as [string, any][])
+  .filter(([, p]) => !(p.shield > 0) && !roofed(p.x, p.z) && Math.hypot(p.x - q.lx, p.z - q.lz) < DRONE.beam)
+  .sort(([, a], [, c]) => Math.hypot(a.x - q.lx, a.z - q.lz) - Math.hypot(c.x - q.lx, c.z - q.lz))[0]
+ let fx: number, fz: number, speed = DRONE.speed
+ if (spot) {
+  const [id, p] = spot
+  if (q.mode !== 'track') q.lit = 0
+  q.mode = 'track'; q.target = id; q.lost = 0; q.tx = p.x; q.tz = p.z
+  q.lit += dt
+  if (q.lit >= DRONE.report) {
+   if (q.lit - dt < DRONE.report) q.reports++ // Meldung (Darstellung: Blinken und Ruf)
+   raise(s, 2, p.x, p.z); share(s, 'drone', p.x, p.z)
+  }
+  fx = p.x; fz = p.z; speed = DRONE.chase
+ } else if (q.mode === 'track') {
+  // Ziel aus dem Licht verloren: kurz weiter zum letzten Punkt, dann suchen
+  if ((q.lost += dt) > DRONE.lose) {q.mode = 'search'; q.look = DRONE.look}
+  fx = q.tx; fz = q.tz; speed = DRONE.chase
+ } else if (q.mode === 'search') {
+  // Kreist über dem Punkt, das Licht fährt im Kreis
+  const a = s.time * .9
+  fx = q.tx + Math.sin(a) * 4; fz = q.tz + Math.cos(a) * 4
+  if ((q.look -= dt) <= 0) {q.mode = 'patrol'; q.wp = nearSky(q)}
+ } else {
+  [fx, fz] = sky[q.wp]
+  if (Math.hypot(fx - q.x, fz - q.z) < 2) q.wp = (q.wp + 1) % sky.length
+ }
+ // Fliegen: drehen und voraus, im Verfolgen bleibt sie `follow` m hinter dem Licht
+ const want = Math.atan2(fx - q.x, fz - q.z), diff = wrap(want - q.h)
+ q.h = wrap(q.h + Math.max(-DRONE.turn * dt, Math.min(DRONE.turn * dt, diff)))
+ const dist = Math.hypot(fx - q.x, fz - q.z), keep = q.mode === 'track' ? DRONE.follow : 0
+ const v = Math.min(speed, Math.max(0, dist - keep) * 2) * (Math.abs(diff) < 1 ? 1 : .3)
+ q.x = Math.max(-8, Math.min(22, q.x + Math.sin(q.h) * v * dt)); q.z = Math.max(-54, Math.min(32, q.z + Math.cos(q.h) * v * dt))
+ // Lichtkreis: beim Verfolgen auf dem Ziel, sonst voraus; fährt weich nach
+ const [ax, az] = q.mode === 'track' || q.mode === 'search' ? [fx, fz] : [q.x + Math.sin(q.h) * DRONE.ahead, q.z + Math.cos(q.h) * DRONE.ahead]
+ const k = Math.min(1, dt * (q.mode === 'track' ? 4 : 2))
+ q.lx += (ax - q.lx) * k; q.lz += (az - q.lz) * k
+}
+function nearSky(q) {let best = 0, d = 1e9; sky.forEach(([x, z], i) => {const e = Math.hypot(x - q.x, z - q.z); if (e < d) {d = e; best = i}}); return best}
+// Welcher Teil der Drohne trifft die Kugel zuerst? [Abstand, Teil] oder null
+export function droneHit(s, o: number[], d: number[]): [number, string] | null {
+ const q = s.drone
+ if (!q || q.mode === 'down' || q.mode === 'dock') return null
+ const sin = Math.sin(q.h), cos = Math.cos(q.h)
+ const lo = [(o[0] - q.x) * cos - (o[2] - q.z) * sin, o[1] - q.y, (o[0] - q.x) * sin + (o[2] - q.z) * cos]
+ const ld = [d[0] * cos - d[2] * sin, d[1], d[0] * sin + d[2] * cos]
+ let best: [number, string] | null = null
+ for (const w of WINGS) {const t = hitBall(lo, ld, w.ball); if (t < (best ? best[0] : Infinity)) best = [t, w.k]}
+ return best
+}
+function wing(s, k: string) {
+ const q = s.drone
+ q.hp -= DRONE[k]; q.struck++; q.part = k
+ if (k === 'lens') q.blind = DRONE.blind
+ if (q.mode !== 'track' && q.mode !== 'down') {q.mode = 'search'; q.look = DRONE.look; q.tx = q.lx; q.tz = q.lz}
+ if (q.hp <= 0) {q.hp = 0; q.mode = 'down'; q.down = DRONE.down; q.blind = 0}
 }
