@@ -55,3 +55,16 @@ Die Menü-Szene kostet etwa so viel wie das Spiel an derselben Stelle. Messung m
 Mit Jonas im Bild (#8, 35 zusätzliche Teile) in 1600×900: Niedrig 448, Mittel 291, Hoch 274, Ultra 233.
 
 Onboard-Grafik ist auf diesem PC nicht messbar. Ersatzwert: Niedrig lag im Spiel auf Intel UHD bei 31–40 FPS (M1); das Menü zeigt dieselbe Welt mit demselben Profil, gemessen ist es dort aber nicht.
+
+## Begehbarer Wagen und Elena (22.12.2026, #21–#23)
+
+Noch nicht gemessen: Der Linux-Prüfplatz hat weder Build-Werkzeuge noch eine echte Grafikkarte. Vorher/nachher bitte mit
+`node tests/shots.cjs <ordner> <präfix>` (Ansichten `tracks`, `platform`, neu `coach` und `coachside`) auf dem Stand vor und nach dem Merge messen
+und hier eintragen. Erwartung: Der Wagen bringt ein neues Material mehr (Polster, Verkleidung, Splitter = 3 Draw Calls) und rund
+2 000 zusätzliche Dreiecke im Baukasten; Elena kostet je Bild zusätzlich die Beinknochen beim Ducken (nur wenn sie geduckt ist).
+
+| Ansicht | vorher (FPS) | nachher (FPS) |
+|---|---|---|
+| tracks | – | – |
+| platform | – | – |
+| coach | – | – |

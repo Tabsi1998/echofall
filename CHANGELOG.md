@@ -9,6 +9,14 @@
 - Weiße Welt bei langsamer Leitung: Das Spiel wartet jetzt, bis alle Texturen geladen sind, und zeigt den Fortschritt.
 
 ### Neu
+- Elena lebt (#21): Sie geht in kleinen Runden zwischen drei Punkten unter der Lampe, dreht sich erst und läuft dann an, bremst weich und bleibt genau stehen. Kommt man näher als 3,5 m oder spricht man mit ihr, bleibt sie stehen und schaut einen an. Beim Sprechen wechselt sie die Gesten, beim Blickwechsel blinzelt sie.
+- Elena und der Wächter: Ist er näher als 12 m, oder sucht bzw. jagt er im Umkreis von 22 m, duckt sie sich, behält ihn im Blick und flüstert (leiser, Untertitel „flüstert“). Erst 5 s nach der Gefahr steht sie wieder auf.
+- Lippenbewegung (#22): Elenas Mund formt die 15 Rocketbox-Viseme nach einer vorab berechneten Spur. Mit Aufnahme kommt die Spur aus der Tondatei, ohne Aufnahme aus dem Text der Zeile – die Dauer von Untertitel und Mund richtet sich nach der Aufnahme.
+- Stimmen im Raum: Elenas Zeilen spielen räumlich von ihrem Platz aus (Richtung und Entfernung hörbar). Werkzeug `tools/audio/build_voice.py` macht aus Aufnahmen oder Piper-TTS die Spieldateien samt Mundspur. Noch keine Stimme ausgeliefert (siehe offene Punkte im PR).
+- Begehbarer Personenwagen (#23) auf Gleis 3: echte Fensteröffnungen, teils heile, teils zerbrochene Scheiben mit Splittern im Rahmen und Scherben am Boden, Pfützen unter kaputten Fenstern, je Seite zwei Türen mit aufgeschobenem Türblatt und zwei Trittstufen, Sitzreihen, Gepäckablagen, Deckenverkleidung, liegengebliebene Zeitungen. Drehgestelle mit Rahmen, Federn, Achslagern und Bremsklötzen.
+- Verwitterung: Beide Personenwagen haben abblätternden Lack (Grundierung am Rand, blankes rostiges Blech darunter), Rostläufer unter den Fenstern und feucht glänzende Laufspuren (eigene Rauheitskarte).
+- Im Wagen: Man steigt über die Stufen ohne Sprung ein, der Wächter passt nicht hinein und sieht nicht durch die Wände, drinnen klingt es wie in einem Raum (Holzboden). Sitzbänke decken nur geduckt.
+- Prüfung: Logiktests `tests/elena.test.mjs`, `tests/coach.test.mjs`; im Browser `node tests/elena_check.cjs <ordner>` (Video mit Ton), neue Ansichten `coach` und `coachside` in `tests/shots.cjs`.
 - Tastenbelegung: Lehnen auf Q (links) und E (rechts). Benutzen, Halten und die erste Antwort liegen jetzt auf F, der Impuls auf G. Geschossen wird nur noch mit der linken Maustaste.
 - Spieler-Geräusche (#26): Nach dem Rennen hört man den eigenen Atem, er beruhigt sich in einigen Sekunden. Kleidung raschelt beim Ducken, Aufstehen, Lehnen und Loslaufen. Landen hat einen eigenen Aufsetzer, lauter nach tieferem Fall.
 - Waffenklang (#19): Der Schuss hat einen Nachhall je Umgebung – im Freien kommt der Widerhall spät von den Bergen, unter dem Bahnsteigdach flattert er kurz und hart, im Depot ist er dicht und dumpf. Die Hülse fällt hörbar auf Pflaster, Holz oder (leiser) Schotter.
