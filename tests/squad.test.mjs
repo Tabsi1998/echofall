@@ -9,6 +9,8 @@ const setup=(px,pz,bot={})=>{
 }
 const run=(s,seconds,each=()=>{})=>{for(let i=0;i<seconds/.05;i++){tick(s,.05);if(each(i*.05+.05))return}}
 
+const height0=()=>-.75 // Bodenhöhe am Gleisfeld
+
 test('Gehör: Lautstärke zählt, Deckung dämpft',()=>{
  const s=initial()
  assert.ok(hears(s,5,0,5,14,16),'14 m frei: hört er')
@@ -151,7 +153,6 @@ test('Drohne stürzt ab und startet neu',()=>{
  run(s,3);assert.ok(s.drone.y<height0(s)+.5,'liegt am Boden')
  run(s,DRONE.down);assert.notEqual(s.drone.mode,'down');assert.equal(s.drone.hp,DRONE.back);assert.equal(s.drone.boots,1)
 })
-const height0=()=>-.75
 
 test('Alte Spielstände ohne Drohne und Alarm laufen weiter',()=>{
  const s=initial();delete s.drone;delete s.alert
