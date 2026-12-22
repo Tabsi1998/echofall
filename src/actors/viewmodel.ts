@@ -158,6 +158,8 @@ export function viewmodel(camera: THREE.Camera, src: GLTF) {
  }
  return {
   holder, device, tune, rig, gun, aim, bones,
+  // Aussehen aus dem Archiv (#65): Farbe von Gerätegehäuse bzw. Verschluss
+  skin(part: 'echo' | 'gun', color: number) {(part === 'echo' ? shell : steel).color.setHex(color)},
   get ads() {return adsV},
   // reach (0…1): gehaltene Aktion – Hand und Gerät strecken sich zum Objekt, das Display zeigt das Koppeln
   // g: Pistole in der Hand, Zielen, Nachladen (Anteil, der noch fehlt: 1 → 0), turn = Drehung der Kamera in rad/s (Waffe zieht nach)

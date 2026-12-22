@@ -1,6 +1,7 @@
 // World coordinates in metres, +Y up, north -Z. Pure state shared with the LAN server.
 // Grundriss „Bahnsteig Grayford“: Bahnsteig im Westen (x -9…-3, y 0), Gleisfeld (x -3…14, y -0.75),
 // Bahndamm im Osten steigt auf y 0, Bahnhofsgebäude mit Wartungsraum, Lokschuppen „Depot 07“ im Norden.
+import {ITEMS, isItem} from './collect.ts'
 export const BED = -.75
 export const tracks = [0, 4.5, 9]
 // Blockierende Rechtecke [x, z, breite, tiefe]
@@ -22,13 +23,16 @@ export const props = [
  talk,                    // Elena (Abstand für Gespräch)
  [-5, -44, 2.2, 3.2],     // Werkbank im Depot
  [-14.6, -5.5, 1.2, 2.4], [-11.5, -7.4, 2, .6], // Wartungsraum: Regal, Tisch
+ [21, -29, .7, .5], [-15.5, -1, .7, .5], // Tischchen mit Tonband (Stellwerk) und Dienstplan (Wartungsraum), #65
  ...[-30, -24, -18, -12, -6, 0, 6, 12, 18, 24].map(z => [-4.1, z, .3, .3]), // Stützen Bahnsteigdach
 ]
 export const places = {
  elena: [-6.6, 4], gate: [-10, -40], cell: [-10, -47], spare: [12, -21],
  grid: [16.2, -27], tower: [19, 16],
- note: [6.6, 4], tape: [-12.5, -6.8], bag: [-8.2, 13], ammo: [-5.3, -43.3]
-}
+ note: [6.6, 4], tape: [-12.5, -6.8], bag: [-8.2, 13], ammo: [-5.3, -43.3],
+ // Sammelstücke (#65): Tonbänder, Notizen, Kinderzeichnungen, Emmas Spuren (src/collect.ts)
+ ...Object.fromEntries(ITEMS.map(i => [i.k, i.at]))
+} as Record<string, number[]>
 // Texte der Enden stehen in src/text (ending.<wahl>.title/.text)
 // Bodenhöhe: Bahnsteig/Westseite 0, Gleisfeld -0.75, Rampe am Südende, Damm im Osten.
 export function height(x: number, z: number) {
@@ -44,7 +48,7 @@ export function height(x: number, z: number) {
 export const route = [[1.8, 20], [1.8, -14], [5.6, -34], [12.6, -36], [12.6, -14], [5.8, -13], [5.8, 22]]
 export function spawn(i = 0) {return {x: -6 + (i % 2) * 1.3, z: 20 + Math.floor(i / 2), y: 0, yaw: 0, hp: 100, energy: 100, cool: 0, aid: 1, hits: 0, mag: GUN.mag, rounds: GUN.rounds, reload: 0, gun: 0, duck: false, lean: 0, climb: null}}
 export function initial() {
- return {open: false, owner: '', met: false, spare: false, grid: '', done: false, players: {}, time: 0, freeze: 0, patrol: 0, note: false, tape: false, bag: false, ammo: false, seed: 90, fired: 0, fire: [],
+ return {open: false, owner: '', met: false, spare: false, grid: '', done: false, players: {}, time: 0, freeze: 0, patrol: 0, note: false, tape: false, bag: false, ammo: false, spotted: false, downs: 0, scanned: {}, seed: 90, fired: 0, fire: [],
   bot: {x: 1.8, z: -14, h: Math.PI, wp: 1, mode: 'patrol', seen: 0, tx: 0, tz: 0, speed: 0, ...arms(), ...shell()}}
 }
 // Waffe des Wächters: aim = Warnzeit läuft, burst = Schüsse übrig, warn/shot zählen hoch (die Darstellung erkennt daran Neues)
@@ -213,7 +217,7 @@ export function tick(s, dt) {
  // Getroffen: er taumelt kurz, die Salve bricht ab
  if (b.stagger > 0) {b.speed *= .8; b.aim = b.burst = 0; return damage(s, dt, true)}
  const seen = (Object.entries(s.players) as [string, any][]).filter(([, p]) => sees(s, p)).sort(([, a], [, c]) => Math.hypot(a.x - b.x, a.z - b.z) - Math.hypot(c.x - b.x, c.z - b.z))[0]
- if (seen) {b.mode = 'hunt'; b.seen = 5; b.tx = seen[1].x; b.tz = seen[1].z; fight(s, seen[0], seen[1], dt)}
+ if (seen) {s.spotted = true; b.mode = 'hunt'; b.seen = 5; b.tx = seen[1].x; b.tz = seen[1].z; fight(s, seen[0], seen[1], dt)}
  else {
   b.aim = 0 // Ziel in Deckung: Warnung bricht ab, die nächste beginnt von vorn
   if (b.mode === 'hunt' && (b.seen -= dt) <= 0) {b.mode = 'search'; b.look = 12}
@@ -345,7 +349,7 @@ function strike(s, k: string) {
  if (k === 'sensor') b.blind = GUN.blind
  if (k === 'joint') b.slow = GUN.slow
  if (k !== 'plate') {b.stagger = GUN.stagger * (k === 'cooler' ? 2 : 1); b.aim = b.burst = 0}
- if (b.hp <= 0) {b.hp = 0; b.mode = 'down'; b.down = GUN.down; b.speed = 0; b.aim = b.burst = 0; b.blind = b.slow = b.stagger = 0}
+ if (b.hp <= 0) {s.downs = (s.downs || 0) + 1; b.hp = 0; b.mode = 'down'; b.down = GUN.down; b.speed = 0; b.aim = b.burst = 0; b.blind = b.slow = b.stagger = 0}
 }
 function nearest(b) {let best = 0, d = 1e9; route.forEach(([x, z], i) => {const e = Math.hypot(x - b.x, z - b.z); if (e < d) {d = e; best = i}}); return best}
 function damage(s, dt, active) {
@@ -437,7 +441,7 @@ export function visible(s, k) {
 export function near(s, p) {
  if (s.done) return ''
  for (const [k, [x, z]] of Object.entries(places) as any) {
-  if ((k === 'cell' || k === 'ammo') && (!s.open || p.z >= -40.2 || p.x > -4.9)) continue // nur von innen, nicht durch die Depotwand
+  if ((k === 'cell' || k === 'ammo' || ITEMS.some(i => i.k === k && i.inside)) && (!s.open || p.z >= -40.2 || p.x > -4.9)) continue // nur von innen, nicht durch die Depotwand
   if (visible(s, k) && Math.hypot(p.x - x, p.z - z) < (k === 'tower' ? 3 : 2.4)) return k
  }
  return ''
@@ -458,7 +462,7 @@ export function interact(s, id, cmd) {
   const b = s.bot, d = Math.hypot(p.x - b.x, p.z - b.z)
   p.energy -= ECHO.scan; p.scan = ECHO.gap
   s.scans = (s.scans || 0) + 1; s.scanAt = [p.x, p.z, d < ECHO.range ? 1 : 0, s.time] // Welle für alle sichtbar; 1 = etwas gefunden; Zeitpunkt, damit Nachzügler keine alte Welle hören
-  if (d < ECHO.range) b.scan = ECHO.show
+  if (d < ECHO.range) {b.scan = ECHO.show; s.scanned = {...s.scanned, walker: (s.scanned?.walker || 0) + 1}} // Maschinen-Archiv (#65)
   // Er bemerkt das Signal: auf Streife oder Suche geht er zum Sender. In der Jagd, erstarrt oder still ändert es nichts.
   if (d < ECHO.notice && !s.freeze && !b.hold && (b.mode === 'patrol' || b.mode === 'search')) {b.look = Math.max(b.mode === 'search' ? b.look || 0 : 0, ECHO.look); b.mode = 'search'; b.tx = p.x; b.tz = p.z}
   return true
@@ -470,7 +474,7 @@ export function interact(s, id, cmd) {
  else if (k === 'cell' && cmd === k) s.owner = id
  else if (k === 'grid' && s.owner && ['archive', 'water', 'both'].includes(cmd) && (cmd !== 'both' || s.spare)) s.grid = cmd
  else if (k === 'tower' && cmd === k && s.grid) s.done = true
- else if (cmd === k && ['spare', 'note', 'tape', 'bag', 'ammo'].includes(k)) {s[k] = true; if (k === 'bag') p.aid++; if (k === 'ammo') armed(p).rounds += GUN.box}
+ else if (cmd === k && (['spare', 'bag', 'ammo'].includes(k) || isItem(k))) {s[k] = true; if (k === 'bag') p.aid++; if (k === 'ammo') armed(p).rounds += GUN.box}
  else return false
  return true
 }

@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import {GLTF} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {Kit} from '../render/kit'
 import {Mats} from './station'
-import {BED, places} from '../sim'
+import {BED, places, height} from '../sim'
+import {ITEMS} from '../collect'
 import {Profile} from '../render/quality'
 import {LightPool} from '../render/lights'
 
@@ -117,6 +118,27 @@ export function dressing(scene: THREE.Scene, root: THREE.Object3D, lib: Lib, M: 
   const ammo = items.ammo
   pool.add({kind: 'point', pos: new THREE.Vector3(), follow: anchor, on: () => ammo.visible, color: 0xffb070, intensity: .9, distance: 2.2})
  }
+ // Sammelstücke (#65): klein und ohne eigenes Licht, man muss sie suchen. Lage aus src/collect.ts
+ const looks: Record<string, [number, number, number, number, number, number]> = { // Höhe über Boden, Breite, Höhe, Tiefe, Farbe, Drehung
+  tape2: [.92, .11, .02, .07, 0x1a1a1a, .3], note2: [.9, .21, .004, .29, 0xd8d2bf, -.2], drawing1: [.47, .3, .004, .21, 0xe9e3cf, .5],
+  drawing2: [.02, .3, .004, .21, 0xe3dcc4, -.7], trace1: [.02, .07, .012, .015, 0x2f5fd0, .9], trace2: [1.2, .01, .32, .5, 0xe6e6de, 0], trace3: [.02, .9, .03, .16, 0x9c1f1a, 1.1],
+ }
+ const desk = new Kit()
+ for (const i of ITEMS) {
+  const l = looks[i.k]
+  if (!l) continue
+  const [x, z] = i.at, g = new THREE.Group(), [y, w, h, d, color, r] = l
+  // Notiz im Stellwerk und im Wartungsraum liegt auf einem kleinen Tisch, die Zeichnung am Bahnsteig auf der Bank, der Kreidepfeil sitzt an der Wagenwand
+  g.position.set(i.k === 'drawing1' ? -7.4 : i.k === 'trace2' ? 10.53 : x, height(x, z) + y, z); g.rotation.y = r
+  if (i.k === 'tape2' || i.k === 'note2') {desk.box(M.wood, x, height(x, z) + .87, z, .7, .05, .5); desk.box(M.dark, x, height(x, z) + .43, z, .6, .84, .4)}
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({color, roughness: .85}))
+  m.position.y = h / 2; g.add(m)
+  if (i.kind === 'drawing') for (const [u, v, c] of [[-.06, .03, 0xc0392b], [.05, -.04, 0x2e86c1], [0, .06, 0xf1c40f]] as number[][]) {
+   const dab = new THREE.Mesh(new THREE.BoxGeometry(.07, .002, .05), new THREE.MeshStandardMaterial({color: c, roughness: .9})); dab.position.set(u, h + .001, v); g.add(dab)
+  }
+  items[i.k] = g; scene.add(g)
+ }
+ desk.build(root)
  // Schaltwarte: Haupthebel (Mitte) und je ein Hebel mit Leuchte für Archiv (links) und Pumpen (rechts) am Pult
  const lamp = (c: number) => {const m = new THREE.MeshStandardMaterial({color: 0x111111, emissive: c, emissiveIntensity: 0, roughness: .4}); m.userData.lamp = true; return m}
  // Helle Griffe, damit man die Hebel im dunklen Pult umlegen sieht
@@ -148,7 +170,7 @@ export function dressing(scene: THREE.Scene, root: THREE.Object3D, lib: Lib, M: 
   const list = glows[k] ||= []
   for (const o of objs) o.traverse((m: any) => {if (m.isMesh && m.material?.emissive && !m.material.userData.lamp) {m.material = m.material.clone(); list.push({m: m.material, c: m.material.emissive.clone(), i: m.material.emissiveIntensity})}})
  }
- for (const k of ['cell', 'spare', 'note', 'tape', 'bag', 'ammo']) glowable(k, items[k])
+ for (const k of ['cell', 'spare', 'note', 'tape', 'bag', 'ammo', ...ITEMS.filter(i => looks[i.k]).map(i => i.k)]) glowable(k, items[k])
  glowable('gate', gate); glowable('grid', panel); glowable('tower', mastBox)
  // Ankerpunkte für den Hinweis am Objekt (Name und Taste)
  const anchors: Record<string, THREE.Vector3> = {
@@ -157,6 +179,7 @@ export function dressing(scene: THREE.Scene, root: THREE.Object3D, lib: Lib, M: 
   tower: new THREE.Vector3(17.4, 1.35, 17.28), note: new THREE.Vector3(places.note[0] as number, BED + .45, places.note[1] as number),
   tape: new THREE.Vector3(-12.5, 1.05, -7.15), bag: new THREE.Vector3(-8.2, .6, 13), ammo: new THREE.Vector3(-5.25, 1.2, -43.3),
  }
+ for (const k in looks) if (items[k]) anchors[k] = items[k].position.clone().add(new THREE.Vector3(0, .35, 0))
  const ease = (a: number, b: number, k: number) => a + (b - a) * k
  let flick = 0, cellLift = 0, spareLift = 0, gateHold = 0
  return {

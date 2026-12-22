@@ -1,5 +1,6 @@
 import {places,visible,machine,target,walls,props,tracks} from './sim'
 import {t} from './text/index'
+import {isItem} from './collect'
 export function draw(canvas,s,id,yaw,full=false){
  const c=canvas.getContext('2d'),p=s.players[id],w=canvas.width,half=w/2,k=w/(full?98:52)
  c.clearRect(0,0,w,w);c.save();c.translate(half,half)
@@ -17,6 +18,7 @@ export function draw(canvas,s,id,yaw,full=false){
   const main=key===target(s)
   if(!visible(s,key)||(!main&&!full))continue
   if(key==='cell'&&!s.open)continue
+  if(isItem(key)&&key!=='note'&&key!=='tape')continue // Sammelstücke bleiben geheim
   const color=main?'#ffbf56':'#c3dbe1'
   dot(x,z,main?8:4,color)
   if(full){c.font='bold 17px Arial';c.fillStyle=color;c.textAlign=x>10?'right':'left';c.fillText(t('place.'+key),x*k+(x>10?-11:10),z*k+5)}

@@ -1,3 +1,4 @@
+import {ITEMS} from './collect.ts'
 // Live-Interaktionen ohne Pausen-Fenster: Halten mit Fortschritt, Auswahl im HUD, Fundstück-Einblendung.
 // Reine Logik ohne DOM (testbar in tests/live.test.mjs). Was erlaubt ist, entscheidet weiter sim.ts;
 // hier steht nur, wie lange gehalten wird, welche Antworten es gibt und welcher Befehl am Ende an sim.ts geht.
@@ -46,4 +47,6 @@ export const FOUND: Record<string, {title: string, text: string, journal: boolea
  tape: {title: 'place.tape', text: 'journal.tape', journal: true},
  bag: {title: 'place.bag', text: 'found.bag', journal: false},
  ammo: {title: 'place.ammo', text: 'found.ammo', journal: false},
+ // Sammelstücke (#65): Text unter collect.<k>
+ ...Object.fromEntries(ITEMS.filter(i => !(i.k in {note: 1, tape: 1})).map(i => [i.k, {title: 'place.' + i.k, text: 'collect.' + i.k, journal: true}])),
 }

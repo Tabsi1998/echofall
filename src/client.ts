@@ -9,6 +9,7 @@ import {parse} from './ui/markdown'
 import * as nav from './ui/nav'
 import {order,remember} from './render/quality'
 import {KEYS,migrate} from './store'
+import {ITEMS,KINDS,CHALLENGES,MACHINES,SKINS,clean,record,results,percent,count,unlocked} from './collect'
 import * as audio from './audio/engine'
 import * as ambience from './audio/ambience'
 import * as menuSound from './audio/menu'
@@ -24,6 +25,7 @@ try{migrate(localStorage)}catch{} // alte Spielstände (gig.*) einmalig überneh
 const saveKey=KEYS.save
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}}
 const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}
+let archive=clean(read(KEYS.archive))
 let intro=0,sceneLine=0
 let view,room,s,id,active=false,busy=false,yaw=0,pitch=0,keys=new Set(),drag=false,panel='',radEnd=0,lastSave=0,lastStep=0,wasGround=true,fallV=0,lastY=0,lastPose=-1,wasWalking=false,previous={},disconnected=false
 const client=new Client(location.origin)
@@ -66,7 +68,7 @@ addEventListener('pointerdown',wake,true);addEventListener('keydown',wake,true)
 document.addEventListener('focusin',e=>{if(sound&&scope()?.contains(e.target as Node))menuSound.ui('move')})
 document.addEventListener('click',e=>{if(sound&&(e.target as HTMLElement).closest?.('button'))menuSound.ui('ok')},true)
 function saved(){const v=read(saveKey);return v?.s?.players?.solo&&Number.isFinite(v.yaw)?v:null}
-function refresh(){const v=saved();$('resume').hidden=!v;if(v)$('resumeInfo').textContent=t('menu.resume.info',{min:Math.floor((v.s.time||0)/60)})}
+function refresh(){$('archiveInfo').textContent=t('menu.archive.hint',{v:percent(archive)});const v=saved();$('resume').hidden=!v;if(v)$('resumeInfo').textContent=t('menu.resume.info',{min:Math.floor((v.s.time||0)/60)})}
 refresh()
 const first=()=>nav.items($('menu'))[0]?.focus()
 first()
@@ -158,7 +160,25 @@ async function credits(){
   else{const t=el('table'),h=el('tr');for(const c of b.head)h.append(el('th',c));t.append(h);for(const r of b.rows){const tr=el('tr');for(const c of r)tr.append(el('td',c));t.append(tr)}box.append(t)}
  }
 }
-$('settings').onclick=settings;$('credits').onclick=credits
+// Archiv (#65): Fundstücke, Herausforderungen, Maschinen und Aussehen über alle Spielstände hinweg
+function skins(){for(const part of ['echo','gun'] as const)view?.arms?.skin(part,SKINS[archive.skin[part]].color)}
+function keep(){archive=record(archive,s);put(KEYS.archive,archive);refresh()}
+function archivePanel(){
+ const lines=[t('archive.percent',{v:percent(archive)})]
+ for(const kind of KINDS){
+  const [n,all]=count(archive,kind);lines.push('',t('archive.kind',{kind:t('collect.kind.'+kind),n,all}))
+  for(const i of ITEMS.filter(i=>i.kind===kind))lines.push(archive.found[i.k]?t('place.'+i.k)+'  ·  '+t(i.k==='note'||i.k==='tape'?'journal.'+i.k:'collect.'+i.k):t('archive.missing'))
+ }
+ lines.push('',t('archive.challenges'))
+ for(const c of CHALLENGES)lines.push(t('challenge.'+c.k)+'  ·  '+t(archive.done[c.k]?'archive.done':'archive.open')+'  ·  '+t('challenge.'+c.k+'.text')+'  ·  '+t('archive.unlock',{skin:t('skin.'+c.skin)}))
+ const best=archive.best.grayford;if(best)lines.push(t('archive.best',{min:Math.floor(best/60),sec:Math.floor(best%60)}))
+ lines.push('',t('archive.machines'))
+ for(const m of MACHINES){const n=Math.min(m.need,archive.scans[m.k]||0);lines.push(t('machine.'+m.k)+'  ·  '+t('archive.scans',{n,all:m.need}));for(let i=0;i<=n;i++)if(i||!n)lines.push(t('machine.'+m.k+'.'+i))}
+ // Aussehen umschalten: nur Freigeschaltetes, der Knopf springt zum nächsten
+ const next=part=>{const list=unlocked(archive).filter(k=>SKINS[k].part===part);archive.skin[part]=list[(list.indexOf(archive.skin[part])+1)%list.length];put(KEYS.archive,archive);skins();archivePanel()}
+ show('archive',t('archive.tag'),t('archive.title'),lines.join('\n'),[[t('back')],[t('archive.skin.echo',{name:t('skin.'+archive.skin.echo)}),()=>next('echo')],[t('archive.skin.gun',{name:t('skin.'+archive.skin.gun)}),()=>next('gun')]])
+}
+$('settings').onclick=settings;$('credits').onclick=credits;$('archive').onclick=archivePanel
 // Die Auswahl folgt der Maus: ein Eintrag ist markiert, egal womit man bedient
 $('start').onmouseover=$('choices').onmouseover=e=>(e.target as HTMLElement).closest?.('button')?.focus()
 $('lan').onclick=()=>{$('start').hidden=true;$('rooms').hidden=false;poll();$('name').focus()}
@@ -193,7 +213,7 @@ async function start(code,v=null){
  busy=true;$('error').textContent=progress||t('load.start')
  try{
  wake();audio.hush(false);const sounds=ambience.init();await boot()
- await sounds // sonst gingen die ersten Klänge (Funk, Tor) verloren, wenn die Grafik schon im Cache liegt
+ skins();await sounds // sonst gingen die ersten Klänge (Funk, Tor) verloren, wenn die Grafik schon im Cache liegt
  s=v?.s||initial();yaw=v?.yaw||0;pitch=v?.pitch||0;id='solo';disconnected=false
  if(code){
   opt.name=$('name').value.trim().slice(0,16);put(saveKey+'.options',opt)
@@ -304,8 +324,9 @@ function use(){
 }
 function finish(){
  const title=t('ending.'+s.grid+'.title'),line=t('ending.'+s.grid+'.text')
- const trophies=Number(s.tape)+Number(s.note)
- show('end',t('end.tag'),title,line+'\n\n'+t('end.stats',{found:trophies,min:Math.floor(s.time/60),sec:Math.floor(s.time%60),hits:s.players[id].hits})+'\n\n'+t('end.next'),[[t('end.menu'),exit]])
+ keep();const [trophies,all]=count(record(clean(null),s))
+ const list=results(s).map(c=>t('challenge.'+c.k)+' '+t(c.ok?'archive.done':'archive.open')).join('  ·  ')
+ show('end',t('end.tag'),title,line+'\n\n'+t('end.stats',{found:trophies,all,v:percent(archive),min:Math.floor(s.time/60),sec:Math.floor(s.time%60),hits:s.players[id].hits})+'\n'+t('end.challenges',{list})+'\n\n'+t('end.next'),[[t('end.menu'),exit]])
 }
 function map(){
  show('map',t('map.tag'),t('map.title'),t('map.legend'),[[t('back')]])
@@ -314,11 +335,11 @@ function map(){
 function journal(){
  const notes=[t('journal.head'),t('journal.start'),t(goal(s))+' · '+t('place.'+target(s))]
  if(s.met)notes.push(t('journal.met'))
- if(s.note)notes.push(t('journal.note'))
- if(s.tape)notes.push(t('journal.tape'))
+ for(const i of ITEMS)if(s[i.k])notes.push(t(i.k==='note'||i.k==='tape'?'journal.'+i.k:'collect.'+i.k))
  if(s.grid)notes.push(t('journal.grid',{what:t('journal.grid.'+s.grid)}))
  if(room)notes.push(t('journal.team',{names:Object.values(s.players).map(p=>p.name).join(' / ')}))
- show('journal',t('journal.tag',{found:Number(s.note)+Number(s.tape)}),t('journal.title'),notes.join('\n\n'),[[t('back')],[t('journal.map'),map]])
+ const [found,all]=count(record(clean(null),s))
+ show('journal',t('journal.tag',{found,all}),t('journal.title'),notes.join('\n\n'),[[t('back')],[t('journal.map'),map]])
 }
 $('map').onclick=map;$('journal').onclick=journal
 // Zurück: Zwischensequenz überspringen, Fenster schließen, im Menü eine Ebene hoch, im Spiel pausieren
@@ -404,7 +425,8 @@ function events(p){
  if(s.met&&!previous.met){if(ask?.kind==='talk'||near(s,p)==='elena')speak('talk.elena.tag','line.elena.gate_open',[]);else radio('elena','line.elena.gate_open')}
  if(s.open&&!previous.open){audio.play('world.gate');radio('marcus','line.marcus.tape_hint')}
  if(s.owner&&!previous.owner){audio.play('int.latch');radio('elena','line.elena.cell_taken')}
- for(const k of ['note','tape','bag','ammo'])if(s[k]&&!previous[k]){audio.play('int.pickup');foundCard(k)}
+ for(const k of ['bag','ammo',...ITEMS.map(i=>i.k)])if(s[k]&&!previous[k]){audio.play('int.pickup');foundCard(k);keep()}
+ if((s.scanned?.walker||0)>(previous.scanned?.walker||0)||(s.done&&!previous.done))keep()
  if(s.note&&!previous.note)radio('marcus','line.marcus.logbook')
  if(s.tape&&!previous.tape)radio('emma','line.emma.tape')
  if(s.spare&&!previous.spare){audio.play('int.latch');radio('elena','line.elena.spare')}
