@@ -7,11 +7,13 @@ export function lightning(rnd: () => number = Math.random, first = 9) {
   struck: false, strength: 0,
   // Fester Wert 0..1 statt Ablauf, für Standbilder und Prüfungen; -1 = normaler Ablauf
   fixed: -1,
+  // Häufigkeit (#39): 1 = Normalfall, 0 = kein Gewitter, 2 = doppelt so oft
+  rate: 1,
   update(dt: number) {
    this.struck = false
    if (this.fixed >= 0) return this.fixed
    age += dt
-   if ((wait -= dt) <= 0) this.strike(.45 + rnd() * .55)
+   if ((wait -= dt * this.rate) <= 0) this.strike(.45 + rnd() * .55)
    // Zwei Zacken: harter erster Blitz, schwächeres Nachflackern
    const pulse = (t: number, len: number) => t < 0 ? 0 : t < .04 ? t / .04 : Math.max(0, 1 - (t - .04) / len) ** 2
    return strength * Math.min(1, pulse(age, .28) + .55 * pulse(age - second, .5))

@@ -470,7 +470,7 @@ function animate(ms){
  }
  if(!room&&!panel){for(let left=dt;left>0;left-=.025){const t=Math.min(left,.025);move(s,p,i,t);tick(s,t)}}
  if(ms-lastSave>2000){save();lastSave=ms}
- ambience.update(dt,p.x,p.z)
+ ambience.update(dt,p.x,p.z,s.sky?.rain??1,s.sky ? .55+.3*s.sky.cloud+.4*s.sky.storm : 1)
  events(p)
  if(panel==='end'||(panel&&!room&&panel!=='map')||disconnected){ambience.quiet();lastPose=-1;if(!disconnected||panel==='end')return} // Pause, Ende, Verbindung weg: eigene Schleifen still
  const onGround=grounded(p)

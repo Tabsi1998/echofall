@@ -9,23 +9,32 @@ import {Profile} from '../render/quality'
 let seed = 91
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
 
-// Wind: Vertexverschiebung nach Höhe, für Gras und Nadeln.
-function windy(m: THREE.Material, amount: number, key: string) {
+// Wind: Vertexverschiebung nach Höhe, für Gras, Nadeln, Äste und Impostoren (#38). Böen wandern als langsame Welle
+// über das Gelände, uWind folgt dem Wetter. fade = [von, bis, aus]: Baum blendet zwischen zwei Kameraabständen
+// gerastert aus (aus = true) bzw. ein, so wechseln Nah-Baum und Impostor ohne harten Sprung.
+function windy(m: THREE.Material, amount: number, key: string, fade?: [number, number, boolean]) {
  m.onBeforeCompile = s => {
-  s.uniforms.uTime = shared.uTime
-  s.vertexShader = 'uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  s.uniforms.uTime = shared.uTime; s.uniforms.uWind = shared.uWind
+  s.vertexShader = 'uniform float uTime, uWind;\nvarying float vFade;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
    {
-    vec4 wp = vec4(transformed, 1.);
+    vec4 wp = vec4(transformed, 1.), org = vec4(0., 0., 0., 1.);
     #ifdef USE_INSTANCING
-     wp = instanceMatrix * wp;
+     wp = instanceMatrix * wp; org = instanceMatrix * org;
     #endif
-    wp = modelMatrix * wp;
-    float k = max(position.y, 0.) * ${amount.toFixed(3)};
-    transformed.x += sin(uTime * 1.7 + wp.x * .35 + wp.z * .2) * k + sin(uTime * 4.1 + wp.z) * k * .25;
-    transformed.z += cos(uTime * 1.3 + wp.z * .3) * k * .6;
+    wp = modelMatrix * wp; org = modelMatrix * org;
+    float gust = .55 + .45 * sin(uTime * .37 + wp.x * .045 + wp.z * .03) * sin(uTime * .19 - wp.z * .02);
+    float k = max(position.y, 0.) * ${amount.toFixed(3)} * uWind * (.6 + gust * .8);
+    transformed.x += sin(uTime * 1.7 + org.x * .35 + org.z * .2) * k + sin(uTime * 4.1 + wp.z + wp.y) * k * .25;
+    transformed.z += cos(uTime * 1.3 + org.z * .3) * k * .6 + sin(uTime * 5.3 + wp.x * 2.1) * k * .08;
+    vFade = ${fade ? `clamp((length(org.xyz - cameraPosition) - ${fade[0].toFixed(1)}) / ${(fade[1] - fade[0]).toFixed(1)}, 0., 1.)` : '0.'};
+   }`)
+  if (fade) s.fragmentShader = 'varying float vFade;\n' + s.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+   {
+    float dz = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
+    if (${fade[2] ? 'dz < vFade' : 'dz > vFade'}) discard;
    }`)
  }
- m.customProgramCacheKey = () => 'wind' + key
+ m.customProgramCacheKey = () => 'wind' + key + (fade ? fade.join() : '')
 }
 
 // Grasbüschel: gebogene Halme mit Farbverlauf, als InstancedMesh.
@@ -66,7 +75,15 @@ export function vegetation(root: THREE.Object3D, profile: Profile, props: Record
   spots.push(m)
  }
  const n = profile.grass
- for (let i = 0; i < 2600 * n; i++) {const x = -2.8 + rnd() * 16.5, z = -90 + rnd() * 170; if (free(x, z, .2)) add(x, BED - .02 + (tracks.some(t => Math.abs(x - t) < 1.4) ? .14 : 0), z, .5 + rnd() * .7)}
+ // Gleisfeld (#38): Büschel in unregelmäßigen Flecken, kleine Horste aus mehreren Büscheln, dichter neben den Schienen
+ const patch = (x: number, z: number) => Math.max(0, Math.min(1, .5 + .45 * Math.sin(x * .83 + Math.sin(z * .11) * 2.3) * Math.sin(z * .29 + x * .17) + .25 * Math.sin(z * .053 + 1.3)))
+ const bedAt = (x: number) => BED - .02 + (tracks.some(t => Math.abs(x - t) < 1.4) ? .14 : 0)
+ for (let i = 0; i < 4200 * n; i++) {
+  const x = -2.8 + rnd() * 16.5, z = -90 + rnd() * 170, k = patch(x, z), rail = tracks.some(t => Math.abs(Math.abs(x - t) - .75) < .25) ? .25 : 0
+  if (rnd() > .15 + .7 * k + rail || !free(x, z, .2)) continue
+  add(x, bedAt(x), z, .45 + rnd() * .5 + k * .35)
+  if (k > .6 && rnd() < .5) for (let j = 0; j < 2 + rnd() * 3; j++) {const ax = x + (rnd() - .5) * .9, az = z + (rnd() - .5) * .9; if (free(ax, az, .2)) add(ax, bedAt(ax), az, .35 + rnd() * .55)}
+ }
  for (let i = 0; i < 1800 * n; i++) {const x = 14 + rnd() * 9.5, z = -56 + rnd() * 90; if (free(x, z) && !(x > 14.7 && x < 22.2 && z > -30.2 && z < -23.8)) add(x, height(x, z), z, .8 + rnd() * .8)}
  for (let i = 0; i < 260 * n; i++) {const x = -8.9 + rnd() * 5.6, z = -34 + rnd() * 58; if (free(x, z, .3) && Math.abs(x + 4.1) > .4) add(x, .0, z, .35 + rnd() * .4)}
  for (let i = 0; i < 700 * n; i++) {const x = -23.5 + rnd() * 6, z = -55 + rnd() * 88; if (free(x, z)) add(x, 0, z, .7 + rnd() * .8)}
@@ -113,9 +130,11 @@ export function groundAt(x: number, z: number) {
  return y
 }
 
+// Kameraabstand in m, über den Nah-Baum und Impostor im Übergangsgürtel wechseln
+const FADE = [36, 52]
 // Nadelwald: drei ez-tree-Varianten (MIT), instanziert, PBR statt Phong.
 // Impostor: Baum einmal von der Seite in eine Textur rendern, fern als zwei gekreuzte Flächen zeigen.
-function impostor(renderer: THREE.WebGLRenderer, lod: {bg: THREE.BufferGeometry, lg: THREE.BufferGeometry}, bark: any, leaves: any) {
+function impostor(renderer: THREE.WebGLRenderer, lod: {bg: THREE.BufferGeometry, lg: THREE.BufferGeometry}, bark: any, leaves: any, rich: boolean) {
  const sc = new THREE.Scene()
  sc.add(new THREE.Mesh(lod.bg, new THREE.MeshBasicMaterial({map: bark.map, color: bark.color})))
  sc.add(new THREE.Mesh(lod.lg, new THREE.MeshBasicMaterial({map: leaves.map, color: leaves.color, alphaTest: .45, side: THREE.DoubleSide})))
@@ -123,19 +142,23 @@ function impostor(renderer: THREE.WebGLRenderer, lod: {bg: THREE.BufferGeometry,
  const w = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) * 1.02, h = (bb.max.y - bb.min.y) * 1.02
  const cam = new THREE.OrthographicCamera(-w / 2, w / 2, bb.max.y, bb.max.y - h, .1, 200)
  cam.position.set((bb.min.x + bb.max.x) / 2, 0, 100); cam.lookAt((bb.min.x + bb.max.x) / 2, 0, 0); cam.position.y = 0
- const rt = new THREE.WebGLRenderTarget(256, 512, {generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter})
+ const rt = new THREE.WebGLRenderTarget(rich ? 512 : 256, rich ? 1024 : 512, {generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter})
  const prevTarget = renderer.getRenderTarget(), prevClear = renderer.getClearColor(new THREE.Color()), prevAlpha = renderer.getClearAlpha(), prevTone = renderer.toneMapping
  renderer.toneMapping = THREE.NoToneMapping
  renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(sc, cam)
  renderer.setRenderTarget(prevTarget); renderer.setClearColor(prevClear, prevAlpha); renderer.toneMapping = prevTone
- const geos = [0, Math.PI / 2].map(r => new THREE.PlaneGeometry(w, h).translate(0, bb.max.y - h / 2, 0).rotateY(r))
+ // Drei statt zwei Flächen (alle 60°): von schräg wirkt der Fernbaum runder
+ const geos = (rich ? [0, Math.PI / 3, Math.PI * 2 / 3] : [0, Math.PI / 2]).map(r => new THREE.PlaneGeometry(w, h).translate(0, bb.max.y - h / 2, 0).rotateY(r))
  const geo = mergeGeometries(geos)
  const n = geo.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, n.getX(i) * .5, .85, n.getZ(i) * .5)
  const mat = new THREE.MeshLambertMaterial({map: rt.texture, alphaTest: .5, side: THREE.DoubleSide})
+ windy(mat, .012, 'impostor')
  return {geo, mat}
 }
 
 export function forest(root: THREE.Object3D, profile: Profile, renderer: THREE.WebGLRenderer) {
+ // Ab Profil Hoch: feinere Nah-Bäume, schärfere Impostoren und weicher Übergang zwischen beiden (#38)
+ const rich = profile.trees >= 1
  // Zwei Detailstufen je Variante: nah (mit Schatten) und fern (grob, ohne Schatten).
  type LOD = {bg: THREE.BufferGeometry, lg: THREE.BufferGeometry}
  const variants: {lod: LOD[], bark: THREE.Material, leaves: THREE.Material, list: THREE.Matrix4[], h: number, imp: {geo: THREE.BufferGeometry, mat: THREE.Material}}[] = []
@@ -149,8 +172,9 @@ export function forest(root: THREE.Object3D, profile: Profile, renderer: THREE.W
    t.loadPreset(presets[v])
    t.options.seed = 1000 + v * 77
    const o = t.options as any
-   o.branch.sections = far ? {0: 5, 1: 3, 2: 3, 3: 2} : {0: 8, 1: 4, 2: 3, 3: 3}
-   o.branch.segments = far ? {0: 5, 1: 3, 2: 3, 3: 3} : {0: 7, 1: 4, 2: 3, 3: 3}
+   o.branch.sections = far ? {0: 5, 1: 3, 2: 3, 3: 2} : rich ? {0: 10, 1: 5, 2: 4, 3: 3} : {0: 8, 1: 4, 2: 3, 3: 3}
+   o.branch.segments = far ? {0: 5, 1: 3, 2: 3, 3: 3} : rich ? {0: 9, 1: 5, 2: 4, 3: 3} : {0: 7, 1: 4, 2: 3, 3: 3}
+   if (!far && rich) {o.leaves.count = Math.round(o.leaves.count * 1.3); o.leaves.size *= .9}
    if (far) {o.leaves.count = Math.round(o.leaves.count * .5); o.leaves.size *= 1.4; o.leaves.billboard = 'single'}
    t.generate(); t.updateMatrixWorld(true)
    const bb = new THREE.Box3().setFromObject(t)
@@ -159,13 +183,13 @@ export function forest(root: THREE.Object3D, profile: Profile, renderer: THREE.W
     const bm = t.branchesMesh.material as any, lm = t.leavesMesh.material as any
     bark = new THREE.MeshStandardMaterial({map: bm.map, normalMap: bm.normalMap, roughnessMap: bm.roughnessMap, color: 0x6d6458, roughness: 1})
     leaves = new THREE.MeshStandardMaterial({map: lm.map, alphaTest: .45, side: THREE.DoubleSide, color: 0x46573e, roughness: .9})
-    windy(leaves, .012, 'needles')
+    windy(leaves, .012, 'needles'); windy(bark, .012, 'bark') // Stamm und Äste schwingen mit den Nadeln
    }
    const m = new THREE.Matrix4().makeScale(scale, scale, scale)
    lod.push({bg: t.branchesMesh.geometry.clone().applyMatrix4(m), lg: t.leavesMesh.geometry.clone().applyMatrix4(m)})
    h = bb.max.y * scale
   }
-  variants.push({lod, bark: bark!, leaves: leaves!, list: [], h, imp: impostor(renderer, lod[1], bark, leaves)})
+  variants.push({lod, bark: bark!, leaves: leaves!, list: [], h, imp: impostor(renderer, lod[1], bark, leaves, rich)})
  }
  // Verteilung: Waldgürtel um das Areal, dichter im Osten (Bild: Fichten hinter dem Zug)
  const count = Math.round(520 * profile.trees)
@@ -187,18 +211,22 @@ export function forest(root: THREE.Object3D, profile: Profile, renderer: THREE.W
   for (const m of v.list) {
    p.setFromMatrixPosition(m)
    const dx = Math.max(0, Math.abs(p.x) - 24), dz = Math.max(0, p.z > 34 ? p.z - 34 : -56 - p.z)
-   const far = Math.hypot(dx, dz) > 26 ? 1 : 0
-   const key = far + ':' + Math.floor((Math.atan2(p.z + 10, p.x) + Math.PI) / (Math.PI / 6))
+   // 0 = nah, 1 = fern (Impostor), 2 = Übergangsgürtel: beide Formen, je nach Kameraabstand gerastert überblendet
+   const dist = Math.hypot(dx, dz), far = rich ? (dist > 34 ? 1 : dist > 18 ? 2 : 0) : dist > 26 ? 1 : 0
+   const key = far + ':' + Math.floor((Math.atan2(p.z + 10, p.x) + Math.PI) / (Math.PI / (far === 2 ? 3 : 6)))
    if (!groups.has(key)) groups.set(key, [])
    groups.get(key)!.push(m)
   }
+  const fadeOut = {bark: v.bark.clone(), leaves: v.leaves.clone()}, fadeIn = v.imp.mat.clone()
+  windy(fadeOut.bark, .012, 'bark', [FADE[0], FADE[1], true]); windy(fadeOut.leaves, .012, 'needles', [FADE[0], FADE[1], true]); windy(fadeIn, .012, 'impostor', [FADE[0], FADE[1], false])
   for (const [key, list] of groups) {
-   const lod = v.lod[0]
-   const parts: [THREE.BufferGeometry, THREE.Material][] = key[0] === '1' ? [[v.imp.geo, v.imp.mat]] : [[lod.bg, v.bark], [lod.lg, v.leaves]]
-   for (const [geo, mat] of parts) {
+   const lod = v.lod[0], band = key[0] === '2'
+   const parts: [THREE.BufferGeometry, THREE.Material, boolean][] = key[0] === '1' ? [[v.imp.geo, v.imp.mat, false]]
+    : band ? [[lod.bg, fadeOut.bark, true], [lod.lg, fadeOut.leaves, true], [v.imp.geo, fadeIn, false]] : [[lod.bg, v.bark, true], [lod.lg, v.leaves, true]]
+   for (const [geo, mat, near] of parts) {
     const im = new THREE.InstancedMesh(geo, mat, list.length)
     list.forEach((m, i) => im.setMatrixAt(i, m))
-    im.castShadow = key[0] === '0'; im.receiveShadow = true; im.computeBoundingSphere()
+    im.castShadow = near; im.receiveShadow = true; im.computeBoundingSphere()
     root.add(im)
    }
   }

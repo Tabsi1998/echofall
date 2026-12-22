@@ -60,12 +60,14 @@ export function init() {
  })()
 }
 // Jeden Frame mit der Position des Spielers. Zonenwechsel blendet in knapp einer Sekunde um.
-export function update(dt: number, x: number, z: number) {
+// rain/wind (#39): Regen- und Windstärke aus dem Wetter (1 = Normalfall); die Regenschichten folgen dem Regen, der Wind dem Wind.
+let wet = 1, gust = 1
+export function update(dt: number, x: number, z: number, rain = 1, wind = 1) {
  if (off) return
- const now = zone(x, z), L = LEVELS[now]
- if (now !== here) {
-  here = now
-  for (const k of Object.keys(layers) as Layer[]) layers[k]!.gain(L[k] * BED, .9)
+ const now = zone(x, z), L = LEVELS[now], changed = Math.abs(rain - wet) > .03 || Math.abs(wind - gust) > .03
+ if (now !== here || changed) {
+  here = now; wet = rain; gust = wind
+  for (const k of Object.keys(layers) as Layer[]) layers[k]!.gain(L[k] * BED * (k === 'wind' ? gust : k === 'wire' ? 1 : wet), changed ? 3 : .9)
  }
  if ((bellIn -= dt) <= 0) {
   bellIn = between(240, 420)

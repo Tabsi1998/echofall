@@ -6,6 +6,8 @@ export const shared = {
  uTime: {value: 0},
  uWet: {value: 1},
  uRain: {value: 1},
+ // Windstärke (1 = Normalfall), folgt dem Wetter (#38, #39)
+ uWind: {value: 1},
  puddleMap: {value: null as THREE.Texture | null},
 }
 
