@@ -255,7 +255,7 @@ function scan(){
  const p=s.players[id]
  if(!active||intro||panel||s.done||p.scan>0)return
  if(p.energy<ECHO.scan)return radio('system','line.system.no_scan')
- send('scan');view?.arms?.pulse()
+ send('scan');view?.arms?.scan()
 }
 function shoot(){
  if(!active||intro||panel||ask||s.done)return
