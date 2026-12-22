@@ -60,7 +60,7 @@ test('Halte-Befehle sind die Befehle aus sim.ts',()=>{
  at('cell',1);assert.ok(interact(s,'a','cell'))
  at('spare');assert.ok(interact(s,'a','spare'))
  s.grid='both';at('tower');assert.ok(interact(s,'a','tower'));assert.equal(s.done,true)
- for(const k of Object.keys(HOLD))assert.ok(k in places,k)
+ for(const k of Object.keys(HOLD))assert.ok(k in places||k==='core',k) // Kern: Ort ist die Maschine selbst
 })
 test('Alle Texte der Live-Abläufe stehen in der Sprachdatei, HUD-Elemente gibt es in der Seite',()=>{
  const keys=[...Object.values(TALK).flatMap(n=>[n.tag,n.line,...n.choices.map(c=>c.text)]),...gridChoices({spare:true}).map(c=>c.text),...Object.values(FOUND).flatMap(f=>[f.title,f.text])]
