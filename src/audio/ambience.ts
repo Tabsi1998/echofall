@@ -21,11 +21,13 @@ const ONE: Record<string, string[]> = {
  'player.cloth': ['cloth_1', 'cloth_2', 'cloth_3'], 'player.land': ['land_1', 'land_2'], 'gun.shell': ['shell_1', 'shell_2', 'shell_3'],
  'gun.tail.open': ['gun_tail_open'], 'gun.tail.roof': ['gun_tail_roof'], 'gun.tail.inside': ['gun_tail_inside'],
  'walker.hydraulic': ['walker_hydraulic_1', 'walker_hydraulic_2'], 'bot.alert': ['bot_alert'], 'bot.search': ['bot_search'], 'bot.calm': ['bot_calm'],
+ // Drohne (#47), Steinwurf und Gebietsalarm (#46): tools/audio/build_drone.py
+ 'drone.report': ['drone_report'], 'drone.down': ['drone_down'], 'ai.toss': ['ai_toss'], 'ai.stone': ['ai_stone'], 'ai.alarm': ['ai_alarm'],
  'bullet.cover': ['bullet_impact_1', 'bullet_impact_2', 'bullet_impact_3'], 'bullet.ground': ['bullet_ground_1', 'bullet_ground_2'], 'bullet.pass': ['bullet_pass_1', 'bullet_pass_2'],
 }
 const LOOPS = {open: 'amb_rain_open', roof: 'amb_rain_roof', inside: 'amb_rain_inside', wind: 'amb_wind', wire: 'amb_wire'} as const
 // Schleifen, die nicht an der Zone hängen: eigener Atem (nach dem Rennen), Summen des Wächters (nach Entfernung)
-const OWN = {breath: 'player_breath', hum: 'walker_hum'} as const
+const OWN = {breath: 'player_breath', hum: 'walker_hum', drone: 'drone_hum'} as const
 type Layer = keyof typeof LOOPS
 let layers: Partial<Record<Layer, NonNullable<ReturnType<typeof audio.loop>>>> = {}
 let own: Partial<Record<keyof typeof OWN, NonNullable<ReturnType<typeof audio.loop>>>> = {}, effort = 0
@@ -116,6 +118,12 @@ export function shotTail(own_: boolean, d = 0, x = 0, z = 0) {
 export function walkerHum(d: number, mode: string) {
  if (off) return
  own.hum?.gain(mode === 'down' ? 0 : Math.max(0, 1 - d / 26) ** 2 * (mode === 'hunt' ? .7 : .45) * (here === 'inside' ? .5 : 1), .3)
+}
+// Rotoren der Drohne: hörbar bis 40 m (sie fliegt hoch, der Klang trägt), beim Verfolgen höher und lauter, abgestürzt oder im Depot still
+export function droneHum(d: number, mode: string) {
+ if (off) return
+ const on = mode !== 'down' && mode !== 'dock'
+ own.drone?.gain(on ? Math.max(0, 1 - d / 40) ** 2 * (mode === 'track' ? .75 : .5) * (here === 'inside' ? .45 : 1) : 0, .4)
 }
 // Donner zum Wetterleuchten: je stärker der Blitz, desto näher und lauter
 export function thunder(strength: number) {

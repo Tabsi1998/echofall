@@ -2,6 +2,7 @@
 
 ## [Unreleased] – 0.4.0 „Erster Eindruck“
 ### Behoben
+- Build brach ab: fehlendes Komma bei den Entwicklerhaken in `client.ts` (`ECHODEV.bot`).
 - Wächter-Feinschliff nach eigenem Durchspielen: Er bemerkt einen aus der Nähe (6 m) auch von hinten, trifft aber weniger hart (5 statt 7 je Schuss, Tritt 20, Pause 1,8 s) – im Offenen hält man rund 20 s statt 10 s durch.
 - Ego-Arme: Die linke Hand kommt nicht mehr alle halbe Minute leer ins Bild (Animation auf die ruhige Phase begrenzt).
 - Schaltwarte lesbar: drei gedimmte Anzeigen statt des grellen Streifens, kein Gras mehr im Stellwerk.
@@ -9,6 +10,17 @@
 - Weiße Welt bei langsamer Leitung: Das Spiel wartet jetzt, bis alle Texturen geladen sind, und zeigt den Fortschritt.
 
 ### Neu
+- Maschinen hören (#46): Jedes Geräusch hat eine Lautstärke (Hörweite in Metern), Wände und Wagen dazwischen dämpfen sie auf knapp die Hälfte. Ein Schuss hinter den Wagen ist also weniger weit zu hören als im Freien.
+- Steinwurf (#46): Taste V wirft einen Stein bis 12 m in Blickrichtung (an Wänden prallt er vorher ab). Wer ihn hört (bis 16 m), geht nachsehen – so lockt man den Wächter weg und schleicht vorbei. Kurze Pause zwischen zwei Würfen.
+- Systematische Suche (#46): Der Wächter sieht erst am gemeldeten Punkt nach und geht dann reihum vier Punkte drumherum ab, statt sich nur auf der Stelle zu drehen.
+- Alarmstufen für das ganze Gebiet (#46): ruhig, wachsam (etwas gehört) und Alarm (jemand gesehen). Im Alarm gehen die Maschinen schneller und suchen länger; der Alarm hält 30 s nach der letzten Sichtung, dann 20 s wachsam. Ein tiefes Horn kündigt den Alarm an.
+- Gruppen (#46): Wächter und Drohne teilen Sichtungen. Sieht der Wächter einen, fliegt die Drohne hin; meldet die Drohne einen, kommt der Wächter als Verstärkung im Laufschritt.
+- Späher-Drohne (#47): Sobald die Zelle aus dem Depot fehlt, schickt MORPHEUS eine Drohne über Gleisfeld und Bahndamm. Ihr Suchlicht wirft einen Lichtkreis voraus; wer darin steht, wird verfolgt (Licht gelb) und nach 1,4 s gemeldet (Licht rot, Zwitschern). Unter dem Bahnsteigdach und in Gebäuden sieht sie niemanden. Verliert sie einen, kreist sie suchend über dem Punkt.
+- Drohne angreifen (#47): Der Rumpf ist gepanzert, die Rotoren holen sie herunter, ein Treffer in die Linse blendet sie 4 s. Abgestürzt raucht sie am Boden und startet nach 75 s neu. Sie hört Schüsse und Steine. Marcus meldet Start, Meldung und Absturz per Funk.
+- Eigene Klänge für Rotoren, Meldung, Absturz, Wurf, Stein und Alarmhorn: `tools/audio/build_drone.py` (rechnerisch erzeugt).
+- Logiktests in `tests/squad.test.mjs`, Schleich- und Alarmszene als Video: `tests/squad_check.cjs` (wartet in Spielzeit, läuft also auch auf langsamer Grafik; neuer Entwicklerhaken `ECHODEV.calm()` trennt die Szenen).
+- Noch offen (#47): Die Drohne ist vorerst aus Grundkörpern gebaut, das Blender-Modell folgt. Für Drohne, Lichtkegel und SpotLight fehlt noch die FPS-Messung auf echter Grafik (`docs/LEISTUNG.md`).
+- Maschinen-Roster (#29): `docs/ROSTER.md` beschreibt sechs Klassen mit je drei Varianten (Silhouette, Sinne, Angriff, Schwachstellen, Geräuschbild, erstes Auftreten), zur Freigabe.
 - Tastenbelegung: Lehnen auf Q (links) und E (rechts). Benutzen, Halten und die erste Antwort liegen jetzt auf F, der Impuls auf G. Geschossen wird nur noch mit der linken Maustaste.
 - Spieler-Geräusche (#26): Nach dem Rennen hört man den eigenen Atem, er beruhigt sich in einigen Sekunden. Kleidung raschelt beim Ducken, Aufstehen, Lehnen und Loslaufen. Landen hat einen eigenen Aufsetzer, lauter nach tieferem Fall.
 - Waffenklang (#19): Der Schuss hat einen Nachhall je Umgebung – im Freien kommt der Widerhall spät von den Bergen, unter dem Bahnsteigdach flattert er kurz und hart, im Depot ist er dicht und dumpf. Die Hülse fällt hörbar auf Pflaster, Holz oder (leiser) Schotter.

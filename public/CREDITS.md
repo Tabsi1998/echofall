@@ -86,6 +86,8 @@ Eigene Arbeit, rechnerisch erzeugt mit `tools/audio/build_echo.py` (keine fremde
 
 Eigene Arbeit, rechnerisch erzeugt mit `tools/audio/build_foley.py` (keine fremden Aufnahmen oder Samples): `player_breath`, `cloth_1`–`3`, `land_1`–`2`, `gun_tail_open`, `gun_tail_roof`, `gun_tail_inside`, `shell_1`–`3`, `walker_hydraulic_1`–`2`, `walker_hum`, `bot_alert`, `bot_search`, `bot_calm`.
 
+Eigene Arbeit, rechnerisch erzeugt mit `tools/audio/build_drone.py` (keine fremden Aufnahmen oder Samples): `drone_hum`, `drone_report`, `drone_down`, `ai_toss`, `ai_stone`, `ai_alarm`.
+
 Eigene Arbeit, rechnerisch erzeugt mit `tools/audio/build_combat.py` (keine fremden Aufnahmen oder Samples): `walker_shot_1`–`3`, `walker_charge`, `bullet_impact_1`–`3`, `bullet_ground_1`–`2`, `bullet_pass_1`–`2`.
 
 ## Musik und Menü-Töne

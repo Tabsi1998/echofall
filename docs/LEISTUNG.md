@@ -55,3 +55,7 @@ Die Menü-Szene kostet etwa so viel wie das Spiel an derselben Stelle. Messung m
 Mit Jonas im Bild (#8, 35 zusätzliche Teile) in 1600×900: Niedrig 448, Mittel 291, Hoch 274, Ultra 233.
 
 Onboard-Grafik ist auf diesem PC nicht messbar. Ersatzwert: Niedrig lag im Spiel auf Intel UHD bei 31–40 FPS (M1); das Menü zeigt dieselbe Welt mit demselben Profil, gemessen ist es dort aber nicht.
+
+## Späher-Drohne (#47, 22.12.2026) – Messung steht aus
+
+Neu im Bild: Drohne aus Grundkörpern, Lichtkegel, Lichtkreis am Boden; ein SpotLight nur ab `profile.spots >= 4` (Hoch/Ultra). Gemessen werden muss auf echter Grafik mit `ECHOFALL_UNCAP=1 node tests/shots.cjs`, Blick auf die fliegende Drohne (`ECHODEV.drone(13,-20,0)`), je Profil gegen denselben Blick ohne Drohne. In der Prüfumgebung lief nur Software-Rendering (SwiftShader, unter 1 FPS) – dort sind Zahlen wertlos.

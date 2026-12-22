@@ -128,6 +128,9 @@ export default {
  "line.marcus.ask_elena": "Elena hat den Zugang. Du findest sie südlich vom Depot.",
  "line.marcus.coop_start": "Das war Emmas Stimme. Elena wartet unter der Laterne.",
  "line.marcus.cover": "Er hat dich im Visier! Wird sein Sensor rot, geh hinter einen Waggon oder eine Wand. Aus der Nähe legt ihn G lahm.",
+ "line.marcus.drone": "MORPHEUS hat die fehlende Zelle bemerkt und schickt eine Späher-Drohne. Bleib aus ihrem Lichtkegel, unter Dächern sieht sie dich nicht.",
+ "line.marcus.drone_call": "Die Drohne hat dich gemeldet! Der Wächter ist unterwegs zu dir. Schieß auf die Rotoren oder die Linse.",
+ "line.marcus.drone_down": "Drohne ist unten. MORPHEUS schickt sie wieder hoch, aber das dauert.",
  "line.marcus.bot_back": "Er fährt wieder hoch. MORPHEUS lässt keinen liegen. Weg da!",
  "line.marcus.bot_down": "Er ist außer Betrieb. Das hält etwa eine Minute, dann startet MORPHEUS ihn neu. Nutz die Zeit.",
  "line.marcus.gun_hint": "Die Panzerung hält deine Kugeln aus. Ziel auf den Sensorkopf, auf die Beingelenke oder von hinten auf den Kühler. Und denk dran: Jeder Schuss verrät, wo du stehst.",
@@ -165,7 +168,7 @@ export default {
  "net.offline": "LAN OFFLINE",
  "net.online": "● LAN ONLINE",
 
- "pause.help": "WASD laufen · Umschalt sprinten · Leertaste springen · Maus oder Pfeile umsehen · F benutzen (Tor, Zellen, Schaltwarte und Mast: F halten) · 1–3 antworten · G Impuls · H heilen · M Karte · J Journal\n\n2 Pistole · 1 ECHO-Gerät · Linksklick schießen · Rechtsklick zielen · R nachladen\n\nT Scan: zeigt den Wächter mit Schwachstellen und Sichtkegel durch Wände, er hört das Signal aber in der Nähe · 1 oder Mausrad wechselt den Modus am Gerät\n\nC ducken (leiser, später gesehen, Bänke decken) · Q und E lehnen · Leertaste an der Bahnsteigkante: hochziehen",
+ "pause.help": "WASD laufen · Umschalt sprinten · Leertaste springen · Maus oder Pfeile umsehen · F benutzen (Tor, Zellen, Schaltwarte und Mast: F halten) · 1–3 antworten · G Impuls · V Stein werfen (lenkt ab) · H heilen · M Karte · J Journal\n\n2 Pistole · 1 ECHO-Gerät · Linksklick schießen · Rechtsklick zielen · R nachladen\n\nT Scan: zeigt den Wächter mit Schwachstellen und Sichtkegel durch Wände, er hört das Signal aber in der Nähe · 1 oder Mausrad wechselt den Modus am Gerät\n\nC ducken (leiser, später gesehen, Bänke decken) · Q und E lehnen · Leertaste an der Bahnsteigkante: hochziehen",
  "pause.leave": "Raum verlassen",
  "pause.quit": "Speichern und beenden",
  "pause.resume": "Weiterspielen",
