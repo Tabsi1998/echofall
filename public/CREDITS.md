@@ -86,6 +86,8 @@ Eigene Arbeit, rechnerisch erzeugt mit `tools/audio/build_echo.py` (keine fremde
 
 Eigene Arbeit, rechnerisch erzeugt mit `tools/audio/build_foley.py` (keine fremden Aufnahmen oder Samples): `player_breath`, `cloth_1`–`3`, `land_1`–`2`, `gun_tail_open`, `gun_tail_roof`, `gun_tail_inside`, `shell_1`–`3`, `walker_hydraulic_1`–`2`, `walker_hum`, `bot_alert`, `bot_search`, `bot_calm`.
 
+Eigene Arbeit, rechnerisch erzeugt mit `tools/audio/build_walker_sfx.py` (keine fremden Aufnahmen oder Samples): `walker_step_gravel_1`–`3`, `walker_step_stone_1`–`3`, `walker_step_rail_1`–`3`, `walker_servo_loop`, `walker_lock`, `walker_strain`, `walker_seek`, `walker_frozen`. Der Raumhall (#40) wird im Spiel aus eigenen, rechnerisch erzeugten Impulsantworten gefaltet (`src/audio/space.ts`).
+
 Eigene Arbeit, rechnerisch erzeugt mit `tools/audio/build_combat.py` (keine fremden Aufnahmen oder Samples): `walker_shot_1`–`3`, `walker_charge`, `bullet_impact_1`–`3`, `bullet_ground_1`–`2`, `bullet_pass_1`–`2`.
 
 ## Musik und Menü-Töne
@@ -128,7 +130,7 @@ Noch keine. Eigene Stücke mit verwendeten Samples und deren Lizenz.
 
 ## Stimmen
 
-Noch keine. Je Figur: Modell oder Sprecher, Lizenz, Datum, Nachbearbeitung.
+Noch keine ausgeliefert. Pipeline: `tools/voice/build_voice.py` mit Chatterbox Multilingual (Resemble AI, MIT, `licenses/chatterbox.txt`, nur als Werkzeug, nicht ausgeliefert; erzeugte Dateien tragen das Perth-Wasserzeichen). Nachbearbeitung je Figur: Hochpass, Entzerrung, Kompressor, Lautheit −18 LUFS, für Funk zusätzlich Bandpass 320–3400 Hz. Je Figur werden hier nach der Freigabe Referenzstimme (Herkunft, Lizenz), Datum und Einstellungen eingetragen.
 
 ## Eigene Inhalte
 

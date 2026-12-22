@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lokale Pruefung vor jedem Push: Build, Tests, Geheimnis-Suche.
+"""Lokale Pruefung vor jedem Push: Build, Tests, Werkzeug-Tests, Geheimnis-Suche.
 
 Aufruf: python scripts/local_check.py
 Ergebnis steht zusaetzlich in logs/local_check-<zeit>-<pid>.log (nicht im Repo).
@@ -68,6 +68,8 @@ def main() -> int:
     results = {
         "Build": run("Build", [NPM, "run", "build"]),
         "Tests": run("Tests", [NPM, "test"]),
+        # Werkzeuge in Python (Stimmen-Pipeline #20), nur Standardbibliothek; der ffmpeg-Teil läuft, wenn ffmpeg da ist
+        "Werkzeug-Tests": run("Werkzeug-Tests", [sys.executable, "-B", "-m", "unittest", "discover", "-s", "tools/voice", "-p", "test_*.py"]),
         "Geheimnisse": secrets(),
     }
     log("\n== Ergebnis")

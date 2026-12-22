@@ -12,8 +12,9 @@ import {KEYS,migrate} from './store'
 import * as audio from './audio/engine'
 import * as ambience from './audio/ambience'
 import * as menuSound from './audio/menu'
-import {CAMERA} from './menu'
 import {normalize,BUSES} from './audio/mix'
+import {botState} from './audio/space'
+import * as voice from './audio/voice'
 import {HOLD,holdStep,idle,choiceKey,TALK,opening,gridChoices,speakTime,FOUND} from './live'
 const $=id=>document.getElementById(id)
 // Feste Texte der Seite: data-t (Inhalt), data-t-label (aria-label), data-t-hint (Platzhalter)
@@ -59,7 +60,7 @@ boot().catch(e=>console.warn('Menü-Szene nicht verfügbar:',e))
 let sound=false
 function wake(){
  if(sound)return
- sound=true;audio.start(opt.volumes);ambience.init();if(!active)menuSound.enter()
+ sound=true;audio.start(opt.volumes);ambience.init();voice.init();if(!active)menuSound.enter()
 }
 addEventListener('pointerdown',wake,true);addEventListener('keydown',wake,true)
 // Menü-Töne: Wählen (Fokus wandert), Bestätigen (Knopf), Zurück
@@ -186,7 +187,8 @@ $('exit').onclick=pause
 function radio(who,key){
  const line=t(key)
  $('speaker').textContent=t('radio.tag',{who:t('who.'+who).toUpperCase()});$('line').textContent=line;$('radio').hidden=false
- radEnd=performance.now()+Math.max(6200,line.length*72);audio.play('ui.radio',{bus:'voice'})
+ radEnd=performance.now()+Math.max(6200,line.length*72,voice.seconds(key)*1000+1500);audio.play('ui.radio',{bus:'voice'})
+ voice.say(key,{funk:true}) // gesprochene Zeile über Funk, falls erzeugt (#20)
 }
 async function start(code,v=null){
  if(busy||active)return
@@ -276,7 +278,7 @@ function offer(kind,tag,line,choices,note=''){
 }
 function endAsk(){if(!ask)return;ask=null;speakEnd=0;$('ask').hidden=true;$('hud').classList.remove('asking');view?.setTalking(false)}
 // Elena spricht die Zeile (Untertitel, Mundbewegung); Antworten bleiben stehen, bis man wählt oder weggeht
-function speak(tag,key,choices){const line=t(key);offer('talk',t(tag),line,choices);view?.setTalking(true);speakEnd=performance.now()+speakTime(line)*1000}
+function speak(tag,key,choices){const line=t(key);offer('talk',t(tag),line,choices);view?.setTalking(true);speakEnd=performance.now()+Math.max(speakTime(line),voice.seconds(key))*1000;voice.say(key,{at:{x:places.elena[0],y:1.6,z:places.elena[1]}})}
 const talk=node=>speak(TALK[node].tag,TALK[node].line,TALK[node].choices)
 function choose(i){
  const c=ask.choices[i];menuSound.ui('ok')
@@ -447,7 +449,7 @@ function animate(ms){
  if(!active||!s?.players[id]){
   // Hauptmenü: lebende Szene mit eigener Kamera
   if(view&&!active&&!document.hidden){
-   menu.step(dt);if(sound){ambience.update(dt,CAMERA.pos[0],CAMERA.pos[2]);ambience.quiet();menuSound.update(dt)}
+   menu.step(dt);if(sound){const e=view.ear();ambience.update(dt,e.x,e.z,e.y,e.yaw);ambience.quiet();menuSound.update(dt)}
    let sh=devShot||menu.shot(ms/1000,dt*2.5,calm())
    if(leaveAt&&!calm())sh=approach(sh,(ms-leaveAt)/LEAVE)
    view(menu.s,menu.id,0,0,ms/1000,false,0,false,sh)
@@ -461,7 +463,7 @@ function animate(ms){
   if(sceneLine!==n){
    sceneLine=n
    const who=n===1?'emma':'marcus'
-   $('subtitle').textContent=t('intro.tag',{who:t('who.'+who).toUpperCase(),line:t('intro.'+who)})
+   $('subtitle').textContent=t('intro.tag',{who:t('who.'+who).toUpperCase(),line:t('intro.'+who)});voice.say('intro.'+who,{funk:true})
   }
   view(s,id,0,0,ms/1000,false,intro)
   intro+=Math.min(.5,(ms-(lastIntro||ms))/1000);lastIntro=ms
@@ -470,7 +472,7 @@ function animate(ms){
  }
  if(!room&&!panel){for(let left=dt;left>0;left-=.025){const t=Math.min(left,.025);move(s,p,i,t);tick(s,t)}}
  if(ms-lastSave>2000){save();lastSave=ms}
- ambience.update(dt,p.x,p.z)
+ {const e=view.ear();ambience.update(dt,p.x,p.z,e.y,e.yaw,!!s.open)} // Ohr an der Kamera: Richtung und Raum für den 3D-Ton (#40)
  events(p)
  if(panel==='end'||(panel&&!room&&panel!=='map')||disconnected){ambience.quiet();lastPose=-1;if(!disconnected||panel==='end')return} // Pause, Ende, Verbindung weg: eigene Schleifen still
  const onGround=grounded(p)
@@ -483,7 +485,7 @@ function animate(ms){
  if(lastPose<0)lastPose=pose // Spielstand geladen oder Pause vorbei: die Haltung ist kein Wechsel
  if(pose!==lastPose||(walking&&!wasWalking&&onGround)){ambience.cloth(pose!==lastPose?1:.55);lastPose=pose}
  wasWalking=walking
- if(!disconnected)ambience.walkerHum(Math.hypot(p.x-s.bot.x,p.z-s.bot.z),s.bot.mode)
+ if(!disconnected)ambience.walker(view.walkerHead(),botState(s.bot,s.freeze),view.walkerMotion()) // Zustand und Gelenke hörbar (#15)
  if(walking&&onGround&&ms-lastStep>(p.duck?720:i.run?265:445)){ambience.playerStep(p.x,p.z,i.run,!!p.duck);lastStep=ms} // geduckt leise und langsam
  const [x,z]=places[target(s)],name=t('place.'+target(s)),dist=Math.hypot(p.x-x,p.z-z),bearing=Math.atan2(x-p.x,p.z-z)+yaw
  const degrees=Math.atan2(Math.sin(bearing),Math.cos(bearing))*180/Math.PI

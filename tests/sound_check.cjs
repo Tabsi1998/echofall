@@ -1,4 +1,4 @@
-// Verdrahtung der Klänge im echten Spiel (#15, #19, #26): Welche Klänge löst welche Handlung aus? Prüft die Auslösung, nicht den Höreindruck.
+// Verdrahtung der Klänge im echten Spiel (#15, #19, #26, #40): Welche Klänge löst welche Handlung aus? Prüft die Auslösung, nicht den Höreindruck.
 // node tests/sound_check.cjs     PW_PATH auf Playwright, ECHOFALL_URL auf den Testserver. Exit-Code 1 bei Fehler.
 const {chromium}=require(process.env.PW_PATH||'playwright')
 const env=require('./env.cjs')
@@ -11,17 +11,20 @@ const url=env('URL')||'http://127.0.0.1:32171'
  await p.goto(url+'/?dev=1&q=niedrig');await p.evaluate(()=>localStorage.clear())
  await p.locator('body.live').waitFor();await p.evaluate(()=>ECHODEV.holdFlash(0))
  await p.click('#solo');await p.locator('#skip').waitFor();await p.click('#skip');await p.locator('#hud').waitFor()
- await p.waitForFunction(()=>ECHODEV.ambience.dev.own().length===2);await p.waitForTimeout(1500)
+ await p.waitForFunction(()=>ECHODEV.ambience.dev.own().length===7);await p.waitForTimeout(1500)
  let bad=0
  const ok=(c,text)=>{console.log((c?'OK     ':'FEHLER ')+text);if(!c)bad++}
  const pull=async()=>{if(!await p.evaluate(()=>!!document.pointerLockElement)){await p.mouse.click(800,450);await p.waitForTimeout(120)}await p.mouse.click(800,450)} // Schuss: linke Maustaste bei gefangenem Zeiger
  const wait=ms=>p.waitForTimeout(ms),st=()=>p.evaluate(()=>ECHODEV.state())
  const heard=async()=>{const l=await p.evaluate(()=>{const l=ECHODEV.audio.dev.played();ECHODEV.audio.dev.forget();return l});return l}
  const has=(l,k)=>l.includes(k)
- const names=['player.cloth','player.land','gun.shell','gun.tail.open','gun.tail.roof','gun.tail.inside','walker.hydraulic','bot.alert','bot.search','bot.calm','player_breath','walker_hum']
+ const names=['player.cloth','player.land','gun.shell','gun.tail.open','gun.tail.roof','gun.tail.inside','walker.hydraulic','bot.alert','bot.search','bot.calm','player_breath','walker_hum',
+  'walker.step.gravel','walker.step.stone','walker.step.rail','walker_servo_loop','walker_lock','walker_strain','walker_seek','walker_frozen']
  const missing=await p.evaluate(n=>n.filter(k=>!ECHODEV.audio.dev.has(k)),names)
  ok(!missing.length,'Alle neuen Klänge geladen '+JSON.stringify(missing))
- ok(JSON.stringify(await p.evaluate(()=>ECHODEV.ambience.dev.own().sort()))==='["breath","hum"]','Schleifen für Atem und Summen laufen')
+ ok(JSON.stringify(await p.evaluate(()=>ECHODEV.ambience.dev.own().sort()))==='["breath","hum","servo","walker_frozen","walker_lock","walker_seek","walker_strain"]','Schleifen für Atem, Summen, Servo und Wächter-Zustände laufen')
+ // Raumklang (#40): Raum des Hörers für den Hall
+ for(const [x,z,r] of [[-6,14,'platform'],[5,14,'open'],[-10,-46,'depot'],[-12.5,-5,'maintenance']]){await p.evaluate(a=>ECHODEV.cam(a[0],a[1],0,0),[x,z]);await wait(250);ok(await p.evaluate(()=>ECHODEV.audio.dev.room)===r,'Hall im Raum '+r)}
  // Wächter weit weg und still
  await p.evaluate(()=>{ECHODEV.bot(12.6,-36,0);ECHODEV.cam(-6,20,0,0)});await wait(400);await heard()
  // Kleidung: Ducken, Aufstehen, Lehnen, Loslaufen
@@ -51,12 +54,19 @@ const url=env('URL')||'http://127.0.0.1:32171'
  // Wächter: Schritt mit Hydraulik, Zustandstöne
  await p.evaluate(()=>{ECHODEV.me({shield:1e9});ECHODEV.bot(5,-8,0,true);ECHODEV.cam(5,8,0,.05)});await wait(2500);l=await heard()
  ok(has(l,'walker.step')&&has(l,'walker.hydraulic'),'Schritt des Wächters mit Hydraulik')
+ ok(has(l,'walker.step.gravel')||has(l,'walker.step.rail'),'… und Untergrund im Gleisfeld (Schotter oder Schiene)')
+ ok(await p.evaluate(()=>ECHODEV.ambience.dev.bot)==='patrol','Zustand Streife')
  await p.evaluate(()=>{ECHODEV.bot(5,-2,0,true);ECHODEV.me({shield:0})});let n=0; // direkt vor ihm, 10 m
  while((await st()).bot!=='hunt'&&n++<40)await wait(100)
  await wait(300);l=await heard();ok(has(l,'bot.alert'),'Ziel erfasst: Signalhorn ('+(await st()).bot+')')
+ ok(await p.evaluate(()=>ECHODEV.ambience.dev.bot)==='sight','Zustand Sicht: Zielticken')
  await p.evaluate(()=>{ECHODEV.me({shield:1e9,hp:100})});n=0;while((await st()).bot!=='patrol'&&n++<300)await wait(100)
- await wait(300);l=await heard();ok(has(l,'bot.calm'),'Suche aufgegeben: Entwarnung ('+(await st()).bot+')')
+ await wait(100);ok(['search','patrol'].includes(await p.evaluate(()=>ECHODEV.ambience.dev.bot)),'Nach der Jagd: Suche oder Streife')
+ await wait(200);l=await heard();ok(has(l,'bot.calm'),'Suche aufgegeben: Entwarnung ('+(await st()).bot+')')
  await p.keyboard.press('KeyT');await wait(600);l=await heard();ok(has(l,'bot.search'),'Scan lockt ihn von der Streife: Suchton')
+ ok(await p.evaluate(()=>ECHODEV.ambience.dev.bot)==='search','Zustand Suche: Abtastton')
+ await p.evaluate(()=>ECHODEV.me({energy:100}));await p.keyboard.press('KeyG');await wait(300)
+ ok(await p.evaluate(()=>ECHODEV.ambience.dev.bot)==='frozen','Impuls: Zustand eingefroren, es knistert')
  // Nach verlorener Jagd sucht er hörbar (oben mitgelaufen): der Suchton kam schon vor der Entwarnung
  // Pause: Atem und Summen verstummen sofort
  await p.evaluate(()=>{ECHODEV.bot(12.6,-36,0);ECHODEV.cam(-6,24,0,0)});await wait(300)
