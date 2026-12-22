@@ -14,7 +14,9 @@ import * as ambience from './audio/ambience'
 import * as menuSound from './audio/menu'
 import {CAMERA} from './menu'
 import {normalize,BUSES} from './audio/mix'
-import {HOLD,holdStep,idle,choiceKey,TALK,opening,gridChoices,speakTime,FOUND} from './live'
+import {HOLD,holdStep,idle,choiceKey,TALK,opening,gridChoices,speakTime,FOUND,benchChoices,kitChoices} from './live'
+import {SCRAP} from './gear'
+import {ACHIEVEMENTS,unlock,load as loadAch,save as saveAch,progress,KINDS} from './progress'
 const $=id=>document.getElementById(id)
 // Feste Texte der Seite: data-t (Inhalt), data-t-label (aria-label), data-t-hint (Platzhalter)
 for(const e of document.querySelectorAll<HTMLElement>('[data-t]'))e.textContent=t(e.dataset.t)
@@ -96,7 +98,7 @@ function closePanel(){
 function show(k,tag,title,text,choices,back=null){
  keys.clear();dropHold();drag=false;document.exitPointerLock?.();if(!panel)opener=document.activeElement;panel=k;panelBack=back;
  ($('menu') as any).inert=($('hud') as any).inert=true; // nichts hinter dem Fenster ist erreichbar
- $('text').className='';$('modal').classList.toggle('wide',k==='settings'||k==='credits')
+ $('text').className='';$('modal').classList.toggle('wide',k==='settings'||k==='credits'||k==='ach')
  $('modal').hidden=false;$('tag').textContent=tag;$('title').textContent=title;$('text').textContent=text;$('choices').replaceChildren()
  for(const [caption,fn] of choices){
   const b=document.createElement('button');b.textContent=caption;b.onclick=()=>{closePanel();fn?.()};$('choices').append(b)
@@ -167,7 +169,7 @@ $('solo').onclick=()=>saved()?show('confirm',t('confirm.tag'),t('confirm.title')
 $('resume').onclick=()=>start('',saved())
 $('create').onclick=()=>start('+')
 function stopIntro(){
- intro=0;$('intro').hidden=true;$('hud').hidden=false
+ intro=0;introDone=true;$('intro').hidden=true;$('hud').hidden=false
  radio('marcus','line.marcus.find_elena')
 }
 $('skip').onclick=stopIntro
@@ -179,7 +181,7 @@ function exit(){
 function pause(){
  if(s.done)return finish()
  show('pause',room?t('pause.tag.coop'):t('pause.tag.solo'),t('chapter.01.title'),t('pause.help'),[
- [t('pause.resume')],[t('settings.title'),settings],[room?t('pause.leave'):t('pause.quit'),exit]])
+ [t('pause.resume')],[t('pause.ach'),achievements],[t('settings.title'),settings],[room?t('pause.leave'):t('pause.quit'),exit]])
 }
 $('exit').onclick=pause
 // who und key sind IDs: Sprecher aus who.*, Zeile aus line.* (dieselbe ID bekommt später die Tonaufnahme)
@@ -205,7 +207,7 @@ async function start(code,v=null){
   r.onLeave(()=>{if(room===r){exit();$('error').textContent=t('rooms.left')}})
  }
  s.players[id]??=spawn()
- previous={...s,hp:s.players[id].hp,hits:s.players[id].hits,reload:s.players[id].reload,botMode:s.bot.mode,boots:s.bot.boots||0};lastFire=s.fired||0
+ previous={...s,hp:s.players[id].hp,hits:s.players[id].hits,reload:s.players[id].reload,botMode:s.bot.mode,boots:s.bot.boots||0,cores:s.players[id].cores||0};introDone=!!v||!!code;lastFire=s.fired||0
  $('error').textContent='';await leaveMenu()
  if(code&&!room)return // Raum wurde während des Übergangs geschlossen, exit() hat schon aufgeräumt
  $('menu').hidden=true;$('hud').hidden=false;active=true
@@ -270,10 +272,12 @@ let ask=null,hold=idle(),holdV=0,holdLoop=null,speakEnd=0,foundEnd=0,endAt=0,tur
 function offer(kind,tag,line,choices,note=''){
  ask={kind,choices}
  $('askTag').textContent=tag;$('askLine').textContent=line;$('askNote').textContent=note
- $('askChoices').replaceChildren(...choices.map((c,i)=>{const li=document.createElement('li'),k=document.createElement('kbd');k.textContent=String(i+1);li.append(k,t(c.text));return li}))
+ $('askChoices').replaceChildren(...choices.map((c,i)=>{const li=document.createElement('li'),k=document.createElement('kbd');k.textContent=String(i+1);li.append(k,t(c.text,tvars(c.vars)));if(c.ok===false)li.className='off';return li}))
  $('askHint').textContent=choices.length?t('hud.ask',{n:choices.length}):''
  $('ask').hidden=false;$('hud').classList.add('asking')
 }
+// Platzhalter in Auswahlzeilen: Texte darin sind selbst Schlüssel
+const tvars=v=>v&&Object.fromEntries(Object.entries(v).map(([k,x])=>[k,typeof x==='string'?t(x):x]))
 function endAsk(){if(!ask)return;ask=null;speakEnd=0;$('ask').hidden=true;$('hud').classList.remove('asking');view?.setTalking(false)}
 // Elena spricht die Zeile (Untertitel, Mundbewegung); Antworten bleiben stehen, bis man wählt oder weggeht
 function speak(tag,key,choices){const line=t(key);offer('talk',t(tag),line,choices);view?.setTalking(true);speakEnd=performance.now()+speakTime(line)*1000}
@@ -281,22 +285,34 @@ const talk=node=>speak(TALK[node].tag,TALK[node].line,TALK[node].choices)
 function choose(i){
  const c=ask.choices[i];menuSound.ui('ok')
  if(c.next)return talk(c.next)
+ // Werkbank und Umbau bleiben offen; was nicht reicht, wird nicht geschickt
+ if(ask.kind==='bench'||ask.kind==='kit'){
+  if(!c.cmd){if(ask.kind==='bench')endAsk();return}
+  if(c.ok===false){radio('system','line.system.bench_short');return}
+  send(c.cmd);const kind=ask.kind;setTimeout(()=>{if(ask?.kind===kind)kind==='bench'?benchAsk():kitAsk()},250);return
+ }
  endAsk();if(c.cmd)send(c.cmd)
 }
+// Werkbank (#60, #61): bauen, verbessern, Kerne gegen Implantate
+function benchAsk(){const p=s.players[id];offer('bench',t('bench.tag'),t('bench.title'),benchChoices(p),t('bench.note',{scrap:p.scrap||0,tech:p.tech||0,cores:p.cores||0}))}
+// Umbau an der Waffe (#60): V halten hebt die Pistole an, Ziffern schalten die Steckplätze weiter, Welt läuft weiter
+let kitSig=''
+function kitAsk(){const p=s.players[id];kitSig=JSON.stringify([p.kit,p.parts,!!p.tinker]);offer('kit',t('kit.tag'),t('kit.title'),kitChoices(p),p.tinker?t('hud.tinker'):'')}
 // Schaltwarte nach dem Hochfahren: Wohin mit dem Strom?
 function gridAsk(){
  offer('grid',t('grid.tag',{n:s.spare?'02':'01'}),t('grid.title'),gridChoices(s),[room&&t('grid.team'),t('grid.sealed'),!s.spare&&t('grid.hint')].filter(Boolean).join(' '))
 }
 function dropHold(){hold=idle();holdV=0;holdLoop?.stop(.12);holdLoop=null;$('ring').hidden=true}
 // Fundstück: Einblendung am rechten Rand, nachlesen im Journal
-function foundCard(k){
+function foundCard(k,vars={}){
  const f=FOUND[k],c=$('found')
- $('foundTitle').textContent=t(f.title);$('foundText').textContent=t(f.text);$('foundMore').hidden=!f.journal
+ $('foundTitle').textContent=t(f.title);$('foundText').textContent=t(f.text,vars);$('foundMore').hidden=!f.journal
  c.hidden=true;void c.offsetWidth;c.hidden=false;foundEnd=performance.now()+7000 // neu einblenden, auch wenn noch eine Karte steht
 }
 function use(){
  const k=near(s,s.players[id])
  if(k==='elena'){turnUntil=performance.now()+900;return talk(opening(s))} // kurz zu Elena drehen, Maus übernimmt sofort
+ if(k==='bench')return benchAsk()
  if(k==='grid'&&!s.owner)return radio('elena','line.elena.cell_first')
  if(k==='tower'&&!s.grid)return radio('marcus','line.marcus.power_first')
  if(k==='gate'&&!s.met)return radio('marcus','line.marcus.ask_elena')
@@ -321,6 +337,33 @@ function journal(){
  show('journal',t('journal.tag',{found:Number(s.note)+Number(s.tape)}),t('journal.title'),notes.join('\n\n'),[[t('back')],[t('journal.map'),map]])
 }
 $('map').onclick=map;$('journal').onclick=journal
+// Erfolge (#64): unabhängig vom Spielstand gespeichert, Einblendung im Implantat-Stil, Übersicht mit Fortschritt je Gebiet
+let introDone=false,achAt=0,achEnd=0
+const achQueue=[],have=(()=>{try{return loadAch(localStorage)}catch{return {}}})()
+function achieve(p){
+ const fresh=unlock({s,p,intro:introDone},have)
+ if(!fresh.length)return
+ try{saveAch(localStorage,have)}catch{}
+ for(const k of fresh)achEnd?achQueue.push(k):achToast(k)
+}
+function achToast(k){
+ const a=ACHIEVEMENTS.find(a=>a.id===k),c=$('ach');if(!a)return
+ $('achIcon').textContent=a.icon;$('achTitle').textContent=t('ach.'+k+'.title');$('achText').textContent=t('ach.'+k+'.text')
+ c.hidden=true;void c.offsetWidth;c.hidden=false;achEnd=performance.now()+5200;audio.play('echo.ping',{bus:'sfx',gain:.7})
+}
+function achievements(){
+ show('ach',t('ach.tag'),t('ach.title'),'',[[t('back'),pause]],pause)
+ const box=$('text');box.className='ach';box.replaceChildren()
+ const p=s.players[id],r=progress({s,p,intro:introDone},have),line=(tag,txt)=>{const e=document.createElement(tag);e.textContent=txt;box.append(e);return e}
+ for(const [area,v] of Object.entries(r))line('p',t('progress.line',{area:t('area.'+area),total:v.total,...Object.fromEntries(KINDS.map(k=>[k,v[k]===undefined?t('progress.none'):v[k]+' %']))}))
+ line('h4',t('ach.count',{n:ACHIEVEMENTS.filter(a=>have[a.id]).length,total:ACHIEVEMENTS.length}))
+ const ul=document.createElement('ul');box.append(ul)
+ for(const a of ACHIEVEMENTS){
+  const got=!!have[a.id],secret=a.hidden&&!got,li=document.createElement('li'),i=document.createElement('i'),b=document.createElement('b'),sm=document.createElement('small')
+  li.className=got?'got':'';i.textContent=secret?'?':a.icon;b.textContent=secret?t('ach.hidden'):t('ach.'+a.id+'.title');sm.textContent=secret?t('ach.hidden.text'):t('ach.'+a.id+'.text')
+  li.append(i,b,sm);ul.append(li)
+ }
+}
 // Zurück: Zwischensequenz überspringen, Fenster schließen, im Menü eine Ebene hoch, im Spiel pausieren
 function back(){
  if(leaveAt)return // während des Übergangs ins Spiel ist das Menü gesperrt
@@ -354,6 +397,7 @@ onkeydown=e=>{
  if(e.code==='KeyH')send('aid')
  if(e.code==='KeyG')pulse()
  if(e.code==='KeyT')scan()
+ if(e.code==='KeyV'&&weapon==='gun'&&!ask)kitAsk()
  if(e.code==='KeyC'&&opt.duck!=='hold')duckOn=!duckOn
  if(!ask){
   if(e.code==='Digit1'){if(weapon==='echo')setMode(echoMode==='scan'?'pulse':'scan');else swapTo('echo')}
@@ -362,7 +406,7 @@ onkeydown=e=>{
  }
 }
 // Leertaste springt: im Spiel darf sie keinen Knopf auslösen, der noch den Fokus hat
-onkeyup=e=>{keys.delete(e.code);if(e.code==='Space'&&active&&!panel)e.preventDefault()}
+onkeyup=e=>{keys.delete(e.code);if(e.code==='KeyV'&&ask?.kind==='kit')endAsk();if(e.code==='Space'&&active&&!panel)e.preventDefault()}
 onblur=()=>{keys.clear();dropHold();drag=false;ads=false;save()}
 addEventListener('pagehide',save)
 // Erster Klick fängt die Maus, danach schießt die linke Taste; die rechte zielt (auch ohne gefangene Maus)
@@ -405,6 +449,8 @@ function events(p){
  if(s.open&&!previous.open){audio.play('world.gate');radio('marcus','line.marcus.tape_hint')}
  if(s.owner&&!previous.owner){audio.play('int.latch');radio('elena','line.elena.cell_taken')}
  for(const k of ['note','tape','bag','ammo'])if(s[k]&&!previous[k]){audio.play('int.pickup');foundCard(k)}
+ for(const k of Object.keys(SCRAP))if(s[k]&&!previous[k]&&near({...s,[k]:false},p)===k){audio.play('int.pickup');foundCard(k,{n:SCRAP[k]})}
+ if((p.cores||0)>(previous.cores||0)){audio.play('int.latch');foundCard('core');radio('marcus','line.marcus.core')}
  if(s.note&&!previous.note)radio('marcus','line.marcus.logbook')
  if(s.tape&&!previous.tape)radio('emma','line.emma.tape')
  if(s.spare&&!previous.spare){audio.play('int.latch');radio('elena','line.elena.spare')}
@@ -427,10 +473,10 @@ function events(p){
  for(const q of s.fire||[]){if(q.n<=lastFire)continue;lastFire=q.n;if(q.by===id&&s.time-q.t<.5&&['sensor','joint','cooler','plate'].includes(q.k))mark(q.k)}
  if(s.bot.mode==='down'&&previous.botMode!=='down')radio('marcus','line.marcus.bot_down')
  if((s.bot.boots||0)>previous.boots)radio('marcus','line.marcus.bot_back')
- previous={...s,hp:p.hp,hits:p.hits,reload:p.reload,botMode:s.bot.mode,boots:s.bot.boots||0}
+ previous={...s,hp:p.hp,hits:p.hits,reload:p.reload,botMode:s.bot.mode,boots:s.bot.boots||0,cores:p.cores||0}
 }
 // Treffer: roter Rand auf der Seite, von der geschossen wurde
-let hurtUntil=0,coverTold=false
+let hurtUntil=0,coverTold=false,coreTold=false
 function hurt(p){
  const rel=Math.atan2(s.bot.x-p.x,p.z-s.bot.z)+yaw
  $('hud').style.setProperty('--hx',(50-40*Math.sin(rel)).toFixed(0)+'%');hurtUntil=performance.now()+420
@@ -498,21 +544,25 @@ function animate(ms){
  else if(!holdV&&holdLoop){holdLoop.stop(.12);holdLoop=null}
  $('ring').hidden=!holdV;if(holdV)$('ringFill').style.strokeDashoffset=String(1-holdV)
  const gunOut=weapon==='gun'
- if(view.act)Object.assign(view.act,{focus:free?k:'',hold:ask?.kind==='grid'?'grid':holdV?hold.k:'',v:ask?.kind==='grid'?1:holdV,reach:holdV,calm:calm(),gun:gunOut,ads:ads&&gunOut&&!ask,mode:echoMode})
+ if(view.act)Object.assign(view.act,{focus:free?k:'',hold:ask?.kind==='grid'?'grid':holdV?hold.k:'',v:ask?.kind==='grid'?1:holdV,reach:holdV,calm:calm(),gun:gunOut,ads:ads&&gunOut&&!ask,mode:echoMode,tinker:gunOut&&(ask?.kind==='kit'||!!p.tinker)})
  // Gespräch: Sprechzeit, reine Sprechzeilen blenden aus, Weggehen beendet es
  if(ask){
   if(speakEnd&&performance.now()>speakEnd){view?.setTalking(false);speakEnd=0;if(!ask.choices.length)endAsk()}
-  if(ask&&k!==(ask.kind==='talk'?'elena':'grid'))endAsk()
+  if(ask?.kind==='kit'){if(weapon!=='gun'||!down('KeyV'))endAsk();else if(JSON.stringify([p.kit,p.parts,!!p.tinker])!==kitSig)kitAsk()}
+  else if(ask&&k!==({talk:'elena',grid:'grid',bench:'bench'}[ask.kind]))endAsk()
  }
  if(foundEnd&&performance.now()>foundEnd){$('found').hidden=true;foundEnd=0}
+ if(k==='core'&&a.endsWith('.locked')&&!coreTold){coreTold=true;radio('marcus','line.marcus.core_hint')}
+ if(ms-achAt>500){achAt=ms;achieve(p)}
+ if(achEnd&&performance.now()>achEnd){$('ach').hidden=true;achEnd=0;if(achQueue.length)achToast(achQueue.shift())}
  // Hinweis am Objekt: Name und Taste über dem Ziel, sonst an der üblichen Stelle
  const spot=free&&view.project?.(k),pr=$('prompt')
  pr.classList.toggle('at',!!spot);if(spot){pr.style.setProperty('--x',Math.min(88,Math.max(12,spot[0]*100))+'%');pr.style.setProperty('--y',Math.min(76,Math.max(18,spot[1]*100))+'%')}
- pr.textContent=ask?'':a?t(free&&k in HOLD?'hud.hold':'hud.use',{what:t(a)}):s.bot.mode==='down'?(Math.hypot(mx-p.x,mz-p.z)<30?t('hud.down',{s:Math.ceil(s.bot.down)}):''):s.freeze?t('hud.frozen',{s:Math.ceil(s.freeze)}):s.bot.blind>0?t('hud.blind',{s:Math.ceil(s.bot.blind)}):view.scan.shown>.5?t('hud.scan',{m:Math.round(Math.hypot(mx-p.x,mz-p.z)),s:Math.ceil(s.bot.scan||0)}):Math.hypot(mx-p.x,mz-p.z)<7?t('hud.pulse'):s.time<10&&ms>radEnd?t('hud.move'):''
+ pr.textContent=ask?'':a?t(free&&k in HOLD?'hud.hold':'hud.use',{what:t(a)}):s.bot.mode==='down'?(Math.hypot(mx-p.x,mz-p.z)<30?s.bot.cored?t('hud.cored'):t('hud.down',{s:Math.ceil(s.bot.down)}):''):s.freeze?t('hud.frozen',{s:Math.ceil(s.freeze)}):s.bot.blind>0?t('hud.blind',{s:Math.ceil(s.bot.blind)}):view.scan.shown>.5?t('hud.scan',{m:Math.round(Math.hypot(mx-p.x,mz-p.z)),s:Math.ceil(s.bot.scan||0)}):Math.hypot(mx-p.x,mz-p.z)<7?t('hud.pulse'):s.time<10&&ms>radEnd?t('hud.move'):''
  $('people').textContent=disconnected?t('net.connecting'):room?t('hud.people',{n:Object.keys(s.players).length}):t('hud.solo')
  $('hp').textContent=t('hud.hp',{n:p.hp});$('life').value=p.hp;$('power').textContent=t('hud.energy',{n:Math.floor(p.energy)});$('energy').value=p.energy
- $('items').textContent=(p.duck?t('hud.duck')+'     ·     ':'')+t('hud.items',{aid:p.aid,cells:s.grid?0:Number(!!s.owner)+Number(s.spare)})
- $('ammo').textContent=gunOut?p.reload>0?t('hud.reloading'):t('hud.ammo',{mag:p.mag??GUN.mag,rounds:p.rounds??GUN.rounds}):t('hud.echo',{mode:t('hud.mode.'+echoMode)});$('ammo').classList.toggle('low',gunOut&&!(p.mag>2))
+ $('items').textContent=(p.duck?t('hud.duck')+'     ·     ':'')+t('hud.items',{aid:p.aid,cells:s.grid?0:Number(!!s.owner)+Number(s.spare)})+(p.scrap||p.tech||p.cores?'     ·     '+t('hud.pack',{scrap:p.scrap||0,tech:p.tech||0,cores:p.cores||0}):'')
+ $('ammo').textContent=gunOut?p.tinker?t('hud.tinker'):p.reload>0?t('hud.reloading'):t('hud.ammo',{mag:p.mag??GUN.mag,rounds:p.rounds??GUN.rounds}):t('hud.echo',{mode:t('hud.mode.'+echoMode)});$('ammo').classList.toggle('low',gunOut&&!(p.mag>2))
  $('hud').classList.toggle('ads',gunOut&&ads);if(markEnd&&performance.now()>markEnd){$('hitmark').hidden=true;markEnd=0}
  $('hud').classList.toggle('hit',p.cool>1&&p.hp<100||ms<hurtUntil);$('hud').style.setProperty('--hurt',Math.max(0,(hurtUntil-ms)/420).toFixed(2))
  if(ms>radEnd)$('radio').hidden=true
@@ -536,6 +586,8 @@ if(new URLSearchParams(location.search).has('dev'))(window as any).ECHODEV={
  weapon:w=>swapTo(w),fire:()=>shoot(),ads:v=>{ads=!!v},give:o=>{Object.assign(s,o)},me:o=>{Object.assign(s.players[id],o)},
  lookAt(x,y,z){const p=s.players[id];yaw=Math.atan2(-(x-p.x),-(z-p.z));pitch=Math.atan2(y-(p.y+GUN.eye),Math.hypot(x-p.x,z-p.z));return [yaw,pitch]},
  botpos:()=>[s.bot.x,s.bot.z],
+ // Erfolge in Prüfbildern: Liste, Einblendung zeigen, Übersicht öffnen
+ ach:()=>({...have}),achShow:k=>achToast(k),achList:()=>achievements(),kit:()=>kitAsk(),
  face(x,z){const p=s.players[id];const w=Math.atan2(-(x-p.x),-(z-p.z));yaw+=Math.atan2(Math.sin(w-yaw),Math.cos(w-yaw))*.35;pitch+=(.18-pitch)*.3},
  // Prüfbilder von der Seite: Testfigur als Ziel, der eigene Spieler wird für den Wächter unsichtbar (nur Zuschauer)
  decoy(x,z,y=-.75){if(!s?.players?.[id])return;s.players[id].shield=1e9;s.players.decoy=Object.assign(s.players.decoy||{...spawn(),name:'Test'},{x,z,y});return true},

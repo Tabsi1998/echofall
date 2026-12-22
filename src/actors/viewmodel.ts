@@ -120,6 +120,22 @@ export function viewmodel(camera: THREE.Camera, src: GLTF) {
   k.build(mag, false)
  }
  gun.add(slide, mag)
+ // Aufsätze (#60): Schalldämpfer und Mündungsbremse vorn am Lauf, Rotpunkt auf dem Verschluss, langes Magazin unten am Griff
+ const parts: Record<string, THREE.Group> = {damper: new THREE.Group(), brake: new THREE.Group(), dot: new THREE.Group(), long: new THREE.Group()}
+ {
+  const k = new Kit()
+  k.cyl(steel, 0, .052, -.215, .0125, .11, 14, .0125, Math.PI / 2); k.cyl(poly, 0, .052, -.271, .006, .002, 10, .006, Math.PI / 2)
+  k.build(parts.damper, false)
+  k.box(steel, 0, .052, -.172, .02, .018, .03, .1); for (const s of [-1, 1]) k.box(poly, s * .0101, .056, -.172, .001, .006, .02, .1)
+  k.build(parts.brake, false)
+  k.box(poly, 0, .082, -.02, .018, .014, .03, .1); k.box(steel, 0, .094, -.031, .018, .012, .003, .1); k.box(dot, 0, .094, -.0325, .0018, .0018, .0005, .1)
+  k.build(parts.dot, false)
+  k.box(steel, 0, -.108, .036, .021, .04, .031, .1, 0, -.22); k.box(poly, 0, -.13, .041, .03, .008, .05, .1, 0, -.22)
+  k.build(parts.long, false)
+ }
+ gun.add(parts.damper, parts.brake); slide.add(parts.dot); mag.add(parts.long)
+ for (const k in parts) parts[k].visible = false
+ const slotOf: Record<string, string> = {damper: 'muzzle', brake: 'muzzle', dot: 'sight', long: 'mag'}
  const tip = new THREE.Object3D(); tip.position.set(0, .052, -.165); gun.add(tip)
  // Mündungsfeuer: Lichtfleck und Feuerzunge (nur emissiv), dazu ein kurzes Licht auf Hände und Umgebung
  const hot = new THREE.Color().setRGB(4.5, 2.6, 1)
@@ -134,7 +150,7 @@ export function viewmodel(camera: THREE.Camera, src: GLTF) {
  const aim = {at: new THREE.Vector3(.056, -.06, -.175), ads: new THREE.Vector3(0, -.0338, -.2), rot: new THREE.Euler(.02, .05, 0), hand: new THREE.Vector3(.008, -.022, .04), body: new THREE.Euler(.15, -.25, -.6)}
  const gunAt = new THREE.Vector3(), gunRot = new THREE.Euler(), slip = new THREE.Vector3(0, -1, .22).normalize()
  let swap = 0, adsV = 0, gk = 0, flashT = 0, slideT = 0, lagX = 0, lagY = 0
- let lastDraw = 0, kick = 0, bobT = 0, reachV = 0
+ let lastDraw = 0, kick = 0, bobT = 0, reachV = 0, tinkV = 0
  const head = b('Head')
  const draw = (energy: number, freeze: number, t: number, link = 0, mode = 'pulse', scan = 0) => {
   const g = canvas.getContext('2d')!
@@ -161,7 +177,7 @@ export function viewmodel(camera: THREE.Camera, src: GLTF) {
   get ads() {return adsV},
   // reach (0…1): gehaltene Aktion – Hand und Gerät strecken sich zum Objekt, das Display zeigt das Koppeln
   // g: Pistole in der Hand, Zielen, Nachladen (Anteil, der noch fehlt: 1 → 0), turn = Drehung der Kamera in rad/s (Waffe zieht nach)
-  update(dt: number, t: number, walking: boolean, running: boolean, energy: number, freeze: number, visible: boolean, aspect: number, reach = 0, g: {gun?: boolean, ads?: boolean, reload?: number, turn?: number[], away?: number, mode?: string, scan?: number} = {}) {
+  update(dt: number, t: number, walking: boolean, running: boolean, energy: number, freeze: number, visible: boolean, aspect: number, reach = 0, g: {gun?: boolean, ads?: boolean, reload?: number, turn?: number[], away?: number, mode?: string, scan?: number, tinker?: boolean, kit?: Record<string, string>, refit?: {slot: string, part: string, v: number} | null} = {}) {
    holder.visible = visible
    mixer.update(dt) // läuft auch verdeckt weiter, sonst zeigen die ersten Bilder nach dem Einblenden die Pose im Übergang
    // Wechsel Gerät <-> Pistole: die Hand taucht nach unten weg, unten wird getauscht
@@ -173,7 +189,10 @@ export function viewmodel(camera: THREE.Camera, src: GLTF) {
    if (!visible) return
    const rl = armed && g.reload! > 0 ? 1 - Math.min(1, g.reload!) : 0
    const tilt = rl ? Math.min(1, Math.min(rl, 1 - rl) * 7) : 0, tl = tilt * tilt * (3 - 2 * tilt)
-   adsV += ((g.ads && armed && !rl ? 1 : 0) - adsV) * Math.min(1, dt * 13)
+   adsV += ((g.ads && armed && !rl && !g.tinker ? 1 : 0) - adsV) * Math.min(1, dt * 13)
+   // Umbau: Waffe schräg vors Gesicht heben, die Steckplätze zeigen nach oben
+   tinkV += ((g.tinker && armed ? 1 : 0) - tinkV) * Math.min(1, dt * 8)
+   const tk = tinkV * tinkV * (3 - 2 * tinkV)
    const a = adsV * adsV * (3 - 2 * adsV)
    lagX += (Math.max(-.02, Math.min(.02, (g.turn?.[0] || 0) * .006)) - lagX) * Math.min(1, dt * 9)
    lagY += (Math.max(-.02, Math.min(.02, (g.turn?.[1] || 0) * .006)) - lagY) * Math.min(1, dt * 9)
@@ -200,6 +219,16 @@ export function viewmodel(camera: THREE.Camera, src: GLTF) {
    }
    if (armed) {
     gun.position.copy(gunAt); gun.rotation.set(aim.rot.x * hip, aim.rot.y * hip, aim.rot.z * hip); gun.scale.setScalar(SCALE)
+    if (tk) {gun.position.x -= tk * .045; gun.position.y += tk * .035; gun.position.z += tk * .035; gun.rotation.x += tk * .35; gun.rotation.y += tk * .9; gun.rotation.z -= tk * .55}
+    // Eingebaute Teile zeigen; das Teil im Umbau gleitet ab bzw. auf (v: 0 → 1)
+    for (const k in parts) {
+     const slot = slotOf[k], on = (g.kit?.[slot] || '') === k, r = g.refit && g.refit.slot === slot ? g.refit : null
+     const into = r ? r.part === k : false, v = r ? (into ? Math.min(1, r.v * 2 - 1) : Math.max(0, 1 - r.v * 2)) : 1
+     parts[k].visible = r ? (into ? v > 0 : on && v > 0) : on
+     const off = 1 - Math.max(0, v), dir = slot === 'muzzle' ? [0, 0, -.06] : slot === 'sight' ? [0, .04, 0] : [0, -.06, .02]
+     parts[k].position.set(dir[0] * off, dir[1] * off, dir[2] * off)
+    }
+    tip.position.z = parts.damper.visible ? -.272 : -.165
     slide.position.z = slideT * (2 - slideT) * .03
     // Nachladen: Magazin fällt heraus, das neue schiebt sich von unten hinein
     const out = rl < .1 ? 0 : rl < .26 ? (rl - .1) / .16 : rl < .56 ? 1 : rl < .7 ? 1 - (rl - .56) / .14 : 0

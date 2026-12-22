@@ -1,6 +1,7 @@
 // World coordinates in metres, +Y up, north -Z. Pure state shared with the LAN server.
 // Grundriss „Bahnsteig Grayford“: Bahnsteig im Westen (x -9…-3, y 0), Gleisfeld (x -3…14, y -0.75),
 // Bahndamm im Osten steigt auf y 0, Bahnhofsgebäude mit Wartungsraum, Lokschuppen „Depot 07“ im Norden.
+import {effect, recipe, IMPLANTS, IMPLANT, TINKER, SCRAP, PARTS, SLOTS} from './gear.ts'
 export const BED = -.75
 export const tracks = [0, 4.5, 9]
 // Blockierende Rechtecke [x, z, breite, tiefe]
@@ -27,7 +28,10 @@ export const props = [
 export const places = {
  elena: [-6.6, 4], gate: [-10, -40], cell: [-10, -47], spare: [12, -21],
  grid: [16.2, -27], tower: [19, 16],
- note: [6.6, 4], tape: [-12.5, -6.8], bag: [-8.2, 13], ammo: [-5.3, -43.3]
+ note: [6.6, 4], tape: [-12.5, -6.8], bag: [-8.2, 13], ammo: [-5.3, -43.3],
+ // Material (#60): Spind im Wartungsraum, Kiste im Depot, Werkzeugkasten im Stellwerk, Drohnenwrack am Nordende des Gleisfelds
+ locker: [-16.2, .9], crate: [-14.6, -50.6], toolbox: [21, -28.8], wreck: [6.4, -44],
+ bench: [-6.7, -44.8] // Werkbank im Depot: bauen, verbessern, Kerne gegen Implantate (in Grayford das Lager)
 }
 // Texte der Enden stehen in src/text (ending.<wahl>.title/.text)
 // Bodenhöhe: Bahnsteig/Westseite 0, Gleisfeld -0.75, Rampe am Südende, Damm im Osten.
@@ -42,9 +46,12 @@ export function height(x: number, z: number) {
 }
 // Wegpunkte des Wächters im Gleisfeld (alle mit Abstand R_BOT zu Wagen und Wänden erreichbar)
 export const route = [[1.8, 20], [1.8, -14], [5.6, -34], [12.6, -36], [12.6, -14], [5.8, -13], [5.8, 22]]
-export function spawn(i = 0) {return {x: -6 + (i % 2) * 1.3, z: 20 + Math.floor(i / 2), y: 0, yaw: 0, hp: 100, energy: 100, cool: 0, aid: 1, hits: 0, mag: GUN.mag, rounds: GUN.rounds, reload: 0, gun: 0, duck: false, lean: 0, climb: null}}
+export function spawn(i = 0) {return {x: -6 + (i % 2) * 1.3, z: 20 + Math.floor(i / 2), y: 0, yaw: 0, hp: 100, energy: 100, cool: 0, aid: 1, hits: 0, mag: GUN.mag, rounds: GUN.rounds, reload: 0, gun: 0, duck: false, lean: 0, climb: null, ...pack()}}
+// Was man bei sich trägt und beim Ausschalten behält: Material, Maschinenteile, Kerne, Teile (Stufe), Aufsätze, Implantate, laufender Umbau
+const pack = () => ({scrap: 0, tech: 0, cores: 0, parts: {}, kit: {}, implants: {}, tinker: null})
+const KEEP = ['scrap', 'tech', 'cores', 'parts', 'kit', 'implants']
 export function initial() {
- return {open: false, owner: '', met: false, spare: false, grid: '', done: false, players: {}, time: 0, freeze: 0, patrol: 0, note: false, tape: false, bag: false, ammo: false, seed: 90, fired: 0, fire: [],
+ return {open: false, owner: '', met: false, spare: false, grid: '', done: false, players: {}, time: 0, freeze: 0, patrol: 0, note: false, tape: false, bag: false, ammo: false, locker: false, crate: false, toolbox: false, wreck: false, seed: 90, fired: 0, fire: [],
   bot: {x: 1.8, z: -14, h: Math.PI, wp: 1, mode: 'patrol', seen: 0, tx: 0, tz: 0, speed: 0, ...arms(), ...shell()}}
 }
 // Waffe des Wächters: aim = Warnzeit läuft, burst = Schüsse übrig, warn/shot zählen hoch (die Darstellung erkennt daran Neues)
@@ -102,7 +109,7 @@ export function sees(s, p) {
  const b = s.bot, dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz), low = p.duck === true
  if (d > (low ? STANCE.sight : FIGHT.sight) || p.x < -9.2 || (p.z < -40 && p.x < -4.4) || p.shield > 0 || b.blind > 0 || b.mode === 'down') return false
  if (!clear(s, b.x, b.z, p.x, p.z, low)) return false
- if (d < (low ? STANCE.hear : (p.v || 0) > 5 ? STANCE.loud : FIGHT.hear)) return true // aus der Nähe hört er einen, egal wohin er schaut
+ if (d < (low ? STANCE.hear : (p.v || 0) > 5 ? STANCE.loud : FIGHT.hear) * (p.implants?.stride ? IMPLANT.hear : 1)) return true // aus der Nähe hört er einen, egal wohin er schaut
  return Math.abs(wrap(Math.atan2(dx, dz) - b.h)) < (b.mode === 'hunt' ? 1.3 : .7)
 }
 // Wächter-Radius: so weit bleiben Rumpf und Füße von Wänden und Wagen weg
@@ -204,7 +211,7 @@ export function tick(s, dt) {
  // Heruntergefahren: liegt still, bis der Neustart durch ist
  if (b.mode === 'down') {
   s.freeze = Math.max(0, s.freeze - dt); b.speed = 0; b.aim = b.burst = 0
-  if ((b.down -= dt) <= 0) {b.down = 0; b.hp = GUN.back; b.mode = 'search'; b.look = 8; b.tx = b.x; b.tz = b.z; b.boots++}
+  if (!b.cored && (b.down -= dt) <= 0) {b.down = 0; b.hp = GUN.back; b.mode = 'search'; b.look = 8; b.tx = b.x; b.tz = b.z; b.boots++}
   return damage(s, dt, false)
  }
  if (s.freeze > 0) {s.freeze = Math.max(0, s.freeze - dt); b.speed *= .9; b.aim = b.burst = 0; return damage(s, dt, false)}
@@ -276,7 +283,7 @@ function shoot(s, id: string, p) {
 function hurt(s, p, n: number) {
  p.hp -= n
  // Zurück am Start: Munition und Medipacks bleiben, wie sie waren
- if (p.hp <= 0) {const hits = p.hits + 1; Object.assign(p, spawn(), {hits, aid: p.aid, mag: p.mag, rounds: p.rounds, cool: 4, shield: FIGHT.shield}); s.bot.burst = s.bot.aim = 0}
+ if (p.hp <= 0) {const hits = p.hits + 1; const keep = Object.fromEntries(KEEP.map(k => [k, p[k]]).filter(([, v]) => v !== undefined)); Object.assign(p, spawn(), keep, {hits, aid: p.aid, mag: p.mag, rounds: p.rounds, cool: 4, shield: FIGHT.shield}); s.bot.burst = s.bot.aim = 0}
 }
 // Strecke gegen Kugel und Quader im Raum der Maschine: Abstand bis zum Eintritt, Infinity = verfehlt
 function hitBall(o: number[], d: number[], [x, y, z, r]: number[]) {
@@ -310,7 +317,14 @@ export function zoneHit(s, o: number[], d: number[]): [number, string] | null {
  }
  return best
 }
-const armed = (p) => {if (!Number.isFinite(p.mag)) Object.assign(p, {mag: GUN.mag, rounds: GUN.rounds, reload: 0, gun: 0}); return p}
+const armed = (p) => {
+ if (!Number.isFinite(p.mag)) Object.assign(p, {mag: GUN.mag, rounds: GUN.rounds, reload: 0, gun: 0})
+ if (!p.parts || typeof p.parts !== 'object') Object.assign(p, pack(), {scrap: p.scrap || 0, tech: p.tech || 0, cores: p.cores || 0}) // Spielstände von vor #60
+ return p
+}
+// Wirkung der eingebauten Aufsätze und Magazingröße
+export const kit = (p) => effect(p.kit, p.parts)
+export const magSize = (p) => kit(p).mag || GUN.mag
 // Schuss aus der Pistole: Blickrichtung des Spielers (yaw, pitch wie die Kamera), ads = über Kimme und Korn.
 // Trifft zuerst, was am nächsten liegt: Deckung (Draufsicht, wie beim Wächter), Boden oder eine Zone der Maschine.
 export function fire(s, id: string, aim) {
@@ -318,9 +332,10 @@ export function fire(s, id: string, aim) {
  if (!p || s.done || !Number.isFinite(aim?.yaw) || !Number.isFinite(aim?.pitch)) return false
  armed(p)
  if (!Array.isArray(s.fire)) {s.fire = []; s.fired = 0}
- if (p.reload > 0 || p.gun > 0 || p.mag <= 0) return false
+ if (p.reload > 0 || p.gun > 0 || p.mag <= 0 || p.tinker) return false // beim Umbau ist die Waffe nicht schussbereit
+ const fx = kit(p)
  p.mag--; p.gun = GUN.gap
- const wide = (GUN.spread + GUN.move * Math.min(8, p.v || 0)) * (aim.ads === true ? 1 : GUN.hip) * (p.duck === true ? .7 : 1) // geduckt ruhiger
+ const wide = (GUN.spread + GUN.move * Math.min(8, p.v || 0)) * (aim.ads === true ? fx.ads : GUN.hip * fx.hip) * (p.duck === true ? .7 : 1) // geduckt ruhiger
  const yaw = aim.yaw + gauss(s) * wide, pitch = Math.max(-1.5, Math.min(1.5, aim.pitch)) + gauss(s) * wide
  const c = Math.cos(pitch), d = [-Math.sin(yaw) * c, Math.sin(pitch), -Math.cos(yaw) * c]
  const [lx, lz] = leanOffset(s, p)
@@ -334,7 +349,7 @@ export function fire(s, id: string, aim) {
  s.fire.push({n: ++s.fired, t: s.time, by: id, x: o[0] + d[0] * far, y: o[1] + d[1] * far, z: o[2] + d[2] * far, k: kind})
  if (s.fire.length > 8) s.fire.shift()
  // Der Knall verrät den Standort: er kommt nachsehen, wenn er nicht schon jagt
- if (b.mode !== 'down' && b.mode !== 'hunt' && Math.hypot(p.x - b.x, p.z - b.z) < GUN.loud) {b.mode = 'search'; b.look = 10; b.tx = p.x; b.tz = p.z}
+ if (b.mode !== 'down' && b.mode !== 'hunt' && Math.hypot(p.x - b.x, p.z - b.z) < GUN.loud * fx.loud) {b.mode = 'search'; b.look = 10; b.tx = p.x; b.tz = p.z}
  return true
 }
 function strike(s, k: string) {
@@ -354,9 +369,10 @@ function damage(s, dt, active) {
   p.cool = Math.max(0, p.cool - dt)
   armed(p).gun = Math.max(0, p.gun - dt)
   p.scan = Math.max(0, (p.scan || 0) - dt)
-  if (p.reload > 0 && (p.reload -= dt) <= 0) {const n = Math.min(GUN.mag - p.mag, p.rounds); p.mag += n; p.rounds -= n; p.reload = 0}
+  if (p.tinker && (p.tinker.t -= dt) <= 0) refit(p)
+  if (p.reload > 0 && (p.reload -= dt) <= 0) {const n = Math.min(magSize(p) - p.mag, p.rounds); p.mag += n; p.rounds -= n; p.reload = 0}
   p.shield = Math.max(0, (p.shield || 0) - dt)
-  p.energy = Math.min(100, p.energy + dt * 6)
+  p.energy = Math.min(100, p.energy + dt * 6 * (p.implants?.cell ? IMPLANT.charge : 1))
   // Tempo des Spielers (geglättet) für die Streuung
   const v = Number.isFinite(p.px) ? Math.min(8, Math.hypot(p.x - p.px, p.z - p.pz) / Math.max(dt, 1e-3)) : 0
   p.v = (p.v || 0) + (v - (p.v || 0)) * Math.min(1, dt * 6); p.px = p.x; p.pz = p.z
@@ -430,41 +446,84 @@ export function visible(s, k) {
  if (k === 'spare') return !s.spare && !s.grid
  if (k === 'grid') return !s.grid
  if (k === 'tower') return !s.done
- if (k === 'elena') return true
+ if (k === 'elena' || k === 'bench') return true
  if (k === 'gate') return !s.open
  return !s[k]
 }
+// Kern ziehen (#61): von hinten an die Wartungsklappe. Große Maschinen (der Wächter) erst einfrieren oder ausschalten.
+// back: so weit (rad) muss man von seiner Blickrichtung weg stehen, reach: Abstand zur Mitte der Maschine.
+export const CORE = {reach: 3.3, back: 2.1, tech: 2, large: true}
+export function behind(s, p) {
+ const b = s.bot, dx = p.x - b.x, dz = p.z - b.z
+ return !b.cored && Math.hypot(dx, dz) < CORE.reach && Math.abs(wrap(Math.atan2(dx, dz) - b.h)) > CORE.back
+}
+// Klappe offen? Kleine Maschinen jederzeit von hinten, große nur erstarrt oder heruntergefahren
+export const coreFree = (s) => !CORE.large || s.freeze > 0 || s.bot.mode === 'down'
 export function near(s, p) {
  if (s.done) return ''
+ // Offene Klappe gewinnt; eine gesperrte verdeckt keine Orte in der Nähe (Fundstücke, Werkbank)
+ const back = behind(s, p)
+ if (back && coreFree(s)) return 'core'
  for (const [k, [x, z]] of Object.entries(places) as any) {
-  if ((k === 'cell' || k === 'ammo') && (!s.open || p.z >= -40.2 || p.x > -4.9)) continue // nur von innen, nicht durch die Depotwand
+  if ((k === 'cell' || k === 'ammo' || k === 'bench' || k === 'crate') && (!s.open || p.z >= -40.2 || p.x > -4.9)) continue // nur von innen, nicht durch die Depotwand
   if (visible(s, k) && Math.hypot(p.x - x, p.z - z) < (k === 'tower' ? 3 : 2.4)) return k
  }
- return ''
+ return back ? 'core' : ''
 }
 export function action(s, p) {
  const k = near(s, p)
  if (!k) return ''
- const locked = k === 'gate' && !s.met || k === 'grid' && !s.owner || k === 'tower' && !s.grid
+ const locked = k === 'core' && !coreFree(s) || k === 'gate' && !s.met || k === 'grid' && !s.owner || k === 'tower' && !s.grid
  return 'action.' + k + (locked ? '.locked' : '')
 }
 export function interact(s, id, cmd) {
  const p = s.players[id]
  if (!p || s.done) return false
- if (cmd === 'reload') {if (armed(p).reload > 0 || p.mag >= GUN.mag || p.rounds <= 0) return false; p.reload = GUN.reload; return true}
+ if (cmd === 'reload') {if (armed(p).reload > 0 || p.tinker || p.mag >= magSize(p) || p.rounds <= 0) return false; p.reload = GUN.reload; return true}
  if (cmd === 'pulse' && s.bot.mode !== 'down' && p.energy >= ECHO.pulse && !s.freeze && Math.hypot(p.x - s.bot.x, p.z - s.bot.z) < ECHO.reach) {s.freeze = ECHO.freeze; p.energy -= ECHO.pulse; s.bot.mode = 'search'; s.bot.look = 8; s.bot.tx = p.x; s.bot.tz = p.z; return true}
  if (cmd === 'scan') {
   if (!(p.energy >= ECHO.scan) || p.scan > 0) return false
   const b = s.bot, d = Math.hypot(p.x - b.x, p.z - b.z)
   p.energy -= ECHO.scan; p.scan = ECHO.gap
   s.scans = (s.scans || 0) + 1; s.scanAt = [p.x, p.z, d < ECHO.range ? 1 : 0, s.time] // Welle für alle sichtbar; 1 = etwas gefunden; Zeitpunkt, damit Nachzügler keine alte Welle hören
-  if (d < ECHO.range) b.scan = ECHO.show
+  if (d < ECHO.range) b.scan = ECHO.show * (p.implants?.lens ? IMPLANT.show : 1)
   // Er bemerkt das Signal: auf Streife oder Suche geht er zum Sender. In der Jagd, erstarrt oder still ändert es nichts.
   if (d < ECHO.notice && !s.freeze && !b.hold && (b.mode === 'patrol' || b.mode === 'search')) {b.look = Math.max(b.mode === 'search' ? b.look || 0 : 0, ECHO.look); b.mode = 'search'; b.tx = p.x; b.tz = p.z}
   return true
  }
  if (cmd === 'aid' && p.aid > 0 && p.hp < 100) {p.hp = Math.min(100, p.hp + 60); p.aid--; return true}
+ if (typeof cmd !== 'string') return false
+ armed(p)
+ // Live-Umbau (#60): überall, auch unter Beschuss; der Wechsel dauert TINKER.swap, die Welt läuft weiter
+ if (cmd.startsWith('kit:')) {
+  const [, slot, part = ''] = cmd.split(':')
+  if (!(SLOTS as readonly string[]).includes(slot) || p.reload > 0 || p.tinker || (p.kit[slot] || '') === part) return false
+  if (part && (PARTS[part]?.slot !== slot || !(p.parts[part] > 0))) return false
+  p.tinker = {slot, part, t: TINKER.swap}
+  return true
+ }
+ if (cmd === 'unchip') return unchip(s, p)
  const k = near(s, p)
+ if (k === 'core' && cmd === 'core') {
+  if (!coreFree(s)) return false
+  const b = s.bot
+  Object.assign(b, {mode: 'down', cored: true, down: 0, hp: 0, speed: 0, aim: 0, burst: 0, blind: 0, slow: 0, stagger: 0})
+  s.freeze = 0; p.cores++; p.tech += CORE.tech
+  return true
+ }
+ if (k === 'bench' && cmd.startsWith('craft:')) {
+  const part = cmd.slice(6), have = p.parts[part] || 0, r = recipe(part, have)
+  if (!r || p.scrap < r.scrap || p.tech < r.tech) return false
+  p.scrap -= r.scrap; p.tech -= r.tech; p.parts = {...p.parts, [part]: have + 1}
+  return true
+ }
+ if (k === 'bench' && cmd.startsWith('implant:')) {
+  const m = cmd.slice(8), c = IMPLANTS[m]
+  if (!c || p.implants[m] || p.cores < c.cores) return false
+  p.cores -= c.cores; p.implants = {...p.implants, [m]: true}
+  return true
+ }
+ if (cmd === k && k in SCRAP && !s[k]) {s[k] = true; p.scrap += SCRAP[k]; if (k === 'wreck') p.tech++; return true}
  if (k === 'elena' && cmd === 'accept' && !s.met) s.met = true
  else if (k === 'gate' && cmd === k && s.met) s.open = true
  else if (k === 'cell' && cmd === k) s.owner = id
@@ -472,5 +531,22 @@ export function interact(s, id, cmd) {
  else if (k === 'tower' && cmd === k && s.grid) s.done = true
  else if (cmd === k && ['spare', 'note', 'tape', 'bag', 'ammo'].includes(k)) {s[k] = true; if (k === 'bag') p.aid++; if (k === 'ammo') armed(p).rounds += GUN.box}
  else return false
+ return true
+}
+
+// Umbau fertig: Teil sitzt. Schrumpft das Magazin, gehen überzählige Patronen in die Reserve.
+function refit(p) {
+ const {slot, part} = p.tinker
+ p.kit = {...p.kit, [slot]: part}; p.tinker = null
+ const size = magSize(p)
+ if (p.mag > size) {p.rounds += p.mag - size; p.mag = size}
+}
+// Gechippte Menschen (#61): ECHO schaltet den Chip ab statt zu töten. s.humans = [{x, z, chip}], in Grayford noch leer.
+export const CHIP = {reach: 7, cost: 25}
+function unchip(s, p) {
+ if (!(p.energy >= CHIP.cost)) return false
+ const h = (s.humans || []).find(h => h.chip && Math.hypot(h.x - p.x, h.z - p.z) < CHIP.reach && clear(s, p.x, p.z, h.x, h.z))
+ if (!h) return false
+ h.chip = false; h.calm = true; p.energy -= CHIP.cost; s.freed = (s.freed || 0) + 1
  return true
 }

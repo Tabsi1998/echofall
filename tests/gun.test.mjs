@@ -135,7 +135,7 @@ test('Munitionsschachtel im Depot: nur von innen, einmal',()=>{
  p.x=-7.2
  assert.equal(near(s,p),'ammo')
  assert.equal(interact(s,'a','ammo'),true);assert.equal(p.rounds,GUN.rounds+GUN.box)
- assert.equal(near(s,p),'')
+ assert.equal(near(s,p),'bench','danach bleibt die Werkbank (#60)')
 })
 
 test('Alte Spielstaende ohne Waffe bekommen sie nachgereicht',()=>{

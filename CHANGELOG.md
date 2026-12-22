@@ -9,6 +9,16 @@
 - Weiße Welt bei langsamer Leitung: Das Spiel wartet jetzt, bis alle Texturen geladen sind, und zeigt den Fortschritt.
 
 ### Neu
+- Waffe live umbauen (#60): Mit der Pistole in der Hand V halten – sie hebt sich schräg vors Gesicht, im HUD stehen die drei Steckplätze (Mündung, Visier, Magazin), die Ziffer schaltet zum nächsten gebauten Teil weiter. Der Umbau dauert 1,1 s, das Teil gleitet sichtbar ab bzw. auf, die Welt läuft weiter, geschossen werden kann solange nicht. Schalldämpfer (Wächter hört den Schuss nur auf 40 bzw. 25 % der Weite), Mündungsbremse (ruhiger aus der Hüfte), Rotpunkt (genauer beim Zielen), langes Magazin (12 bzw. 15 Schuss).
+- Werkbank im Depot (#60): F öffnet die Auswahl im HUD. Teile bauen und auf Stufe 2 verbessern aus Material und Maschinenteilen; was nicht reicht, ist ausgegraut.
+- Material an vier von Hand gesetzten Fundorten: Spind im Wartungsraum, Ersatzteilkiste im Depot, Werkzeugkasten im Stellwerk, Drohnenwrack am Nordende des Gleisfelds (gibt auch ein Maschinenteil).
+- Kern ziehen (#61): Von hinten an der Wartungsklappe F halten (1,8 s). Der Wächter ist eine große Maschine – erst mit dem Impuls einfrieren oder ausschießen. Ohne Kern bleibt er dauerhaft aus (kein Neustart), dafür gibt es einen Maschinenkern und zwei Maschinenteile. Marcus erklärt die Klappe beim ersten Mal. Eine gesperrte Klappe verdeckt keine Fundstücke oder die Werkbank in der Nähe; der Erfolg „Kern“ gilt im Koop nur für den, der zieht. Noch offen: große Maschinen erklettern.
+- Implantate gegen Kerne an der Werkbank: Leiser Schritt (er hört einen nur auf die halbe Weite), Schnellladung (Akku 1,5-fach), Scan-Linse (Scan zeigt die Maschine 1,5-mal so lange).
+- Gechippte Menschen: Regel `unchip` ist da (ECHO schaltet den Chip ab, 25 Energie, Sichtlinie), in Grayford steht noch keiner.
+- Material, Teile, Kerne, Aufsätze und Implantate bleiben beim Ausschalten erhalten; im Koop rechnet der Server alles mit.
+- Erfolge (#64): eigenes System mit zehn Erfolgen für Intro und Grayford (zwei davon verborgen), je mit Steam-Namen und Symbol. Einblendung oben im Implantat-Stil (Sechseck, Abtastlinie, Ton). Gespeichert unabhängig vom Spielstand (`echofall.erfolge`), bleiben bei „Neue Geschichte“ erhalten.
+- Übersicht „Erfolge“ im Pausenmenü: Fortschritt je Gebiet in Prozent (Haupt, Neben, Sammelstücke, Herausforderungen) und alle Erfolge.
+- Logiktests in `tests/gear.test.mjs` und `tests/progress.test.mjs`.
 - Tastenbelegung: Lehnen auf Q (links) und E (rechts). Benutzen, Halten und die erste Antwort liegen jetzt auf F, der Impuls auf G. Geschossen wird nur noch mit der linken Maustaste.
 - Spieler-Geräusche (#26): Nach dem Rennen hört man den eigenen Atem, er beruhigt sich in einigen Sekunden. Kleidung raschelt beim Ducken, Aufstehen, Lehnen und Loslaufen. Landen hat einen eigenen Aufsetzer, lauter nach tieferem Fall.
 - Waffenklang (#19): Der Schuss hat einen Nachhall je Umgebung – im Freien kommt der Widerhall spät von den Bergen, unter dem Bahnsteigdach flattert er kurz und hart, im Depot ist er dicht und dumpf. Die Hülse fällt hörbar auf Pflaster, Holz oder (leiser) Schotter.

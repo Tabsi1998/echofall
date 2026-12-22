@@ -80,3 +80,15 @@ u{text-decoration:none}main p{white-space:pre-line}
 @keyframes mark{from{opacity:1;transform:translate(-50%,-50%) rotate(45deg) scale(1.5)}to{opacity:0;transform:translate(-50%,-50%) rotate(45deg) scale(1)}}
 #ammo{display:block;font-size:15px;color:var(--gold);margin-bottom:5px}#ammo.low{color:#ff7a5a}
 center{transition:opacity .12s}#hud.ads center{opacity:0!important}
+/* Erfolge (#64): Einblendung im Implantat-Stil (Sechseck, Abtastlinie), Übersicht im Fenster */
+#ach{position:absolute;left:50%;top:13vh;transform:translateX(-50%);display:flex;gap:14px;align-items:center;min-width:min(380px,80vw);padding:10px 18px 10px 12px;background:linear-gradient(90deg,#03141add,#07121bb8);border:1px solid #7de3db55;border-left:3px solid var(--ice);box-shadow:0 0 24px #7de3db1f;overflow:hidden;animation:achin .5s cubic-bezier(.2,.8,.2,1) both}
+#ach::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,#7de3db26 50%,transparent 55%);background-size:100% 200%;animation:achscan 1.6s linear 2;pointer-events:none}
+#achIcon,.ach li i{flex:none;display:grid;place-items:center;width:46px;height:52px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:var(--ice);color:#03141a;font:bold 22px monospace;font-style:normal}
+#ach label{color:var(--ice);letter-spacing:.18em}#achTitle{display:block;font:22px Anton;margin:2px 0}#achText{opacity:.85}
+@keyframes achin{from{opacity:0;transform:translate(-50%,-14px);filter:blur(3px)}}@keyframes achscan{from{background-position:0 100%}to{background-position:0 -100%}}
+#text.ach{white-space:normal}.ach ul{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.ach li{display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-items:center;padding:8px;border:1px solid #ffffff1a;opacity:.5}
+.ach li.got{opacity:1;border-color:#7de3db55}.ach li i{grid-row:span 2;width:38px;height:44px;font-size:18px;background:#2a3534;color:#9fb}.ach li.got i{background:var(--ice);color:#03141a}
+.ach li b{font-size:18px}.ach li small{opacity:.8}.ach p{margin:4px 0}
+#askChoices li.off{opacity:.45}
+
