@@ -63,6 +63,8 @@ Noch nicht gemessen: Der Linux-Prüfplatz hat weder Build-Werkzeuge noch eine ec
 und hier eintragen. Erwartung: Der Wagen bringt ein neues Material mehr (Polster, Verkleidung, Splitter = 3 Draw Calls) und rund
 2 000 zusätzliche Dreiecke im Baukasten; Elena kostet je Bild zusätzlich die Beinknochen beim Ducken (nur wenn sie geduckt ist).
 
+Offen für Fabians PC (Abnahme von #21–#23 erst danach): Vergleichsbilder `tracks`/`platform` vorher/nachher, diese Tabelle, Video `tests/elena_check.cjs` mit Ton, eine Stimme über `tools/audio/build_voice.py`. Der Wagen ist im Code gebaut (`openCoach()`), nicht in Blender – Abweichung vom Issue, braucht Fabians Ja.
+
 | Ansicht | vorher (FPS) | nachher (FPS) |
 |---|---|---|
 | tracks | – | – |

@@ -529,7 +529,7 @@ function animate(ms){
  if(panel==='map')draw($('text').firstChild,s,id,yaw,true)
  $('hud').classList.toggle('calm',p.hp>=100&&p.energy>=99&&!s.freeze&&!a&&!ask&&!gunOut&&!p.duck)
  // Zu Beginn des Gesprächs wendet sich der Blick weich zum Gesicht, danach ist Umsehen frei
- if(talkSound){const e=herAt();talkSound.place([e.x,e.y,e.z]);talkSound.gain(1-e.quiet*.6)}
+ if(talkSound){const e=herAt();talkSound.place([e.x,e.y,e.z]);talkSound.gain(1-e.quiet*.6);if(ask?.kind==='talk'&&e.quiet>.5&&!$('askNote').textContent)$('askNote').textContent=t('talk.quiet')} // duckt sie sich mitten in der Zeile, kommt der Hinweis nach
  audio.listen(p.x,(p.y||0)+1.6,p.z,-Math.sin(yaw),-Math.cos(yaw)) // Hörer = Kamera, für räumliche Stimmen
  if(ask?.kind==='talk'&&performance.now()<turnUntil){const he=herAt(),ey=he.y-(p.y||0)-1.64,dx=he.x-p.x,dz=he.z-p.z,d=Math.hypot(dx,dz),wy=Math.atan2(-dx,-dz),wp=Math.atan2(ey,d)
   yaw+=Math.atan2(Math.sin(wy-yaw),Math.cos(wy-yaw))*.08;pitch+=(wp-pitch)*.08}

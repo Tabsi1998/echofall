@@ -38,13 +38,16 @@ export function human(src: GLTF, opts: {idle: string[], talk?: string[], walk?: 
  const eyes = [bone('LEye'), bone('REye')].filter(Boolean)
  const lids = [bone('LEyeBlinkTop'), bone('REyeBlinkTop')].filter(Boolean)
  const mixer = new THREE.AnimationMixer(model)
- const clip = (name: string) => {
-  const c = src.animations.find(a => a.name === name)
+ const clip = (c0: string | THREE.AnimationClip) => {
+  const own = typeof c0 === 'string'
+  const c = own ? src.animations.find(a => a.name === c0) : c0
   if (!c) return null
-  // Root-Motion entfernen: Becken bleibt über dem Ursprung
   const copy = c.clone()
-  copy.tracks = copy.tracks.filter(t => !(/Pelvis\.position|Bip01\.position/.test(t.name)))
-  return mixer.clipAction(copy)
+  // Eigene Clips: nur Root-Motion entfernen (Becken bleibt über dem Ursprung).
+  // Fremder Körper: nur Drehungen übernehmen, seine Positionen/Skalen würden Elenas Proportionen verschieben.
+  copy.tracks = own ? copy.tracks.filter(t => !(/Pelvis\.position|Bip01\.position/.test(t.name)))
+   : copy.tracks.filter(t => t.name.endsWith('.quaternion'))
+  return mixer.clipAction(copy, model)
  }
  const idle = opts.idle.map(clip).filter(Boolean) as THREE.AnimationAction[]
  const talk = (opts.talk || []).map(clip).filter(Boolean) as THREE.AnimationAction[]
