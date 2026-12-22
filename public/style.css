@@ -44,7 +44,9 @@ body.leaving main{opacity:0;pointer-events:none;transition:opacity .3s}
 .doc{white-space:normal!important;font-size:14px}.doc h4{margin:22px 0 8px}.doc p{margin:8px 0;font-size:14px}.doc ul{margin:8px 0;padding-left:18px}
 .doc table{width:100%;border-collapse:collapse;font-size:13px}.doc th,.doc td{padding:5px 10px 5px 0;text-align:left;vertical-align:top;border-bottom:1px solid #ffffff14}.doc th{font:bold 11px monospace;letter-spacing:1px;color:#8fa3ab}
 .doc a{color:var(--ice);text-decoration:underline}
-body.bigsubs #radio{font-size:19px;width:min(620px,72vw)}body.bigsubs #intro p{font-size:clamp(20px,2.6vw,30px)}body.bigsubs #askLine{font-size:20px}
+body[data-subs=big] #radio{font-size:19px;width:min(620px,72vw)}body[data-subs=big] #intro p{font-size:clamp(20px,2.6vw,30px)}body[data-subs=big] #askLine{font-size:20px}body[data-subs=huge] #radio{font-size:24px;width:min(780px,86vw)}body[data-subs=huge] #intro p{font-size:clamp(24px,3.2vw,38px)}body[data-subs=huge] #askLine{font-size:25px}
+/* Untertitel-Hintergrund (#44): aus = nur Schatten, halb = Vorgabe, voll = deckend */body[data-subbg=none] #radio,body[data-subbg=none] #ask{background:none;text-shadow:0 0 4px #000,0 2px 6px #000}body[data-subbg=none] #intro{background:none}body[data-subbg=solid] #radio,body[data-subbg=solid] #ask{background:#02080c}body[data-subbg=solid] #intro p{background:#02080cf2;padding:6px 14px}
+/* Geräusche mit Richtung (#44): Marken auf einem Ring um das Fadenkreuz */#cues{position:absolute;inset:0;pointer-events:none}#cues div{position:absolute;transform:translate(-50%,-50%);font:bold 13px monospace;letter-spacing:1px;color:#f5f4ed;background:#07121bcc;border:1px solid #ffffff33;padding:4px 9px;white-space:nowrap;transition:left .25s,top .25s,opacity .4s}
 /* Reduzierte Bewegung: per Einstellung (body.calm) oder vom System */
 body.calm *,body.calm *::before,body.calm *::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}

@@ -21,8 +21,9 @@ import {places, visible, height, GUN, STANCE, leanOffset} from './sim'
 
 let lib: Record<string, GLTF> = {}
 export async function load(report: (n: number, total: number) => void) {lib = await loadAll(report)}
-// fight: Kampf für den Ton, kind = charge | shot | pass | cover | ground | hit (Wächter), gun (Schuss eines Mitspielers), plate | weak (Treffer am Wächter), down | boot, d = Abstand zur Kamera in m
-export const events = {step: [] as ((d: number) => void)[], flash: [] as ((strength: number) => void)[], fight: [] as ((kind: string, d: number) => void)[]}
+// fight: Kampf für den Ton, kind = charge | shot | pass | cover | ground | hit (Wächter), gun (Schuss eines Mitspielers), plate | weak (Treffer am Wächter), down | boot,
+// alert | search | calm | call | radio (Signale und Funk der Maschine, #43), d = Abstand zur Kamera in m, a = Richtung zur Blickrichtung (rad, 0 vorn, + rechts)
+export const events = {step: [] as ((d: number, a: number) => void)[], flash: [] as ((strength: number) => void)[], fight: [] as ((kind: string, d: number, a: number) => void)[]}
 // Feste Kameraeinstellung (Hauptmenü): Standort, Blickziel, Brennweite
 // figure: Jonas im Bild, [x, z, Drehung]
 export type Shot = {pos: [number, number, number], look: [number, number, number], fov?: number, figure?: [number, number, number]}
@@ -75,10 +76,18 @@ export function scene() {
  const botModel = (profileKey === 'niedrig' ? lib.walker_low : lib.walker) || lib.walker || lib.walker_low
  if (!botModel) throw new Error('Wächter-Modell fehlt (assets/actors/walker.glb)')
  const bot = walker(scene, profile.lampShadows > 0, botModel)
- bot.onStep.push(p => {const d = camera.position.distanceTo(p); events.step.forEach(f => f(d)); stepShake = Math.max(stepShake, Math.max(0, 1 - d / 22))})
+ bot.onStep.push(p => {const d = camera.position.distanceTo(p), a = bearing(p); events.step.forEach(f => f(d, a)); stepShake = Math.max(stepShake, Math.max(0, 1 - d / 22))})
  const scan = scanView(scene)
- const fire = gunfire(scene, (kind, at) => events.fight.forEach(f => f(kind, camera.position.distanceTo(at))))
- let lastShot = 0, lastWarn = 0, lastHp = 100, joltX = 0, joltY = 0, lastFired = 0, lastBoots = 0, wasDown = false, lastMode = '', lastTime = 0, smokeIn = 0, lastYaw = 0, lastPitch = 0
+ const look = new THREE.Vector3()
+ // Richtung einer Quelle zur Blickrichtung in der Ebene: 0 vorn, +π/2 rechts, ±π hinten
+ const bearing = (p: THREE.Vector3) => {
+  camera.getWorldDirection(look)
+  const vx = p.x - camera.position.x, vz = p.z - camera.position.z
+  return Math.atan2(vx * -look.z + vz * look.x, vx * look.x + vz * look.z)
+ }
+ const say = (kind: string, p: THREE.Vector3) => {const d = camera.position.distanceTo(p), a = bearing(p); events.fight.forEach(f => f(kind, d, a))}
+ const fire = gunfire(scene, (kind, at) => say(kind, at))
+ let lastShot = 0, lastWarn = 0, lastHp = 100, joltX = 0, joltY = 0, lastFired = 0, lastBoots = 0, wasDown = false, lastMode = '', lastTime = 0, callIn = 0, chatIn = 0, smokeIn = 0, lastYaw = 0, lastPitch = 0
  const muzzle = new THREE.Vector3()
  // Haltung (#16): Augenhöhe, seitlicher Versatz und Neigung beim Lehnen, Einfedern beim Landen
  let eyeH = STANCE.eye, leanX = 0, leanZ = 0, roll = 0, land = 0, wasAir = false, fallV = 0, prevY = 0
@@ -143,7 +152,7 @@ export function scene() {
   bot.update(dt, t, s.bot.x, s.bot.z, s.bot.h, s.freeze, s.bot.mode, s.bot)
   // Kampf: Warnung beginnt, neue Schüsse aus der Simulation werden Mündungsfeuer und Leuchtspur
   const b = s.bot
-  if ((b.warn || 0) > lastWarn && b.aim > 0 && b.aim < .3) events.fight.forEach(f => f('charge', camera.position.distanceTo(bot.position)))
+  if ((b.warn || 0) > lastWarn && b.aim > 0 && b.aim < .3) say('charge', bot.position)
   lastWarn = b.warn || 0
   if ((b.shot || 0) < lastShot) lastShot = 0
   for (const q of b.shots || []) {
@@ -154,8 +163,8 @@ export function scene() {
    // Treffer am eigenen Kopf: die Spur endet kurz vor der Kamera statt in ihr
    if (q.to === id && q.k === 'hit') impact.lerp(from, Math.min(.9, 1.6 / Math.max(1.6, from.distanceTo(impact))))
    fire.shoot(from, impact, q.k)
-   events.fight.forEach(f => f('shot', camera.position.distanceTo(from)))
-   if (q.k !== 'hit' && q.to === id) {const d = seg.set(from, impact).closestPointToPoint(camera.position, true, near).distanceTo(camera.position); if (d < 3.5) events.fight.forEach(f => f('pass', d))}
+   say('shot', from)
+   if (q.k !== 'hit' && q.to === id) {const d = seg.set(from, impact).closestPointToPoint(camera.position, true, near).distanceTo(camera.position); if (d < 3.5) events.fight.forEach(f => f('pass', d, 0))}
   }
   // Schüsse der Spieler: Leuchtspur von der eigenen Mündung bzw. von der Figur des Mitspielers, Funken je nach Zone
   if ((s.fired || 0) < lastFired) lastFired = 0
@@ -167,19 +176,23 @@ export function scene() {
    if (q.by === id && arms) arms.muzzle(muzzle); else muzzle.set(by.x, (Number.isFinite(by.y) ? by.y : height(by.x, by.z)) + 1.4, by.z)
    impact.set(q.x, q.y, q.z)
    fire.shoot(muzzle, impact, q.k === 'plate' || q.k === 'cover' || q.k === 'ground' || q.k === 'air' ? q.k : 'weak')
-   if (q.by !== id) events.fight.forEach(f => f('gun', camera.position.distanceTo(muzzle)))
+   if (q.by !== id) say('gun', muzzle)
   }
   // Wächter fällt aus bzw. startet neu; beschädigt raucht er am Kühler
   const isDown = b.mode === 'down'
-  if (isDown && !wasDown) events.fight.forEach(f => f('down', camera.position.distanceTo(bot.position)))
-  if ((b.boots || 0) > lastBoots) events.fight.forEach(f => f('boot', camera.position.distanceTo(bot.position)))
+  if (isDown && !wasDown) say('down', bot.position)
+  if ((b.boots || 0) > lastBoots) say('boot', bot.position)
   // Zustandswechsel hörbar machen (#15): Ziel erfasst, Suche (auch nach verlorener Jagd), Entwarnung
-  if (s.time < lastTime || s.time - lastTime > 1) lastMode = '' // anderer Spielstand (Menüszene, Laden, Neustart): kein Wechsel
+  if (s.time < lastTime || s.time - lastTime > 1) {lastMode = ''; callIn = chatIn = 0} // anderer Spielstand (Menüszene, Laden, Neustart): kein Wechsel
   lastTime = s.time
   if (lastMode && b.mode !== lastMode) {
    const k = b.mode === 'hunt' ? 'alert' : b.mode === 'search' ? 'search' : b.mode === 'patrol' && lastMode === 'search' ? 'calm' : ''
-   if (k) events.fight.forEach(f => f(k, camera.position.distanceTo(bot.position)))
+   if (k) say(k, bot.position)
+   callIn = b.mode === 'hunt' ? 2.6 : 0; chatIn = b.mode === 'search' ? 4 : 0
   }
+  // Hat er dich länger im Blick, ruft er Verstärkung und funkt; auf der Suche funkt er immer wieder (#43)
+  if (callIn > 0 && (callIn -= dt) <= 0 && b.mode === 'hunt') {say('call', bot.position); chatIn = .9}
+  if (chatIn > 0 && (chatIn -= dt) <= 0 && (b.mode === 'hunt' || b.mode === 'search')) {say('radio', bot.position); if (b.mode === 'search') chatIn = 9 + (s.time * 7.3 % 5)}
   lastMode = b.mode
   wasDown = isDown; lastBoots = b.boots || 0
   if ((isDown || b.hp < 45) && (smokeIn -= dt) <= 0) {smokeIn = isDown ? .28 : .55; fire.smoke(bot.vent())}

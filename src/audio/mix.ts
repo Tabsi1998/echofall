@@ -26,3 +26,16 @@ export function pick(count: number, last: number, rnd = Math.random()) {
  const i = Math.floor(rnd * (count - 1))
  return i >= last && last >= 0 ? i + 1 : i
 }
+
+// Hörhilfen (#44): Dynamikumfang und Mono. Kino lässt die volle Spanne, Nacht hebt Leises an und drückt Lautes.
+export const DYNAMICS = {
+ cinema: {threshold: 0, knee: 0, ratio: 1, attack: .003, release: .25, makeup: 1},
+ normal: {threshold: -22, knee: 10, ratio: 2, attack: .006, release: .25, makeup: 1.15},
+ night: {threshold: -42, knee: 8, ratio: 10, attack: .002, release: .3, makeup: 2.6},
+} as const
+export type Range = keyof typeof DYNAMICS
+export type Hearing = {range: Range, mono: boolean}
+export function hearing(saved: any): Hearing {
+ const r = saved?.range
+ return {range: typeof r === 'string' && Object.hasOwn(DYNAMICS, r) ? r as Range : 'normal', mono: saved?.mono === true}
+}

@@ -13,7 +13,9 @@ import * as audio from './audio/engine'
 import * as ambience from './audio/ambience'
 import * as menuSound from './audio/menu'
 import {CAMERA} from './menu'
-import {normalize,BUSES} from './audio/mix'
+import {normalize,BUSES,hearing} from './audio/mix'
+import {ANNOUNCE,SAYS} from './audio/signals'
+import * as cues from './ui/cues'
 import {HOLD,holdStep,idle,choiceKey,TALK,opening,gridChoices,speakTime,FOUND} from './live'
 const $=id=>document.getElementById(id)
 // Feste Texte der Seite: data-t (Inhalt), data-t-label (aria-label), data-t-hint (Platzhalter)
@@ -24,7 +26,7 @@ try{migrate(localStorage)}catch{} // alte Spielstände (gig.*) einmalig überneh
 const saveKey=KEYS.save
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}}
 const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}
-let intro=0,sceneLine=0
+let intro=0,sceneLine=0,paAt=0,paNext=0,saysQuiet={}
 let view,room,s,id,active=false,busy=false,yaw=0,pitch=0,keys=new Set(),drag=false,panel='',radEnd=0,lastSave=0,lastStep=0,wasGround=true,fallV=0,lastY=0,lastPose=-1,wasWalking=false,previous={},disconnected=false
 const client=new Client(location.origin)
 const stored=read(saveKey+'.options')
@@ -32,11 +34,16 @@ const opt=stored&&typeof stored==='object'&&!Array.isArray(stored)?stored:{name:
 opt.volumes=normalize(opt);delete opt.audio;delete opt.voice
 if(opt.still){opt.motion='reduced';delete opt.still} // alter Schalter „Logo-Flackern aus“
 opt.sense=Number.isFinite(opt.sense)?Math.min(4,Math.max(.5,opt.sense)):2
+// Hörhilfen (#44): Dynamikumfang, Mono, Untertitel (Größe, Hintergrund), Geräusche mit Richtung anzeigen
+Object.assign(opt,hearing(opt))
+if(!['normal','big','huge'].includes(opt.subs))opt.subs='normal'
+if(!['none','dim','solid'].includes(opt.subbg))opt.subbg='dim'
+opt.cues=opt.cues===true
 // Reduzierte Bewegung: per Einstellung oder vom System. Dann steht das Logo still, das Menü fährt nicht, Übergänge sind kurz.
 const system=matchMedia('(prefers-reduced-motion: reduce)')
 const calm=()=>opt.motion==='reduced'||system.matches
 function look(){
- document.body.classList.toggle('calm',opt.motion==='reduced');document.body.classList.toggle('bigsubs',opt.subs==='big')
+ document.body.classList.toggle('calm',opt.motion==='reduced');document.body.dataset.subs=opt.subs;document.body.dataset.subbg=opt.subbg
  const src=calm()?'logo-still.svg':'logo.svg',img=$('logo') as HTMLImageElement;if(img.getAttribute('src')!==src)img.src=src
 }
 look();system.onchange=look
@@ -47,7 +54,8 @@ let booting=null,progress=''
 function boot(){
  return booting||=(async()=>{
   await load((n,total)=>{progress=t('load.progress',{n,total});if(busy)$('error').textContent=progress})
-  view=scene();viewEvents.step.push(ambience.walkerStep);viewEvents.flash.push(k=>ambience.thunder(k));viewEvents.fight.push(ambience.fight) // das Gewitter läuft im Menü und im Spiel durch
+  view=scene();viewEvents.step.push(ambience.walkerStep);viewEvents.flash.push(k=>ambience.thunder(k));viewEvents.fight.push(ambience.fight)
+  viewEvents.fight.push((k,d,a)=>{if(active&&opt.cues)cues.show(k,d,a)});viewEvents.step.push((d,a)=>{if(active&&opt.cues)cues.show('step',d,a)}) // das Gewitter läuft im Menü und im Spiel durch
   // Erst zeigen, wenn alle Texturen da sind: bei langsamer Leitung stünde man sonst in einer weißen Welt
   await texturesReady((n,total)=>{progress=t('load.textures',{n,total});if(busy)$('error').textContent=progress})
   document.body.classList.add('live')
@@ -59,7 +67,7 @@ boot().catch(e=>console.warn('Menü-Szene nicht verfügbar:',e))
 let sound=false
 function wake(){
  if(sound)return
- sound=true;audio.start(opt.volumes);ambience.init();if(!active)menuSound.enter()
+ sound=true;audio.start(opt.volumes,hearing(opt));ambience.init();if(!active)menuSound.enter()
 }
 addEventListener('pointerdown',wake,true);addEventListener('keydown',wake,true)
 // Menü-Töne: Wählen (Fokus wandert), Bestätigen (Knopf), Zurück
@@ -131,11 +139,15 @@ function settings(){
  pick(t('settings.quality'),order.map(k=>[k,t('quality.'+k)]),now,k=>{remember(k);apply.hidden=k===now},t('settings.quality.note'))
  head(t('settings.sound'))
  for(const k of ['master',...BUSES])range(t('volume.'+k),0,100,5,Math.round(opt.volumes[k]*100),v=>t('percent',{v}),v=>{opt.volumes[k]=v/100;audio.volumes(opt.volumes)})
+ pick(t('settings.range'),[['cinema',t('settings.range.cinema')],['normal',t('settings.range.normal')],['night',t('settings.range.night')]],opt.range,k=>{opt.range=k;audio.listen(hearing(opt))},t('settings.range.note'))
+ pick(t('settings.mono'),[['stereo',t('settings.mono.off')],['mono',t('settings.mono.on')]],opt.mono?'mono':'stereo',k=>{opt.mono=k==='mono';audio.listen(hearing(opt))},t('settings.mono.note'))
  head(t('settings.controls'))
  range(t('settings.sense'),.5,4,.25,opt.sense,v=>v.toFixed(2).replace('.',t('decimal')),v=>{opt.sense=v})
  pick(t('settings.duck'),[['toggle',t('settings.duck.toggle')],['hold',t('settings.duck.hold')]],opt.duck==='hold'?'hold':'toggle',k=>{opt.duck=k;duckOn=false})
  head(t('settings.display'))
- pick(t('settings.subs'),[['normal',t('settings.subs.normal')],['big',t('settings.subs.big')]],opt.subs==='big'?'big':'normal',k=>{opt.subs=k;look()})
+ pick(t('settings.subs'),[['normal',t('settings.subs.normal')],['big',t('settings.subs.big')],['huge',t('settings.subs.huge')]],opt.subs,k=>{opt.subs=k;look()})
+ pick(t('settings.subbg'),[['none',t('settings.subbg.none')],['dim',t('settings.subbg.dim')],['solid',t('settings.subbg.solid')]],opt.subbg,k=>{opt.subbg=k;look()})
+ pick(t('settings.cues'),[['off',t('settings.cues.off')],['on',t('settings.cues.on')]],opt.cues?'on':'off',k=>{opt.cues=k==='on';if(!opt.cues)cues.clear()},t('settings.cues.note'))
  pick(t('settings.motion'),[['system',t('settings.motion.system')],['reduced',t('settings.motion.reduced')]],opt.motion==='reduced'?'reduced':'system',k=>{opt.motion=k;look()},t('settings.motion.note'))
  // Neues Grafikprofil gilt erst nach dem Neuladen; ein ?q= in der Adresse würde die Wahl sonst überstimmen
  const apply=document.createElement('button');apply.textContent=t('settings.apply');apply.hidden=true
@@ -173,7 +185,7 @@ function stopIntro(){
 $('skip').onclick=stopIntro
 function exit(){
  intro=0;$('intro').hidden=true
- save();active=false;closePanel();endAsk();dropHold();$('found').hidden=true;endAt=0;weapon='echo';ads=false;duckOn=false;echoMode='pulse';pingAt=0;lastPose=-1;ambience.quiet();menuSound.enter();document.exitPointerLock?.();const old=room;room=null;old?.leave()
+ save();active=false;closePanel();endAsk();dropHold();$('found').hidden=true;endAt=0;weapon='echo';ads=false;duckOn=false;echoMode='pulse';pingAt=0;lastPose=-1;paAt=0;saysQuiet={};cues.clear();ambience.quiet();menuSound.enter();document.exitPointerLock?.();const old=room;room=null;old?.leave()
  $('menu').hidden=false;$('hud').hidden=true;$('radio').hidden=true;refresh();poll();first()
 }
 function pause(){
@@ -426,8 +438,25 @@ function events(p){
  if((s.fired||0)<lastFire)lastFire=0
  for(const q of s.fire||[]){if(q.n<=lastFire)continue;lastFire=q.n;if(q.by===id&&s.time-q.t<.5&&['sensor','joint','cooler','plate'].includes(q.k))mark(q.k)}
  if(s.bot.mode==='down'&&previous.botMode!=='down')radio('marcus','line.marcus.bot_down')
- if((s.bot.boots||0)>previous.boots)radio('marcus','line.marcus.bot_back')
+ // MORPHEUS spricht durch die Maschine (#42): beim Erfassen, beim Verlieren, nach dem Neustart (dann Marcus danach)
+ const bd=Math.hypot(p.x-s.bot.x,p.z-s.bot.z)
+ if(s.bot.mode==='hunt'&&previous.botMode&&previous.botMode!=='hunt')machineSays('hunt',p,bd)
+ if(s.bot.mode==='search'&&previous.botMode==='hunt')machineSays('search',p,bd)
+ if((s.bot.boots||0)>previous.boots){const late=machineSays('boot',p,bd);setTimeout(()=>{if(active)radio('marcus','line.marcus.bot_back')},late?4600:0)}
  previous={...s,hp:p.hp,hits:p.hits,reload:p.reload,botMode:s.bot.mode,boots:s.bot.boots||0}
+}
+function machineSays(k,p,d){
+ const w=SAYS[k]
+ if(s.time<(saysQuiet[k]||0)||!ambience.morpheus(w.line,p.x,p.z,d))return false
+ saysQuiet[k]=s.time+w.quiet;radio('morpheus','line.morpheus.'+w.line);return true
+}
+// Durchsagen über die Bahnhofslautsprecher: nach Spielzeit, damit Pause und Menü sie anhalten
+function announce(p){
+ if(!paAt)paAt=s.time+ANNOUNCE.first
+ if(s.time<paAt||panel||intro)return
+ const line=ANNOUNCE.lines[paNext++%ANNOUNCE.lines.length],[a,b]=ANNOUNCE.every
+ paAt=s.time+a+Math.random()*(b-a)
+ if(ambience.morpheus(line,p.x,p.z))radio('morpheus','line.morpheus.'+line)
 }
 // Treffer: roter Rand auf der Seite, von der geschossen wurde
 let hurtUntil=0,coverTold=false
@@ -471,7 +500,7 @@ function animate(ms){
  if(!room&&!panel){for(let left=dt;left>0;left-=.025){const t=Math.min(left,.025);move(s,p,i,t);tick(s,t)}}
  if(ms-lastSave>2000){save();lastSave=ms}
  ambience.update(dt,p.x,p.z)
- events(p)
+ events(p);announce(p);cues.tick(ms)
  if(panel==='end'||(panel&&!room&&panel!=='map')||disconnected){ambience.quiet();lastPose=-1;if(!disconnected||panel==='end')return} // Pause, Ende, Verbindung weg: eigene Schleifen still
  const onGround=grounded(p)
  if(onGround&&!wasGround&&!p.climb){ambience.land(p.x,p.z,-fallV);lastStep=ms} // Landung: je tiefer der Fall, desto lauter
@@ -527,7 +556,7 @@ function animate(ms){
 requestAnimationFrame(animate)
 // Entwicklerhaken nur mit ?dev=1: feste Kamerapunkte für reproduzierbare Vergleichsbilder.
 if(new URLSearchParams(location.search).has('dev'))(window as any).ECHODEV={
- audio,ambience,menu,menuSound,shot(v){devShot=v},strike:k=>view?.strike(k),holdFlash:v=>view?.holdFlash(v),walkerPos:()=>view?.walkerPos(),
+ audio,ambience,menu,menuSound,shot(v){devShot=v},announce(){paAt=Math.max(1e-6,s?.time||0)},cues:()=>[...document.querySelectorAll('#cues div')].map(e=>e.textContent),strike:k=>view?.strike(k),holdFlash:v=>view?.holdFlash(v),walkerPos:()=>view?.walkerPos(),
  cam(x,z,y,pi){const p=s?.players?.[id];if(!p)return;p.x=x;p.z=z;yaw=y;pitch=pi;closePanel();endAsk();dropHold();radEnd=0;$('radio').hidden=true;return true},
  info:()=>(window as any).ECHOINFO?.(),
  state:()=>{const p=s?.players?.[id];return p&&{x:+p.x.toFixed(2),z:+p.z.toFixed(2),y:+p.y.toFixed(2),hp:p.hp,energy:p.energy,met:s.met,freeze:+s.freeze.toFixed(1),bot:s.bot.mode,botDist:+Math.hypot(p.x-s.bot.x,p.z-s.bot.z).toFixed(1),panel,
