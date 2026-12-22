@@ -55,3 +55,7 @@ Die Menü-Szene kostet etwa so viel wie das Spiel an derselben Stelle. Messung m
 Mit Jonas im Bild (#8, 35 zusätzliche Teile) in 1600×900: Niedrig 448, Mittel 291, Hoch 274, Ultra 233.
 
 Onboard-Grafik ist auf diesem PC nicht messbar. Ersatzwert: Niedrig lag im Spiel auf Intel UHD bei 31–40 FPS (M1); das Menü zeigt dieselbe Welt mit demselben Profil, gemessen ist es dort aber nicht.
+
+## 22.12.2026 – Himmel, Wald, Wetter (#37, #38, #39): Messung ausstehend
+Neu: zweite Wolkenschicht und Sterne im Himmels-Shader, Wolkenfetzen im Berg-Shader, Ort (eine Zeichnung), Blitzkanal (eine Zeichnung, nur beim Blitz), feinere Nah-Fichten und Übergangsgürtel mit beiden Baumformen (nur ab Hoch), dichteres Gleisgras.
+Erwartung: Niedrig und Mittel fast unverändert (kein Übergangsgürtel, gleiche Bäume), Hoch/Ultra mehr Dreiecke und Zeichnungen im Wald. Die Messung mit `tests/shots.cjs` vorher/nachher fehlt noch (im Linux-Worker kein Browser mit GPU) und wird hier nachgetragen.

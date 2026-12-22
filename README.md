@@ -12,6 +12,7 @@ Atmosphärischer Ego-Survival-Shooter im Browser: Alpen, 2048, verlassener Bahnh
 - Zweibeiniger Wächter mit IK-Gang, Suchscheinwerfer, Patrouille → Jagd → Suche
 - Ego-Arme mit ECHO-Gerät, ECHO-Impuls legt Maschinen lahm
 - Grafikprofile Niedrig (Intel-Onboard, 30 FPS) bis Ultra
+- Tageszeit und wechselndes Wetter (Regen, Gewitter, Nebel, klar), die auch Sicht und Gehör der Maschinen ändern; Ort mit Kirchturm im Tal
 
 ## Starten (Entwicklung)
 Voraussetzung: Node.js 24.
@@ -51,6 +52,7 @@ WASD laufen · Shift rennen · Leertaste springen (an der Bahnsteigkante: hochzi
 ## Tests und Aufnahmen
 - `python scripts/local_check.py` – Pflicht vor jedem Push: Build, Tests, Geheimnis-Suche (gitleaks, sonst einfache Mustersuche). Log in `logs/`.
 - `npm test` – Logiktests (Simulation, Kollision, Wächter-KI)
+- `tests/day_check.cjs` – Zeitraffer eines ganzen Tages mit allen Wettern, Blitz und Waldbildern als Video
 - `tests/sound_check.cjs` – welche Handlung löst welchen Klang aus (Atem, Kleidung, Landen, Nachhall je Umgebung, Hülse, Wächter-Zustände); prüft die Auslösung, nicht den Höreindruck
 - `tests/echo_check.cjs` – ECHO-Modi mit echten Tasten: Scan, Marken und Sichtkegel, Moduswechsel, Akku, Preis
 - `tests/move_check.cjs` – Bewegung mit echten Tasten: Ducken, Lehnen, Hochziehen an der Kante, Landen

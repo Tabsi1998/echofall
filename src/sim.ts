@@ -95,7 +95,6 @@ export function ray(s, x0: number, z0: number, x1: number, z1: number, low = fal
  return t
 }
 export const clear = (s, x0: number, z0: number, x1: number, z1: number, low = false) => ray(s, x0, z0, x1, z1, low) >= 1
-// Haltung (#16): geduckt sieht er einen erst ab 12 m und hört einen erst ab 3 m, wer rennt, ist auf 9 m zu hören.
 // Tageszeit und Wetter (#39): laufen im Simulationskern, damit im Koop alle denselben Himmel haben.
 // day = Spielsekunden je 24 h, start = Uhrzeit beim Start (Dämmerungsrest), hold = Dauer eines Wetters (von, bis), blend = Übergang in s.
 export const SKY = {day: 2880, start: 18.8, hold: [180, 420], blend: 45}
@@ -151,6 +150,7 @@ export function setSky(s, hour?: number, kind?: string) {
  if (kind && WEATHER[kind]) {Object.assign(s.sky, {kind, from: kind, mix: 1, left: SKY.hold[1], wet: WEATHER[kind].rain}, WEATHER[kind])}
  return s.sky
 }
+// Haltung (#16): geduckt sieht er einen erst ab 12 m und hört einen erst ab 3 m, wer rennt, ist auf 9 m zu hören.
 export const STANCE = {eye: 1.64, duckEye: 1.05, walk: 3.6, run: 6.2, duck: 1.9, sight: 12, hear: 3, loud: 9, lean: .45, ledge: 1.3, climb: .62}
 // Sichtprüfung: Kegel 40° (in der Jagd folgt der Sensor dem Ziel, dann breiter), 17 m, freie Sichtlinie, nicht im Gebäude/Depot.
 export function sees(s, p) {
