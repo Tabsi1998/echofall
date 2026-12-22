@@ -36,3 +36,9 @@ test('Gleicher Zufallswert, gleicher Ablauf',()=>{
  const a=run(implant(11),{dist:4,mode:'hunt',x:0,z:0},30),b=run(implant(11),{dist:4,mode:'hunt',x:0,z:0},30)
  assert.deepEqual(a,b)
 })
+test('Stimme und Klänge des Implantats liegen vor, jede Zeile hat Text',async()=>{
+ const {default:de}=await import('../src/text/de.ts'),{existsSync}=await import('node:fs')
+ for(let i=1;i<=IMPLANT.lines;i++){assert.ok(de['line.morpheus.death_'+i]);assert.ok(existsSync(`public/assets/audio/morpheus_death_${i}.ogg`))}
+ for(const f of ['implant_glitch','implant_dream'])assert.ok(existsSync(`public/assets/audio/${f}.ogg`))
+ assert.ok(IMPLANT.death<4,'Traumbild kürzer als der Schutz nach dem Ausschalten (FIGHT.shield)')
+})

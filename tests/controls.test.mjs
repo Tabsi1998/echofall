@@ -34,3 +34,10 @@ test('Sticks: Totzone, weicher Anstieg, Umkehren der Senkrechten',()=>{
  assert.ok(up[1]>0,'Stick nach vorn schaut hoch');assert.equal(inv[1],-up[1])
  assert.ok(look(1,0,1,false,.1)[0]<0,'Stick rechts dreht nach rechts');assert.ok(Math.abs(look(1,0,2,false,.1)[0])>Math.abs(look(1,0,1,false,.1)[0]))
 })
+test('Texte: jede Aktion hat einen Namen, jede Gamepad-Taste eine Beschriftung',async()=>{
+ const {default:de}=await import('../src/text/de.ts')
+ for(const a of ACTIONS)assert.ok(de['bind.'+a],'bind.'+a)
+ for(let i=0;i<18;i++)assert.ok(de['pad.'+i],'pad.'+i)
+ for(const k of ['goal','direction','radar','vitals','gear','items','prompt','cross','glitch'])assert.ok(de['settings.hud.'+k],'settings.hud.'+k)
+ for(const k of ['full','low','off'])assert.ok(de['settings.shake.'+k]);for(const k of ['normal','deutan','tritan'])assert.ok(de['settings.color.'+k]);for(const k of ['normal','big','huge'])assert.ok(de['settings.font.'+k])
+})
