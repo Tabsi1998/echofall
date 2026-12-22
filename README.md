@@ -55,6 +55,7 @@ WASD laufen · Shift rennen · Leertaste springen (an der Bahnsteigkante: hochzi
 - `tests/echo_check.cjs` – ECHO-Modi mit echten Tasten: Scan, Marken und Sichtkegel, Moduswechsel, Akku, Preis
 - `tests/move_check.cjs` – Bewegung mit echten Tasten: Ducken, Lehnen, Hochziehen an der Kante, Landen
 - `tests/gun_check.cjs` – Pistole im echten Spiel mit Tasten und Maus: Wechsel, Schuss, Nachladen, Trefferzonen, Ausfall des Wächters, Munitionsschachtel
+- `tests/squad_check.cjs` – Schleichszene (Steinwurf lenkt den Wächter ab) und Alarmszene (Drohne meldet, Wächter kommt, Schuss auf den Rotor) als Video plus Bilder
 - `tests/fight_check.cjs` – Begegnung mit dem Wächter als Video plus Bilder (Warnung, Salve, Deckung, Treffer, Impuls)
 - `tests/audio_check.cjs` – prüft die Audio-Engine im Browser (Pegel, Regler, Knackser bei Schleifen)
 - `tests/menu_check.cjs` – prüft das Hauptmenü als lebende Szene in allen Grafikprofilen
