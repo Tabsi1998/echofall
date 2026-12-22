@@ -37,7 +37,7 @@ export default {
  "end.stats": "{found} von 2 Spuren · {min} min {sec} s · {hits} Rettungen",
  "end.tag": "KAPITEL 01   /   ABGESCHLOSSEN",
 
- "ending.archive.text": "Emmas Aufnahme ist intakt. Sie saß in Zug 46 nach Blackwood. In der Schule steigt das Wasser weiter. Elena bringt die Menschen aufs Dach.",
+ "ending.archive.text": "Emmas Aufnahme ist intakt. Ihr Gepäck fuhr mit Zug 46 nach Blackwood, sie nicht. In der Schule steigt das Wasser weiter. Elena bringt die Menschen aufs Dach.",
  "ending.archive.title": "Eine Stimme im Schnee",
  "ending.both.text": "Die Schule ist trocken und das Archiv sendet. Unter Emmas Stimme identifiziert Elena ein zweites Signal. Es wiederholt jedes Wort, eine Sekunde vor ihr.",
  "ending.both.title": "Zwei Wunder",
@@ -136,6 +136,12 @@ export default {
  "line.marcus.power_first": "Schalte zuerst den Strom an der Schaltwarte im Nordosten ein.",
  "line.marcus.tape_hint": "Da drin ist ein altes Tonband. Rechts hinten. Nimm es mit, wenn du kannst.",
  "line.marcus.tower": "Der Mast im Südosten ist online. Sende das Signal.",
+ "line.morpheus.arrival": "Achtung am Bahnsteig. Der Verkehr bleibt bis auf Weiteres eingestellt. Bitte bleiben Sie, wo Sie sind.",
+ "line.morpheus.gate": "Depot 07 ist kein Aufenthaltsbereich. Ihre Anwesenheit wurde vermerkt.",
+ "line.morpheus.grid": "Unbefugte Schaltung in Grayford. Wir haben die Last neu berechnet.",
+ "line.morpheus.reboot": "Sicherungsläufer 07 nimmt den Dienst wieder auf. Danke für Ihre Geduld.",
+ "line.morpheus.shot": "Schüsse gefährden vor allem Sie selbst. Wir bitten um Ruhe am Bahnsteig.",
+ "line.morpheus.tower": "Signal erkannt. Eine Antwort wird vorbereitet.",
  "line.system.no_energy": "Impuls braucht 50 Energie.",
  "line.system.no_ammo": "Keine Munition mehr.",
  "line.system.no_scan": "Scan braucht 20 Energie.",
@@ -145,6 +151,11 @@ export default {
  "load.progress": "Grayford   /   {n} von {total}",
  "load.textures": "Texturen {n} / {total}",
  "load.start": "Grayford wird geladen …",
+
+ // Fundstücke aus dem Drehbuch (docs/story/drehbuch-01-grayford.md), Einbau nach Freigabe
+ "lore.01.chalk": "ZÄHLT DIE RUFE. – E.",
+ "lore.01.notice": "Alpenverbund, 16.11.2047: Alle Fahrten sind ausgesetzt. Reisende begeben sich zur nächsten Sammelstelle. Ihre Sicherheit ist unsere Aufgabe.",
+ "lore.01.ticket": "Schülerkarte Grayford – Blackwood · Emma Falk · gültig bis 30.11.2047. Auf der Rückseite, in ihrer Schrift: „Platz 23 an T. abgegeben.“",
 
  "map.legend": "Gold · Ziel     Rot · Maschine     Grün · Du     Blau · Team",
  "map.tag": "M   /   GRAYFORD",
@@ -243,5 +254,6 @@ export default {
  "who.elena": "Elena",
  "who.emma": "Emma",
  "who.marcus": "Marcus",
+ "who.morpheus": "MORPHEUS",
  "who.system": "System",
 } as Record<string, string>
