@@ -148,7 +148,7 @@ function weather(s, dt) {
 export function setSky(s, hour?: number, kind?: string) {
  if (!s.sky) s.sky = climate()
  if (Number.isFinite(hour)) s.sky.hour = ((hour as number) % 24 + 24) % 24
- if (kind && WEATHER[kind]) {Object.assign(s.sky, {kind, from: kind, mix: 1, wet: WEATHER[kind].rain}, WEATHER[kind])}
+ if (kind && WEATHER[kind]) {Object.assign(s.sky, {kind, from: kind, mix: 1, left: SKY.hold[1], wet: WEATHER[kind].rain}, WEATHER[kind])}
  return s.sky
 }
 export const STANCE = {eye: 1.64, duckEye: 1.05, walk: 3.6, run: 6.2, duck: 1.9, sight: 12, hear: 3, loud: 9, lean: .45, ledge: 1.3, climb: .62}
