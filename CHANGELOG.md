@@ -2,6 +2,9 @@
 
 ## [Unreleased] – 0.4.0 „Erster Eindruck“
 ### Behoben
+- Draisine im Koop: Ein Mitspieler auf dem Gleis hält sie jetzt auf, statt dass sie durch ihn hindurchfährt und er danach festsitzt. Ein Fundstück neben dem Gleis (Zugprotokoll) lässt sich aufheben, auch wenn die Draisine daneben steht.
+- Aussehen „Standard“ von ECHO-Gerät und Pistole entspricht wieder den bisherigen Farben.
+- Team-Deathmatch: Wer kurz die Verbindung verliert, ist bis zur Rückkehr unsichtbar und nicht treffbar (10 s Zeit zum Wiederverbinden, danach frisch am Start). Rechtsklick zielt, aus der Hüfte streut es doppelt.
 - Wächter-Feinschliff nach eigenem Durchspielen: Er bemerkt einen aus der Nähe (6 m) auch von hinten, trifft aber weniger hart (5 statt 7 je Schuss, Tritt 20, Pause 1,8 s) – im Offenen hält man rund 20 s statt 10 s durch.
 - Ego-Arme: Die linke Hand kommt nicht mehr alle halbe Minute leer ins Bild (Animation auf die ruhige Phase begrenzt).
 - Schaltwarte lesbar: drei gedimmte Anzeigen statt des grellen Streifens, kein Gras mehr im Stellwerk.

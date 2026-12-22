@@ -34,7 +34,9 @@ class Depot extends Room{
   const name=String(options?.name||'Gast').replace(/[^a-zA-Z0-9äöüÄÖÜß _-]/g,'').trim().slice(0,16)||'Gast'
   this.sim.players[c.sessionId]={...spawn(Object.keys(this.sim.players).length),name}
  }
- async onDrop(c){this.inputs.delete(c.sessionId);try{await this.allowReconnection(c,20)}catch{}}
+ // Kurz weg: aus dem Spiel genommen (nicht treffbar), 10 s Zeit für die automatische Wiederverbindung des Clients
+ async onDrop(c){this.inputs.delete(c.sessionId);tdm.away(this.sim,c.sessionId,true);try{await this.allowReconnection(c,10)}catch{}}
+ onReconnect(c){tdm.away(this.sim,c.sessionId,false)}
  onLeave(c){this.inputs.delete(c.sessionId);delete this.sim.players[c.sessionId]}
  onDispose(){rooms.delete(this.roomId)}
 }

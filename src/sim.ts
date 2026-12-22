@@ -70,6 +70,8 @@ function roll(s, dt: number) {
  if (z >= CART.max) {z = CART.max; c.v = 0}
  // Der Wächter steht im Weg: Draisine stößt an und bleibt stehen
  if (Math.abs(b.x - CART.x) < CART.w / 2 + R_BOT && Math.abs(b.z - z) < CART.d / 2 + R_BOT && Math.abs(b.z - z) < Math.abs(b.z - c.z)) {z = c.z; c.v = 0}
+ // Mitspieler im Weg (Koop): ebenso anhalten, sonst stünde er danach im Sperr-Rechteck fest
+ for (const [k, q] of Object.entries(s.players) as any) if (k !== c.by && Math.abs(q.x - CART.x) < CART.w / 2 + .29 && Math.abs(q.z - z) < CART.d / 2 + .29 && Math.abs(q.z - z) < Math.abs(q.z - c.z)) {z = c.z; c.v = 0}
  c.z = z; c.pump = (c.pump + c.v * dt * .9) % (2 * Math.PI)
  if (p) {p.x = CART.x - .35; p.z = c.z; p.y = height(p.x, p.z) + CART.deck; p.vy = 0; p.duck = false; p.lean = 0}
  // Lärm: auf Streife oder Suche kommt er nachsehen
@@ -473,11 +475,13 @@ export function visible(s, k) {
 }
 export function near(s, p) {
  if (s.done) return ''
- if (s.cart && (riding(s, p) || (!s.cart.by && Math.hypot(p.x - CART.x, p.z - s.cart.z) < CART.reach))) return 'cart'
+ if (s.cart && riding(s, p)) return 'cart'
  for (const [k, [x, z]] of Object.entries(places) as any) {
   if ((k === 'cell' || k === 'ammo' || ITEMS.some(i => i.k === k && i.inside)) && (!s.open || p.z >= -40.2 || p.x > -4.9)) continue // nur von innen, nicht durch die Depotwand
   if (visible(s, k) && Math.hypot(p.x - x, p.z - z) < (k === 'tower' ? 3 : 2.4)) return k
  }
+ // Draisine erst nach den Orten: sonst verdeckt sie ein Fundstück neben dem Gleis
+ if (s.cart && !s.cart.by && Math.hypot(p.x - CART.x, p.z - s.cart.z) < CART.reach) return 'cart'
  return ''
 }
 export function action(s, p) {

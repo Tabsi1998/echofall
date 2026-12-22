@@ -51,6 +51,8 @@ export function join(s, id: string, name = 'Gast') {
  return p
 }
 // Wer geht, hinterlässt kein schiefes Spiel: notfalls wechselt der zuletzt Gekommene und startet neu
+// Verbindung kurz weg: nicht treffbar und unsichtbar, bis er zurück ist (dann frisch am Start mit Schutz)
+export function away(s, id: string, on: boolean) {const p = s.players[id]; if (!p) return; if (on) p.away = true; else if (p.away) {delete p.away; respawn(s, p)}}
 export function leave(s, id: string) {delete s.players[id]; for (const q of balance(s)) respawn(s, s.players[q])}
 function respawn(s, p) {
  const list = MAP.spawns[p.team], enemies = Object.values(s.players).filter((q: any) => q.team !== p.team && q.dead <= 0) as any[]
@@ -115,7 +117,7 @@ export const eye = (p) => p.y + (p.duck ? BODY.duckEye : BODY.eye)
 // Schuss: nur yaw/pitch vom Client (wie in sim.ts: yaw 0 = Norden, pitch > 0 = nach oben). Kein Eigenbeschuss, kein Teambeschuss.
 export function fire(s, id: string, aim) {
  const p = s.players[id]
- if (!p || s.phase !== 'play' || p.dead > 0 || !aim || !finite(aim.yaw, aim.pitch)) return false
+ if (!p || s.phase !== 'play' || p.dead > 0 || p.away || !aim || !finite(aim.yaw, aim.pitch)) return false
  const W = WEAPONS[p.weapon]
  if (p.reload > 0 || p.gun > 0 || p.mag <= 0) return false
  p.mag--; p.gun = W.gap; p.shield = 0 // wer schießt, verliert den Startschutz
@@ -128,7 +130,7 @@ export function fire(s, id: string, aim) {
   for (const [a, b, w, e, h] of MAP.boxes) {const t = hitBox(o, d, [a - w / 2, 0, b - e / 2, a + w / 2, h, b + e / 2]); if (t < far) {far = t; kind = 'cover'}}
   if (d[1] < 0) {const t = -o[1] / d[1]; if (t < far) {far = t; kind = 'ground'}}
   for (const [qid, q] of Object.entries(s.players) as [string, any][]) {
-   if (qid === id || q.dead > 0) continue
+   if (qid === id || q.dead > 0 || q.away) continue
    const t = hitBody(o, d, q)
    if (t < far) {far = t; to = qid; kind = o[1] + d[1] * t > q.y + (q.duck ? BODY.duckH - .3 : BODY.head) ? 'head' : 'body'}
   }
@@ -140,7 +142,7 @@ export function fire(s, id: string, aim) {
 }
 function hurt(s, by: string, to: string, n: number) {
  const p = s.players[by], q = s.players[to]
- if (!q || q.team === p.team || q.shield > 0 || q.dead > 0) return
+ if (!q || q.team === p.team || q.shield > 0 || q.dead > 0 || q.away) return
  q.hp -= n
  if (q.hp > 0) return
  q.hp = 0; q.dead = ROUND.respawn; q.deaths++; p.kills++; s.score[p.team]++

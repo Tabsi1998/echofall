@@ -56,3 +56,13 @@ test('Patrouille bleibt nicht an einer abgestellten Draisine haengen; wer faellt
 test('Alte Spielstaende ohne Draisine laden',()=>{
  const s=initial();delete s.cart;s.players.a={...spawn()};tick(s,.05);assert.equal(s.cart.z,CART.z)
 })
+test('Koop: Mitspieler auf dem Gleis haelt die Draisine auf, er bleibt beweglich',()=>{
+ const {s}=setup();interact(s,'a','cart')
+ const q=s.players.b={...spawn(),x:CART.x,z:CART.z-6,y:BED}
+ step(s,north,6);assert.ok(s.cart.z>q.z+CART.d/2,'faehrt nicht durch ihn hindurch: '+s.cart.z+' / '+q.z)
+ const z=q.z;for(let i=0;i<20;i++){move(s,q,{x:0,z:-1,yaw:0},.05);tick(s,.05)};assert.ok(q.z<z-.5,'kann weggehen')
+})
+test('Fundstueck neben dem Gleis geht vor der Draisine',()=>{
+ const {s,p}=setup();s.cart.z=4;Object.assign(p,{x:6.6,z:4.5,y:height(6.6,4.5)})
+ assert.equal(near(s,p),'note')
+})

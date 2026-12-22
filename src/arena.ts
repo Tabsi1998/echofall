@@ -52,7 +52,7 @@ function tracer(a: THREE.Vector3, b: THREE.Vector3, own: boolean) {
 }
 
 let wasDead = true
-let room: any = null, s: any = null, id = '', yaw = 0, pitch = 0, keys = new Set<string>(), firing = false, lastShot = 0, lastSeen = 0, lastKill = 0, markEnd = 0
+let room: any = null, s: any = null, id = '', yaw = 0, pitch = 0, keys = new Set<string>(), firing = false, aiming = false, lastShot = 0, lastSeen = 0, lastKill = 0, markEnd = 0
 const client = new Client(location.origin)
 $('join').onclick = async () => {
  $('join').setAttribute('disabled', ''); $('error').textContent = t('tdm.joining')
@@ -62,6 +62,8 @@ $('join').onclick = async () => {
   room = await client.joinOrCreate('tdm', {name})
   id = room.sessionId
   room.onMessage('frame', (f: any) => {s = f})
+  room.onDrop(() => {$('banner').textContent = t('tdm.drop'); keys.clear(); firing = false}) // das SDK verbindet von selbst neu
+  room.onReconnect(() => {wasDead = true})
   room.onLeave(() => {room = null; wasDead = true; $('lobby').hidden = false; $('hud').hidden = true; $('error').textContent = t('tdm.left')})
   $('lobby').hidden = true; $('hud').hidden = false; $('error').textContent = ''
   renderer.domElement.requestPointerLock?.()
@@ -79,10 +81,12 @@ onkeydown = e => {
 onkeyup = e => keys.delete(e.code)
 onblur = () => {keys.clear(); firing = false}
 onmousedown = e => {
+ if (room && e.button === 2) {aiming = true; return}
  if (!room || e.button !== 0) return
  if (document.pointerLockElement) firing = true; else renderer.domElement.requestPointerLock?.()
 }
-onmouseup = e => {if (e.button === 0) firing = false}
+onmouseup = e => {if (e.button === 0) firing = false; if (e.button === 2) aiming = false}
+oncontextmenu = e => e.preventDefault()
 onmousemove = e => {if (document.pointerLockElement) {yaw -= e.movementX * .002; pitch = Math.max(-1.4, Math.min(1.4, pitch - e.movementY * .002))}}
 const down = (c: string) => Number(keys.has(c))
 // Eingabe wie im Story-Client: 20-mal je Sekunde nur die Richtung, Tempo und Kollision rechnet der Server
@@ -115,7 +119,7 @@ function frame(ms: number) {
   if (p.dead <= 0 && wasDead) {yaw = p.yaw; pitch = 0}
   wasDead = p.dead > 0
   // Schießen: höchstens so oft wie die Waffe kann (der Server prüft das ohnehin)
-  if (firing && p.dead <= 0 && ms - lastShot > WEAPONS[p.weapon].gap * 1000 + 15) {lastShot = ms; room.send('fire', {yaw, pitch, ads: true}); if (p.mag > 0 && p.reload <= 0) audio.play('gun.shot', {gain: .7})}
+  if (firing && p.dead <= 0 && ms - lastShot > WEAPONS[p.weapon].gap * 1000 + 15) {lastShot = ms; room.send('fire', {yaw, pitch, ads: aiming}); if (p.mag > 0 && p.reload <= 0) audio.play('gun.shot', {gain: .7})}
   if (p.weapon !== 'carbine') firing = firing && ms - lastShot < 5 // Pistole und Flinte: ein Schuss je Klick
   camera.position.lerp(new THREE.Vector3(p.x, eye(p), p.z), Math.min(1, dt * 18)); camera.rotation.set(pitch, yaw, 0)
   held.visible = p.dead <= 0
@@ -123,7 +127,7 @@ function frame(ms: number) {
    if (qid === id) continue
    let g = figures.get(qid)
    if (!g || g.userData.team !== q.team) {if (g) scene.remove(g); g = figure(q.team); g.userData.team = q.team; figures.set(qid, g)}
-   g.visible = q.dead <= 0
+   g.visible = q.dead <= 0 && !q.away
    g.position.lerp(new THREE.Vector3(q.x, 0, q.z), Math.min(1, dt * 14)); g.rotation.y = q.yaw
    g.scale.y = q.duck ? BODY.duckH / BODY.h : 1
   }

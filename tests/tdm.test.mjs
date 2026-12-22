@@ -107,3 +107,16 @@ test('Achter-Runde mit Zufallsspielern laeuft stabil bis zum Ende',()=>{
  }
  assert.ok(s.round>=2||s.phase==='end','Runde ist zu Ende gekommen');assert.ok(s.kills>=10,'es wurde gekaempft: '+s.kills)
 })
+test('Verbindung weg: nicht treffbar, nach der Rueckkehr frisch am Start',async()=>{
+ const {away}=await import('../src/tdm.ts')
+ const s=create(5);join(s,'a','A');join(s,'b','B');tick(s,ROUND.shield+.1)
+ const a=s.players.a,b=s.players.b;Object.assign(a,{x:0,z:6,shield:0});Object.assign(b,{x:0,z:0,shield:0,hp:100})
+ away(s,'a',true);for(let i=0;i<20;i++){a.gun=0;fire(s,'b',{yaw:Math.PI,pitch:0,ads:true})}
+ assert.equal(a.hp,100,'kein Treffer auf Abwesende');assert.ok(!fire(s,'a',{yaw:0,pitch:0,ads:true}),'Abwesende schiessen nicht')
+ away(s,'a',false);assert.ok(!a.away);assert.ok(a.shield>0,'Startschutz nach Rueckkehr')
+})
+test('Aus der Huefte streut es mehr als beim Zielen',()=>{
+ const spread=ads=>{const s=create(9);join(s,'a','A');const p=s.players.a;Object.assign(p,{x:0,z:0,shield:0,weapon:'carbine'});let sum=0
+  for(let i=0;i<200;i++){p.mag=30;p.gun=0;p.reload=0;fire(s,'a',{yaw:0,pitch:.3,ads});const h=s.shots.at(-1);sum+=Math.abs(h.x)};return sum}
+ assert.ok(spread(false)>spread(true)*1.4)
+})

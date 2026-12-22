@@ -30,8 +30,8 @@ export const CHALLENGES: {k: 'unseen' | 'spare' | 'fast', area: string, skin: st
 ]
 // Aussehen: Farbe des Gehäuses bzw. Schlittens. 'standard' ist immer frei.
 export const SKINS: Record<string, {part: 'echo' | 'gun', color: number}> = {
- 'echo.standard': {part: 'echo', color: 0x2b3134}, 'echo.night': {part: 'echo', color: 0x0d1418}, 'echo.white': {part: 'echo', color: 0xc9ccc8},
- 'gun.standard': {part: 'gun', color: 0x1b1d1f}, 'gun.blued': {part: 'gun', color: 0x1d2a3a},
+ 'echo.standard': {part: 'echo', color: 0x3b4146}, 'echo.night': {part: 'echo', color: 0x0d1418}, 'echo.white': {part: 'echo', color: 0xc9ccc8},
+ 'gun.standard': {part: 'gun', color: 0x24282c}, 'gun.blued': {part: 'gun', color: 0x1d2a3a},
 }
 
 // Maschinen-Archiv: füllt sich durch Scannen. Nach `need` Scans mit Treffer ist der Eintrag ganz offen (Schwachstellen).
