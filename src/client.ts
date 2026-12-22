@@ -84,13 +84,13 @@ function campSave(){
 refresh()
 const first=()=>nav.items($('menu'))[0]?.focus()
 first()
-let mark=''
+let checkMark=''
 function save(){
  if(room||!active||id!=='solo')return
  const data={s,yaw,pitch}
  if(!saves.write(store,'auto',data)){$('mode').textContent=t('save.failed');return}
  const now=saves.progress(s)
- if(now!==mark){mark=now;saves.write(store,'check',data)} // Kontrollpunkt: Ziel erreicht, Fundstück, Ende
+ if(saves.checkpoint(s,checkMark)){checkMark=now;saves.write(store,'check',data)} // Kontrollpunkt: Ziel erreicht, Fundstück, Ende; in der Jagd erst danach
 }
 async function poll(){
  if(active)return
@@ -216,7 +216,7 @@ async function start(code,v=null){
  wake();audio.hush(false);const sounds=ambience.init();await boot()
  await sounds // sonst gingen die ersten Klänge (Funk, Tor) verloren, wenn die Grafik schon im Cache liegt
  if(!code&&!v)saves.fresh(store) // neue Geschichte: Lager-Stände bleiben
- s=v?.s||initial();yaw=v?.yaw||0;pitch=v?.pitch||0;id='solo';disconnected=false;mark=code?'':saves.progress(s)
+ s=v?.s||initial();yaw=v?.yaw||0;pitch=v?.pitch||0;id='solo';disconnected=false;checkMark=code?'':saves.progress(s)
  if(code){
   opt.name=$('name').value.trim().slice(0,16);put(saveKey+'.options',opt)
   const r=room=await(code==='+'?client.create('grayford02',{name:opt.name}):client.joinById(code,{name:opt.name}))

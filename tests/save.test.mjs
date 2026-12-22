@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {VERSION,SLOTS,slotKey,read,write,list,latest,upgrade,camp,progress,fresh} from '../src/save.ts'
+import {VERSION,SLOTS,slotKey,read,write,list,latest,upgrade,camp,progress,checkpoint,fresh} from '../src/save.ts'
 import {KEYS} from '../src/store.ts'
 import {initial,spawn,interact,places} from '../src/sim.ts'
 
@@ -56,6 +56,13 @@ test('Kontrollpunkt: Kennung ändert sich nur bei Fortschritt',()=>{
  s.players.solo.x-=1;assert.ok(interact(s,'solo','accept'))
  assert.notEqual(progress(s),a,'Gespräch mit Elena ist ein Kontrollpunkt')
  const b=progress(s);s.note=true;assert.notEqual(progress(s),b,'Fundstück ist ein Kontrollpunkt')
+})
+test('Kontrollpunkt wartet, solange die Jagd läuft',()=>{
+ const s=game(),a=progress(s);s.note=true
+ assert.ok(checkpoint(s,a),'Fortschritt ohne Jagd wird gespeichert')
+ s.bot.mode='hunt';assert.ok(!checkpoint(s,a),'in der Jagd kein Kontrollpunkt')
+ s.bot.mode='search';assert.ok(checkpoint(s,a),'nach der Jagd wird nachgeholt')
+ assert.ok(!checkpoint(s,progress(s)),'ohne neuen Fortschritt nichts')
 })
 test('Lager: nur in sicheren Räumen und nicht während der Jagd',()=>{
  const s=initial()

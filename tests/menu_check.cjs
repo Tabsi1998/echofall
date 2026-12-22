@@ -102,8 +102,8 @@ const fail=[],ok=(name,cond,info)=>{console.log((cond?'OK     ':'FEHLER ')+name+
    await p.keyboard.press('Escape');await p.getByText('Speichern und beenden').click();await p.locator('#menu').waitFor();await p.waitForTimeout(800)
    ok('Zurück im Menü läuft die Szene weiter',(await p.evaluate(()=>window.ECHOSCENE.camera.fov))===58&&!(await p.locator('#resume').isHidden()))
    await p.screenshot({path:path.join(out,'menu-zurueck.png')})
-   // Alte Spielstände (gig.*) werden beim Start übernommen
-   await p.evaluate(()=>{for(const k of ['grayford.03','grayford.03.options']){localStorage.setItem('gig.'+k,localStorage.getItem('echofall.'+k));localStorage.removeItem('echofall.'+k)}localStorage.setItem('gig.grafik','"hoch"');localStorage.removeItem('echofall.grafik')})
+   // Alte Spielstände (gig.*, Einzelstand ohne Umschlag aus der Zeit vor #49) werden beim Start übernommen
+   await p.evaluate(()=>{const auto=JSON.parse(localStorage.getItem('echofall.grayford.03.auto'));localStorage.setItem('gig.grayford.03',JSON.stringify(auto.data));for(const k of ['','.auto','.check','.camp1','.camp2','.camp3'])localStorage.removeItem('echofall.grayford.03'+k);localStorage.setItem('gig.grayford.03.options',localStorage.getItem('echofall.grayford.03.options'));localStorage.removeItem('echofall.grayford.03.options');localStorage.setItem('gig.grafik','"hoch"');localStorage.removeItem('echofall.grafik')})
    await p.reload();await p.locator('body.live').waitFor()
    const moved=await p.evaluate(()=>({save:!!JSON.parse(localStorage.getItem('echofall.grayford.03'))?.s?.players?.solo,grafik:localStorage.getItem('echofall.grafik'),alt:localStorage.getItem('gig.grayford.03')!==null,resume:!document.getElementById('resume').hidden}))
    ok('Alter Spielstand übernommen, Fortsetzen sichtbar',moved.save&&moved.grafik==='"hoch"'&&moved.alt&&moved.resume,moved)

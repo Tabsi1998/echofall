@@ -77,6 +77,9 @@ export const latest = (store: Store) => list(store)[0] || null
 
 // Kontrollpunkte: Fortschritt in der Mission (Ziel wechselt, Fundstück, Ende). Liefert eine Kennung, die sich nur bei echtem Fortschritt ändert.
 export const progress = (s) => [target(s), s.done, s.spare, s.note, s.tape, s.bag, s.ammo].map(v => String(v)).join('|')
+// Neuer Kontrollpunkt fällig? Nur bei Fortschritt und nie mitten in der Jagd (sonst lädt man direkt in die Verfolgung);
+// der Fortschritt bleibt offen und wird geschrieben, sobald der Wächter die Jagd aufgibt.
+export const checkpoint = (s, mark: string) => progress(s) !== mark && s.bot?.mode !== 'hunt'
 // Neue Geschichte: laufender Stand und Kontrollpunkt werden geleert, die Lager-Stände bleiben (man kann zurück).
 // Der alte Einzelstand bleibt unberührt liegen; ein geleerter 'auto'-Platz verdeckt ihn.
 export function fresh(store: Store) {
