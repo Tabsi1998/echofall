@@ -1,5 +1,5 @@
 import {Client} from '@colyseus/sdk'
-import {initial,spawn,move,tick,action,near,interact,target,goal,places,machine,grounded,fire,GUN,ECHO} from './sim'
+import {initial,spawn,move,tick,action,near,interact,target,goal,places,machine,grounded,fire,GUN,ECHO,MODES,unlocked} from './sim'
 import {t} from './text/index'
 import {texturesReady,sharpen} from './render/materials'
 import {scene,load,events as viewEvents} from './view'
@@ -15,6 +15,7 @@ import * as menuSound from './audio/menu'
 import {CAMERA} from './menu'
 import {normalize,BUSES} from './audio/mix'
 import {HOLD,holdStep,idle,choiceKey,TALK,opening,gridChoices,speakTime,FOUND} from './live'
+import {pose,cues,skippable,lastSay} from './sequence'
 const $=id=>document.getElementById(id)
 // Feste Texte der Seite: data-t (Inhalt), data-t-label (aria-label), data-t-hint (Platzhalter)
 for(const e of document.querySelectorAll<HTMLElement>('[data-t]'))e.textContent=t(e.dataset.t)
@@ -173,7 +174,7 @@ function stopIntro(){
 $('skip').onclick=stopIntro
 function exit(){
  intro=0;$('intro').hidden=true
- save();active=false;closePanel();endAsk();dropHold();$('found').hidden=true;endAt=0;weapon='echo';ads=false;duckOn=false;echoMode='pulse';pingAt=0;lastPose=-1;ambience.quiet();menuSound.enter();document.exitPointerLock?.();const old=room;room=null;old?.leave()
+ save();active=false;closePanel();endAsk();dropHold();$('found').hidden=true;endAt=0;weapon='echo';ads=false;duckOn=false;echoMode='pulse';pingAt=0;unlockAt=0;cine=null;lastPose=-1;ambience.quiet();menuSound.enter();document.exitPointerLock?.();const old=room;room=null;old?.leave()
  $('menu').hidden=false;$('hud').hidden=true;$('radio').hidden=true;refresh();poll();first()
 }
 function pause(){
@@ -238,29 +239,48 @@ function swapTo(w){
 }
 function pulse(){
  const p=s.players[id],m=machine(s)
- if(s.bot.mode==='down')return
+ if(s.bot.mode==='down'||guided())return
  if(p.energy<ECHO.pulse||Math.hypot(p.x-m[0],p.z-m[1])>=ECHO.reach)return radio('system',p.energy<ECHO.pulse?'line.system.no_energy':'line.system.out_of_range')
  send('pulse');view?.arms?.pulse()
 }
 // ECHO-Modi (#25): Impuls und Scan aus einem Akku. Linksklick löst den gewählten Modus aus, Taste 1 (Gerät schon in der Hand)
 // oder das Mausrad wechseln ihn; T scannt direkt, auch mit der Pistole in der Hand. Regeln in sim.ts (ECHO).
-let echoMode='pulse',pingAt=0
+// Schleier und Überlast (#48) kommen mit Tonband bzw. Energiezelle dazu (unlocked in sim.ts); gesperrte Modi überspringt der Wechsel.
+let echoMode='pulse',pingAt=0,unlockAt=0
 function setMode(m){if(echoMode===m)return;echoMode=m;audio.play('echo.mode')}
+const modes=()=>MODES.filter(k=>unlocked(s,k)) as string[]
+function nextMode(){const m=modes();setMode(m[(m.indexOf(echoMode)+1)%m.length])}
+const ready=()=>active&&!intro&&!panel&&!s.done&&!guided()
+function veil(){
+ const p=s.players[id]
+ if(!ready()||p.vgap>0)return
+ if(p.energy<ECHO.veil)return radio('system','line.system.no_veil')
+ send('veil');view?.arms?.pulse()
+}
+// Überlast wirkt auf die Pistole: auslösen und gleich ziehen
+function overload(){
+ const p=s.players[id]
+ if(!ready()||p.boost>0)return
+ if(p.heat>0)return radio('system','line.system.hot')
+ if(p.energy<ECHO.over)return radio('system','line.system.no_over')
+ send('overload');view?.arms?.pulse();swapTo('gun')
+}
 function scan(){
  const p=s.players[id]
- if(!active||intro||panel||s.done||p.scan>0)return
+ if(!active||intro||panel||s.done||guided()||p.scan>0)return
  if(p.energy<ECHO.scan)return radio('system','line.system.no_scan')
  send('scan');view?.arms?.pulse()
 }
 function shoot(){
- if(!active||intro||panel||ask||s.done)return
- if(weapon!=='gun')return echoMode==='scan'?scan():pulse()
+ if(!active||intro||panel||ask||s.done||guided())return
+ if(weapon!=='gun')return ({scan,veil,overload}[echoMode]||pulse)()
  const p=s.players[id],now=performance.now()
  if(p.reload>0||now<gunCool||now-swapAt<330)return // erst ziehen, dann schießen
+ if(p.heat>0){gunCool=now+260;audio.play('gun.empty',{rate:.7});view?.dry();return} // nach der Überlast zu heiß
  if(!(p.mag>0)){gunCool=now+260;audio.play('gun.empty');view?.dry();if(p.rounds>0)send('reload');else radio('system','line.system.no_ammo');return}
  const aim={yaw,pitch,ads}
  if(room){if(disconnected)return;room.send('fire',aim)}else if(!fire(s,id,aim))return
- gunCool=now+GUN.gap*1000;audio.play('gun.shot',{vary:.05});ambience.shotTail(true,0,p.x,p.z);view?.shot()
+ gunCool=now+GUN.gap*1000;audio.play('gun.shot',{vary:.05,gain:p.boost>0?1.3:1,rate:p.boost>0?.9:1});ambience.shotTail(true,0,p.x,p.z);view?.shot()
  pitch=Math.min(1.3,pitch+(ads?.006:.011));yaw+=(Math.random()-.5)*.006 // die Mündung steigt, man zieht selbst nach
 }
 function mark(k){const m=$('hitmark');m.className=k==='plate'?'plate':'';m.hidden=true;void m.offsetWidth;m.hidden=false;markEnd=performance.now()+300}
@@ -295,6 +315,7 @@ function foundCard(k){
  c.hidden=true;void c.offsetWidth;c.hidden=false;foundEnd=performance.now()+7000 // neu einblenden, auch wenn noch eine Karte steht
 }
 function use(){
+ if(guided())return
  const k=near(s,s.players[id])
  if(k==='elena'){turnUntil=performance.now()+900;return talk(opening(s))} // kurz zu Elena drehen, Maus übernimmt sofort
  if(k==='grid'&&!s.owner)return radio('elena','line.elena.cell_first')
@@ -346,6 +367,7 @@ onkeydown=e=>{
  if(!active){if(e.code==='Escape')back();return}
  if(e.code==='Space')e.preventDefault()
  if(e.code==='Escape')return pause()
+ if(guided()){if(e.code==='Space'&&cine.can)skipCine();return} // geführte Sequenz: nur Überspringen (ab dem zweiten Mal) und Pause
  if(e.code==='KeyM')return map()
  if(e.code==='KeyJ')return journal()
  keys.add(e.code)
@@ -356,7 +378,7 @@ onkeydown=e=>{
  if(e.code==='KeyT')scan()
  if(e.code==='KeyC'&&opt.duck!=='hold')duckOn=!duckOn
  if(!ask){
-  if(e.code==='Digit1'){if(weapon==='echo')setMode(echoMode==='scan'?'pulse':'scan');else swapTo('echo')}
+  if(e.code==='Digit1'){if(weapon==='echo')nextMode();else swapTo('echo')}
   if(e.code==='Digit2')swapTo('gun')
   if(e.code==='KeyR'&&weapon==='gun')send('reload')
  }
@@ -376,20 +398,21 @@ onmouseup=e=>{if(e.button===2)ads=false;else drag=false}
 oncontextmenu=e=>{if(active)e.preventDefault()}
 // Mausrad wechselt zwischen Gerät und Pistole
 let wheelAt=0
-// Mausrad: Impuls -> Scan -> Pistole und zurück
+// Mausrad: Impuls -> Scan -> (Schleier -> Überlast, sobald frei) -> Pistole und zurück
 onwheel=e=>{
- if(!active||panel||ask||intro||e.timeStamp-wheelAt<=350)return
+ if(!active||panel||ask||intro||guided()||e.timeStamp-wheelAt<=350)return
  wheelAt=e.timeStamp
- const order=['pulse','scan','gun'],i=(order.indexOf(weapon==='gun'?'gun':echoMode)+(e.deltaY<0?2:1))%3
+ const order=[...modes(),'gun'],n=order.length,i=(order.indexOf(weapon==='gun'?'gun':echoMode)+(e.deltaY<0?n-1:1))%n
  if(order[i]==='gun')swapTo('gun');else{setMode(order[i]);swapTo('echo')}
 }
 onmousemove=e=>{if(!active)menu.point(e.clientX/innerWidth*2-1,e.clientY/innerHeight*2-1)
- if(active&&!panel&&(drag||document.pointerLockElement)){const k=.001*opt.sense*(ads&&weapon==='gun'?.6:1);turnUntil=0;yaw-=e.movementX*k;pitch=Math.max(-1.3,Math.min(1.3,pitch-e.movementY*k))}}
+ if(active&&!panel&&!guided()&&(drag||document.pointerLockElement)){const k=.001*opt.sense*(ads&&weapon==='gun'?.6:1);turnUntil=0;yaw-=e.movementX*k;pitch=Math.max(-1.3,Math.min(1.3,pitch-e.movementY*k))}}
 const down=c=>Number(keys.has(c))
 // Ducken mit C: umschalten (Standard) oder halten, je nach Einstellung. Sprung und Sprint richten einen auf. Lehnen: Q links, E rechts.
 // Benutzen und Halten liegt auf F, der Impuls auf G, geschossen wird nur mit der linken Maustaste.
 let duckOn=false
 function input(){
+ if(guided())return {x:0,z:0,yaw,run:false,jump:false,duck:duckOn,lean:0} // geführt: Jonas bleibt stehen, Haltung bleibt
  const a=down('KeyD')-down('KeyA'),b=down('KeyS')-down('KeyW')
  if(down('Space')||down('ShiftLeft'))duckOn=false
  return {x:a*Math.cos(yaw)+b*Math.sin(yaw),z:b*Math.cos(yaw)-a*Math.sin(yaw),yaw,run:!!down('ShiftLeft'),jump:!!down('Space'),duck:opt.duck==='hold'?!!down('KeyC')&&!down('ShiftLeft')&&!down('Space'):duckOn,lean:down('KeyE')-down('KeyQ')}
@@ -403,10 +426,17 @@ function events(p){
  // Zusage: Elena antwortet im Gespräch selbst, sonst (Mitspieler, weiter weg) per Funk
  if(s.met&&!previous.met){if(ask?.kind==='talk'||near(s,p)==='elena')speak('talk.elena.tag','line.elena.gate_open',[]);else radio('elena','line.elena.gate_open')}
  if(s.open&&!previous.open){audio.play('world.gate');radio('marcus','line.marcus.tape_hint')}
- if(s.owner&&!previous.owner){audio.play('int.latch');radio('elena','line.elena.cell_taken')}
+ if(s.owner&&!previous.owner){audio.play('int.latch');radio('elena','line.elena.cell_taken');unlockAt=performance.now()+6800} // danach: Überlast frei
+ if(unlockAt&&performance.now()>unlockAt){unlockAt=0;radio('system','line.system.overload_ready')}
+ if(!modes().includes(echoMode))echoMode='pulse'
+ // Schleier und Überlast: Ein- und Ausklang mit den Klängen des Geräts
+ if(p.veil>0&&!(previous.veil>0))audio.play('echo.pulse',{rate:.62,gain:.7})
+ if(previous.veil>0&&!(p.veil>0))audio.play('echo.mode',{rate:.7})
+ if(p.boost>0&&!(previous.boost>0))audio.play('echo.pulse',{rate:1.5,gain:.8})
+ if(p.heat>0&&!(previous.heat>0)){audio.play('gun.empty',{rate:.6});radio('system','line.system.hot')}
  for(const k of ['note','tape','bag','ammo'])if(s[k]&&!previous[k]){audio.play('int.pickup');foundCard(k)}
  if(s.note&&!previous.note)radio('marcus','line.marcus.logbook')
- if(s.tape&&!previous.tape)radio('emma','line.emma.tape')
+ // Emmas Band spricht die Sequenz „tape“ (sequence.ts), die zugleich den Schleier freischaltet
  if(s.spare&&!previous.spare){audio.play('int.latch');radio('elena','line.elena.spare')}
  if(s.grid&&!previous.grid){audio.play('int.switch');radio('marcus','line.marcus.tower')}
  if(s.freeze&&!previous.freeze)audio.play('echo.pulse')
@@ -427,8 +457,35 @@ function events(p){
  for(const q of s.fire||[]){if(q.n<=lastFire)continue;lastFire=q.n;if(q.by===id&&s.time-q.t<.5&&['sensor','joint','cooler','plate'].includes(q.k))mark(q.k)}
  if(s.bot.mode==='down'&&previous.botMode!=='down')radio('marcus','line.marcus.bot_down')
  if((s.bot.boots||0)>previous.boots)radio('marcus','line.marcus.bot_back')
- previous={...s,hp:p.hp,hits:p.hits,reload:p.reload,botMode:s.bot.mode,boots:s.bot.boots||0}
+ previous={...s,hp:p.hp,hits:p.hits,reload:p.reload,botMode:s.bot.mode,boots:s.bot.boots||0,veil:p.veil,boost:p.boost,heat:p.heat}
 }
+// Geführte Ego-Sicht (#63): s.seq kommt aus sim.ts (solo) bzw. vom Server (Koop, für alle zugleich). Hier nur die eigene Sicht:
+// Blick folgt dem Kameraweg als Versatz zur Richtung beim Start, die Hände heben das Gerät, Klänge und Untertitel zur Zeit.
+// Überspringen (Leertaste) erst, wenn die Sequenz auf diesem Rechner schon einmal lief; der Blick gleitet dann zurück.
+let cine=null
+const seenKey=saveKey+'.seen'
+function skipCine(){
+ if(!cine||cine.skip)return
+ cine.skip=performance.now();menuSound.ui('back')
+ const l=lastSay(cine.id,s.time-cine.at);if(l)radio(l[0],l[1])
+}
+function cineStep(){
+ const q=s.seq
+ if(!q||!active){cine=null;return}
+ if(!cine||cine.id!==q.id||cine.at!==q.at){
+  const seen=read(seenKey),can=skippable(seen,q.id)
+  if(!can)put(seenKey,[...(Array.isArray(seen)?seen:[]),q.id])
+  cine={id:q.id,at:q.at,yaw,pitch,last:Math.max(0,s.time-q.at-.05),skip:0,can,w:1,view:[yaw,pitch],hands:0}
+  keys.clear();dropHold();endAsk();ads=false
+ }
+ const ct=s.time-cine.at
+ if(!cine.skip){const c=cues(cine.id,cine.last,ct);for(const k of c.sound)audio.play(k);for(const [w,l] of c.say)radio(w,l)}
+ cine.last=ct
+ const ps=pose(cine.id,ct)
+ cine.w=cine.skip?Math.max(0,1-(performance.now()-cine.skip)/350):1
+ cine.view=[cine.yaw+ps.yaw*cine.w,Math.max(-1.3,Math.min(1.3,cine.pitch+ps.pitch*cine.w))];cine.hands=ps.hands*cine.w
+}
+const guided=()=>!!cine&&cine.w>0
 // Treffer: roter Rand auf der Seite, von der geschossen wurde
 let hurtUntil=0,coverTold=false
 function hurt(p){
@@ -455,6 +512,7 @@ function animate(ms){
   return
  }
  yaw+=dt*1.6*(down('ArrowLeft')-down('ArrowRight'))
+ cineStep()
  const p=s.players[id],i=input(),walking=!!(i.x||i.z)
  if(intro){
   const n=intro<4.2?1:2
@@ -492,13 +550,14 @@ function animate(ms){
  $('goal').textContent=t(goal(s));$('range').textContent=t('hud.range',{name,m:Math.ceil(dist)})
  const a=action(s,p),[mx,mz]=machine(s),k=near(s,p),free=!ask&&!s.done&&!!a&&!a.endsWith('.locked')
  // Halten: E gedrückt, Ziel im Blick und frei. Der Befehl geht erst am Ende los, die Regeln prüft sim.ts.
- const r=holdStep(hold,free&&k in HOLD?k:'',!panel&&down('KeyF'),dt);hold=r.h;holdV=r.v
+ const r=holdStep(hold,free&&k in HOLD?k:'',!panel&&!guided()&&down('KeyF'),dt);hold=r.h;holdV=r.v
  if(r.done){if(k==='grid')gridAsk();else send(k)}
  if(holdV>0&&!holdLoop)holdLoop=audio.loop('int.hold',{bus:'sfx',gain:.8,fade:.15})
  else if(!holdV&&holdLoop){holdLoop.stop(.12);holdLoop=null}
  $('ring').hidden=!holdV;if(holdV)$('ringFill').style.strokeDashoffset=String(1-holdV)
  const gunOut=weapon==='gun'
- if(view.act)Object.assign(view.act,{focus:free?k:'',hold:ask?.kind==='grid'?'grid':holdV?hold.k:'',v:ask?.kind==='grid'?1:holdV,reach:holdV,calm:calm(),gun:gunOut,ads:ads&&gunOut&&!ask,mode:echoMode})
+ if(view.act)Object.assign(view.act,{focus:free&&!guided()?k:'',hold:ask?.kind==='grid'?'grid':holdV?hold.k:'',v:ask?.kind==='grid'?1:holdV,reach:Math.max(holdV,cine?.hands||0),calm:calm(),gun:gunOut,ads:ads&&gunOut&&!ask,mode:echoMode,modes:modes(),
+  note:cine?.hands>.3?t('device.signal'):p.veil>0?t('device.veil',{s:Math.ceil(p.veil)}):p.boost>0?t('device.over',{s:Math.ceil(p.boost)}):p.heat>0?t('device.hot'):''})
  // Gespräch: Sprechzeit, reine Sprechzeilen blenden aus, Weggehen beendet es
  if(ask){
   if(speakEnd&&performance.now()>speakEnd){view?.setTalking(false);speakEnd=0;if(!ask.choices.length)endAsk()}
@@ -508,12 +567,12 @@ function animate(ms){
  // Hinweis am Objekt: Name und Taste über dem Ziel, sonst an der üblichen Stelle
  const spot=free&&view.project?.(k),pr=$('prompt')
  pr.classList.toggle('at',!!spot);if(spot){pr.style.setProperty('--x',Math.min(88,Math.max(12,spot[0]*100))+'%');pr.style.setProperty('--y',Math.min(76,Math.max(18,spot[1]*100))+'%')}
- pr.textContent=ask?'':a?t(free&&k in HOLD?'hud.hold':'hud.use',{what:t(a)}):s.bot.mode==='down'?(Math.hypot(mx-p.x,mz-p.z)<30?t('hud.down',{s:Math.ceil(s.bot.down)}):''):s.freeze?t('hud.frozen',{s:Math.ceil(s.freeze)}):s.bot.blind>0?t('hud.blind',{s:Math.ceil(s.bot.blind)}):view.scan.shown>.5?t('hud.scan',{m:Math.round(Math.hypot(mx-p.x,mz-p.z)),s:Math.ceil(s.bot.scan||0)}):Math.hypot(mx-p.x,mz-p.z)<7?t('hud.pulse'):s.time<10&&ms>radEnd?t('hud.move'):''
+ pr.textContent=guided()?(cine.can&&!cine.skip?t('hud.cine.skip'):''):ask?'':a?t(free&&k in HOLD?'hud.hold':'hud.use',{what:t(a)}):s.bot.mode==='down'?(Math.hypot(mx-p.x,mz-p.z)<30?t('hud.down',{s:Math.ceil(s.bot.down)}):''):s.freeze?t('hud.frozen',{s:Math.ceil(s.freeze)}):p.veil>0?t('hud.veil',{s:Math.ceil(p.veil)}):p.boost>0?t('hud.over',{s:Math.ceil(p.boost)}):p.heat>0?t('hud.hot',{s:Math.ceil(p.heat)}):s.bot.blind>0?t('hud.blind',{s:Math.ceil(s.bot.blind)}):view.scan.shown>.5?t('hud.scan',{m:Math.round(Math.hypot(mx-p.x,mz-p.z)),s:Math.ceil(s.bot.scan||0)}):Math.hypot(mx-p.x,mz-p.z)<7?t('hud.pulse'):s.time<10&&ms>radEnd?t('hud.move'):''
  $('people').textContent=disconnected?t('net.connecting'):room?t('hud.people',{n:Object.keys(s.players).length}):t('hud.solo')
  $('hp').textContent=t('hud.hp',{n:p.hp});$('life').value=p.hp;$('power').textContent=t('hud.energy',{n:Math.floor(p.energy)});$('energy').value=p.energy
  $('items').textContent=(p.duck?t('hud.duck')+'     ·     ':'')+t('hud.items',{aid:p.aid,cells:s.grid?0:Number(!!s.owner)+Number(s.spare)})
  $('ammo').textContent=gunOut?p.reload>0?t('hud.reloading'):t('hud.ammo',{mag:p.mag??GUN.mag,rounds:p.rounds??GUN.rounds}):t('hud.echo',{mode:t('hud.mode.'+echoMode)});$('ammo').classList.toggle('low',gunOut&&!(p.mag>2))
- $('hud').classList.toggle('ads',gunOut&&ads);if(markEnd&&performance.now()>markEnd){$('hitmark').hidden=true;markEnd=0}
+ $('hud').classList.toggle('ads',gunOut&&ads);$('hud').classList.toggle('veiled',p.veil>0);$('hud').classList.toggle('over',p.boost>0);$('hud').classList.toggle('guided',guided());if(markEnd&&performance.now()>markEnd){$('hitmark').hidden=true;markEnd=0}
  $('hud').classList.toggle('hit',p.cool>1&&p.hp<100||ms<hurtUntil);$('hud').style.setProperty('--hurt',Math.max(0,(hurtUntil-ms)/420).toFixed(2))
  if(ms>radEnd)$('radio').hidden=true
  draw($('radar'),s,id,yaw)
@@ -522,16 +581,19 @@ function animate(ms){
  // Zu Beginn des Gesprächs wendet sich der Blick weich zum Gesicht, danach ist Umsehen frei
  if(ask?.kind==='talk'&&performance.now()<turnUntil){const ey=1.55-(p.y||0)-1.64,dx=places.elena[0]-p.x,dz=places.elena[1]-p.z,d=Math.hypot(dx,dz),wy=Math.atan2(-dx,-dz),wp=Math.atan2(ey,d)
   yaw+=Math.atan2(Math.sin(wy-yaw),Math.cos(wy-yaw))*.08;pitch+=(wp-pitch)*.08}
- view(s,id,yaw,pitch,ms/1000,walking,0,i.run&&walking&&!p.duck)
+ if(guided())view(s,id,cine.view[0],cine.view[1],ms/1000,false,0,false)
+ else view(s,id,yaw,pitch,ms/1000,walking,0,i.run&&walking&&!p.duck)
 }
 requestAnimationFrame(animate)
 // Entwicklerhaken nur mit ?dev=1: feste Kamerapunkte für reproduzierbare Vergleichsbilder.
 if(new URLSearchParams(location.search).has('dev'))(window as any).ECHODEV={
  audio,ambience,menu,menuSound,shot(v){devShot=v},strike:k=>view?.strike(k),holdFlash:v=>view?.holdFlash(v),walkerPos:()=>view?.walkerPos(),
- cam(x,z,y,pi){const p=s?.players?.[id];if(!p)return;p.x=x;p.z=z;yaw=y;pitch=pi;closePanel();endAsk();dropHold();radEnd=0;$('radio').hidden=true;return true},
+ cam(x,z,y,pi){const p=s?.players?.[id];if(!p)return;if(cine){cine.skip=performance.now()-1000;cine.w=0};p.x=x;p.z=z;yaw=y;pitch=pi;closePanel();endAsk();dropHold();radEnd=0;$('radio').hidden=true;return true},
  info:()=>(window as any).ECHOINFO?.(),
  state:()=>{const p=s?.players?.[id];return p&&{x:+p.x.toFixed(2),z:+p.z.toFixed(2),y:+p.y.toFixed(2),hp:p.hp,energy:p.energy,met:s.met,freeze:+s.freeze.toFixed(1),bot:s.bot.mode,botDist:+Math.hypot(p.x-s.bot.x,p.z-s.bot.z).toFixed(1),panel,
-  time:+s.time.toFixed(2),open:s.open,owner:!!s.owner,spare:s.spare,grid:s.grid,done:s.done,note:s.note,tape:s.tape,bag:s.bag,ask:ask?.kind||'',choices:ask?.choices.length||0,hold:+holdV.toFixed(2),found:!$('found').hidden,prompt:$('prompt').textContent,hits:p.hits,shot:s.bot.shot,warn:s.bot.warn,aim:+(s.bot.aim||0).toFixed(2),weapon,mag:p.mag,rounds:p.rounds,reload:+(p.reload||0).toFixed(2),fired:s.fired,last:s.fire?.at(-1)?.k||'',botHp:s.bot.hp,blind:+(s.bot.blind||0).toFixed(1),slow:+(s.bot.slow||0).toFixed(1),down:+(s.bot.down||0).toFixed(1),boots:s.bot.boots,ammo:s.ammo,mark:!$('hitmark').hidden,scan:+(s.bot.scan||0).toFixed(1),scans:s.scans||0,mode:echoMode,shown:+(view?.scan?.shown||0).toFixed(2),duck:!!p.duck,lean:p.lean||0,climb:!!p.climb,eye:+(view?ECHOSCENE.camera.position.y-p.y:0).toFixed(2),roll:+(view?ECHOSCENE.camera.rotation.z:0).toFixed(3)}},
+  time:+s.time.toFixed(2),open:s.open,owner:!!s.owner,spare:s.spare,grid:s.grid,done:s.done,note:s.note,tape:s.tape,bag:s.bag,ask:ask?.kind||'',choices:ask?.choices.length||0,hold:+holdV.toFixed(2),found:!$('found').hidden,prompt:$('prompt').textContent,hits:p.hits,shot:s.bot.shot,warn:s.bot.warn,aim:+(s.bot.aim||0).toFixed(2),weapon,mag:p.mag,rounds:p.rounds,reload:+(p.reload||0).toFixed(2),fired:s.fired,last:s.fire?.at(-1)?.k||'',botHp:s.bot.hp,blind:+(s.bot.blind||0).toFixed(1),slow:+(s.bot.slow||0).toFixed(1),down:+(s.bot.down||0).toFixed(1),boots:s.bot.boots,ammo:s.ammo,mark:!$('hitmark').hidden,scan:+(s.bot.scan||0).toFixed(1),scans:s.scans||0,mode:echoMode,shown:+(view?.scan?.shown||0).toFixed(2),duck:!!p.duck,lean:p.lean||0,climb:!!p.climb,eye:+(view?ECHOSCENE.camera.position.y-p.y:0).toFixed(2),roll:+(view?ECHOSCENE.camera.rotation.z:0).toFixed(3),
+  modes:modes(),veil:+(p.veil||0).toFixed(1),boost:+(p.boost||0).toFixed(1),heat:+(p.heat||0).toFixed(1),seq:s.seq?.id||'',guided:guided(),skippable:!!cine?.can}},
+ skip:()=>skipCine(),
  // Pistole in Prüfskripten: Wechsel, Schuss in Blickrichtung, Zielen, Blick auf einen Punkt in der Welt
  weapon:w=>swapTo(w),fire:()=>shoot(),ads:v=>{ads=!!v},give:o=>{Object.assign(s,o)},me:o=>{Object.assign(s.players[id],o)},
  lookAt(x,y,z){const p=s.players[id];yaw=Math.atan2(-(x-p.x),-(z-p.z));pitch=Math.atan2(y-(p.y+GUN.eye),Math.hypot(x-p.x,z-p.z));return [yaw,pitch]},
