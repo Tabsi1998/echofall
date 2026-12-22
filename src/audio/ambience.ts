@@ -1,6 +1,6 @@
 // Klangkulisse Grayford: Regen in Schichten je nach Standort, Wind, Donner, ferne Glocke.
 import * as audio from './engine'
-import {zone, LEVELS, Zone, ground, edgeDistance} from './zones'
+import {zone, LEVELS, Zone, Ground, ground, edgeDistance, stepGain} from './zones'
 
 const A = 'assets/audio/'
 const ONE: Record<string, string[]> = {
@@ -9,7 +9,8 @@ const ONE: Record<string, string[]> = {
  'walker.step': ['walker_step_1', 'walker_step_2', 'walker_step_3', 'walker_step_4'],
  'walker.servo': ['walker_servo'],
  'player.step.stone': ['step_stone_1', 'step_stone_2', 'step_stone_3'], 'player.step.gravel': ['step_gravel_1', 'step_gravel_2', 'step_gravel_3'],
- 'player.step.wood': ['step_wood_1', 'step_wood_2', 'step_wood_3'], 'drip': ['drip_1', 'drip_2', 'drip_3', 'drip_4'],
+ 'player.step.wood': ['step_wood_1', 'step_wood_2', 'step_wood_3'],
+ 'player.step.metal': ['step_metal_1', 'step_metal_2', 'step_metal_3'], 'player.step.water': ['step_water_1', 'step_water_2', 'step_water_3'], 'drip': ['drip_1', 'drip_2', 'drip_3', 'drip_4'],
  'echo.pulse': ['echo_pulse'], 'echo.scan': ['echo_scan'], 'echo.ping': ['echo_ping'], 'echo.mode': ['echo_mode'], 'ui.radio': ['ui_radio'], 'world.gate': ['world_gate'], 'player.hit': ['player_hit'],
  // Live-Interaktionen (tools/audio/build_interact.py): Halten, Zelle, Schaltwarte, Mast, Fundstück
  'int.hold': ['int_hold'], 'int.latch': ['int_latch'], 'int.switch': ['int_switch'], 'int.transmit': ['int_transmit'], 'int.pickup': ['int_pickup'],
@@ -20,6 +21,8 @@ const ONE: Record<string, string[]> = {
  // Spieler (#26), Schuss-Nachhall und Hülsen (#19), Wächter-Zustände (#15): tools/audio/build_foley.py
  'player.cloth': ['cloth_1', 'cloth_2', 'cloth_3'], 'player.land': ['land_1', 'land_2'], 'gun.shell': ['shell_1', 'shell_2', 'shell_3'],
  'gun.tail.open': ['gun_tail_open'], 'gun.tail.roof': ['gun_tail_roof'], 'gun.tail.inside': ['gun_tail_inside'],
+ // Mechanik aus der Nähe und Schuss mit Dämpfer (#19), Metall und Wasser unter den Füßen (#26): tools/audio/build_layers.py
+ 'gun.mech': ['gun_mech_1', 'gun_mech_2'], 'gun.suppressed': ['gun_suppressed_1', 'gun_suppressed_2'],
  'walker.hydraulic': ['walker_hydraulic_1', 'walker_hydraulic_2'], 'bot.alert': ['bot_alert'], 'bot.search': ['bot_search'], 'bot.calm': ['bot_calm'],
  'bullet.cover': ['bullet_impact_1', 'bullet_impact_2', 'bullet_impact_3'], 'bullet.ground': ['bullet_ground_1', 'bullet_ground_2'], 'bullet.pass': ['bullet_pass_1', 'bullet_pass_2'],
 }
@@ -78,10 +81,12 @@ export function update(dt: number, x: number, z: number) {
   audio.play('drip', {bus: 'ambience', gain: 1.3 * (1 - d / 5) ** 1.5, vary: .18})
  }
 }
-// Eigener Schritt: Klang je Untergrund, im Laufen lauter
+// Eigener Schritt (#26): Klang je Untergrund, im Laufen lauter, geduckt leise. Metall und Wasser sind als Probe schon laut, darum im Pegel etwas zurückgenommen; für die Maschinen tragen sie weiter (GROUND_LOUD in zones.ts).
+// Pegel je Haltung und Untergrund: stepGain in zones.ts
 export function playerStep(x: number, z: number, run: boolean, quiet = false) {
  if (off) return
- audio.play('player.step.' + ground(x, z), {gain: quiet ? .6 : run ? 2.4 : 1.7, vary: .1}) // Spitze um -18 dBFS bei Standardreglern, klar über dem Regen
+ const g = ground(x, z)
+ audio.play('player.step.' + g, {gain: stepGain(g, run, quiet), vary: .1}) // Spitze um -18 dBFS bei Standardreglern, klar über dem Regen
 }
 // Anstrengung: steigt beim Rennen (voll nach 5 s), klingt in 8 s ab. Ab einem Viertel hört man den eigenen Atem.
 export function exert(dt: number, running: boolean) {
@@ -104,14 +109,25 @@ export function land(x: number, z: number, v: number) {
  const k = Math.max(.35, Math.min(1.3, v / 4))
  audio.play('player.land', {gain: 1.5 * k, vary: .08}); audio.play('player.step.' + ground(x, z), {gain: 1.6 * k, vary: .1, delay: .03})
 }
+// Eigener Schuss in Schichten (#19): Mündungsknall, Mechanik aus der Nähe, Nachhall je Umgebung, Hülse auf dem Untergrund.
+// Mit Dämpfer ersetzt ein dumpfer Stoß den Knall, die Mechanik tritt hervor und der Nachhall bleibt fast weg.
+export function gunShot(x: number, z: number, suppressed = false) {
+ if (off) return
+ if (suppressed) audio.play('gun.suppressed', {gain: .9, vary: .05})
+ else audio.play('gun.shot', {vary: .05})
+ audio.play('gun.mech', {gain: suppressed ? 1.1 : .7, vary: .06, delay: .012})
+ shotTail(true, 0, x, z, suppressed ? .18 : 1)
+}
 // Schuss-Nachhall je Umgebung des Hörers (#19): draußen spät von den Bergen, unter dem Dach hart und kurz, im Raum dicht.
 // own: der eigene Schuss, dann fällt auch die Hülse auf den Boden unter den Füßen.
-export function shotTail(own_: boolean, d = 0, x = 0, z = 0) {
+export function shotTail(own_: boolean, d = 0, x = 0, z = 0, k = 1) {
  if (off || !here) return
- const g = own_ ? 1 : Math.max(0, 1 - d / 90)
+ const g = (own_ ? 1 : Math.max(0, 1 - d / 90)) * k
  if (g > .02) audio.play('gun.tail.' + here, {gain: (here === 'open' ? 1.5 : 1.25) * g, vary: .04, delay: d / 343})
- if (own_) audio.play('gun.shell', {gain: ({stone: 1.1, wood: .9, gravel: .45} as const)[ground(x, z)], vary: .12, delay: .38 + Math.random() * .12})
+ if (own_) audio.play('gun.shell', {gain: SHELL[ground(x, z)], vary: .12, delay: .38 + Math.random() * .12})
 }
+// Hülse: auf Stahl hell, im Schotter fast weg, in der Pfütze nur ein kurzes Zischen
+const SHELL: Record<Ground, number> = {stone: 1.1, wood: .9, gravel: .45, metal: 1.3, water: .25}
 // Summen von Scheinwerfer und Aggregat: hörbar bis 26 m, in der Jagd lauter, heruntergefahren still
 export function walkerHum(d: number, mode: string) {
  if (off) return

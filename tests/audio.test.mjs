@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {zone,LEVELS,ground,edgeDistance,EDGE} from '../src/audio/zones.ts'
-import {spawn,places} from '../src/sim.ts'
+import {zone,LEVELS,ground,edgeDistance,EDGE,GROUNDS,puddle,PUDDLE,stepGain,STEP_GAIN,GROUND_GAIN} from '../src/audio/zones.ts'
+import {spawn,places,tracks,STANCE,FIGHT} from '../src/sim.ts'
 import {gain,normalize,next,pick,defaults,BUSES} from '../src/audio/mix.ts'
 test('Regler: quadratische Kennlinie, begrenzt',()=>{
  assert.equal(gain(0),0);assert.equal(gain(1),1);assert.equal(gain(.5),.25)
@@ -46,10 +46,28 @@ test('Hörzonen: Bahnsteig unter Dach, Gleisfeld offen, Räume innen',()=>{
  assert.ok(LEVELS.roof.roof>LEVELS.open.roof&&LEVELS.open.open>LEVELS.roof.open&&LEVELS.inside.open<LEVELS.roof.open)
 })
 
-test('Untergrund: Bahnsteig Pflaster, Gleisfeld Schotter, drinnen Holz',()=>{
- assert.equal(ground(places.elena[0],places.elena[1]),'stone')
+test('Untergrund: Pflaster, Schotter, Holz, Beton, Metall, Wasser',()=>{
+ assert.equal(ground(-6.6,-30),'stone','Bahnsteig')
  assert.equal(ground(places.tower[0],places.tower[1]-3),'gravel')
- assert.equal(ground(places.tape[0],places.tape[1]),'wood')
+ assert.equal(ground(2,10),'gravel','Gleisfeld zwischen den Schienen')
+ assert.equal(ground(places.tape[0],places.tape[1]),'wood','Wartungsraum')
+ assert.equal(ground(-14,-48),'stone','Depot: Beton');assert.equal(ground(20,-27),'stone','Stellwerk: Beton')
+ assert.equal(ground(-10,-46),'metal','Stahlplatte im Depot')
+ for(const x of tracks)for(const side of [-1,1])assert.equal(ground(x+side*.7525,5),'metal','Schienenkopf')
+ for(const g of GROUNDS)assert.ok(g in GROUND_GAIN)
+})
+test('Pfützen: dieselbe Maske wie im Bild, platschen nur in der Mitte',()=>{
+ let water=0,n=0
+ for(let x=-8.8;x<-3.2;x+=.2)for(let z=-33;z<26;z+=.2){n++;if(ground(x,z)==='water')water++}
+ assert.ok(water/n>.05&&water/n<.3,'auf dem Bahnsteig ist etwa jeder siebte Schritt in einer Pfütze, gemessen '+(water/n).toFixed(2))
+ for(let i=0;i<200;i++){const v=puddle(i*1.37-50,i*.91-80);assert.ok(v>=0&&v<=1)}
+ assert.ok(Math.abs(puddle(3,4)-puddle(3+1/PUDDLE.scale,4))<1e-9,'kachelt wie die Textur')
+ const p=spawn();assert.ok(['stone','water'].includes(ground(p.x,p.z)))
+})
+test('Schritte: Haltung und Tempo ändern die Lautstärke wie die Hörweite des Wächters',()=>{
+ for(const g of GROUNDS)assert.ok(stepGain(g,false,true)<stepGain(g,false)&&stepGain(g,false)<stepGain(g,true))
+ assert.ok(STEP_GAIN.duck/STEP_GAIN.walk<=STANCE.hear/FIGHT.hear+.1,'geduckt leiser im selben Maß, wie er einen später hört')
+ assert.ok(STEP_GAIN.run>STEP_GAIN.walk&&STANCE.loud>FIGHT.hear)
 })
 test('Dachkante: Abstand nur entlang des Dachs, Oberleitung singt draußen am lautesten',()=>{
  assert.equal(edgeDistance(EDGE.x,0),0);assert.equal(edgeDistance(EDGE.x+3,10),3);assert.equal(edgeDistance(EDGE.x-2,10),2)

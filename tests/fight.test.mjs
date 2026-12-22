@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {initial,spawn,tick,interact,sees,clear,solid,route,FIGHT,R_BOT} from '../src/sim.ts'
+import {ground,GROUND_LOUD} from '../src/audio/zones.ts'
 // Wächter im Gleisfeld westlich der abgestellten Wagen, Blick nach Westen auf den Bahnsteig
 const setup=(px,pz,bx=5.8,bz=3)=>{
  const s=initial(),p=s.players.a={...spawn(),x:px,z:pz,y:px<-3?0:-.75}
@@ -114,4 +115,16 @@ test('Kein Tritt durch eine Stütze hindurch',()=>{
  assert.ok(!clear(s,s.bot.x,s.bot.z,p.x,p.z),'Stütze steht dazwischen')
  tick(s,.05)
  assert.equal(p.hp,100)
+})
+
+test('Untergrund im Gehör (#26): auf Metall hört er einen weiter als auf Schotter',()=>{
+ const s=initial(),b=s.bot
+ Object.assign(b,{x:5.2525,z:2.5,h:Math.PI,hold:true}) // schaut weg, 7,5 m entfernt
+ const p=s.players.a={...spawn(),x:5.2525,z:10,y:-.75,v:0}
+ assert.equal(ground(p.x,p.z),'metal')
+ assert.equal(sees(s,p),true,'auf der Schiene gehört')
+ Object.assign(p,{x:6.6});b.x=6.6
+ assert.equal(ground(p.x,p.z),'gravel')
+ assert.equal(sees(s,p),false,'im Schotter nicht gehört')
+ assert.ok(7.5>FIGHT.hear&&7.5<FIGHT.hear*GROUND_LOUD.metal)
 })
