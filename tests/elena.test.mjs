@@ -7,12 +7,13 @@ const run=(e,w,secs,dt=1/30,each=()=>{})=>{for(let t=0;t<secs;t+=dt){step(e,w,dt
 const far={x:-6,z:30},calmBot={x:5,z:-30,mode:'patrol'}
 
 test('Elena: geht zum nächsten Wegpunkt, läuft weich an und hält genau dort',()=>{
- const e=elena();let top=0,jerk=0,last=0
- run(e,{player:far,bot:calmBot},30,1/30,x=>{top=Math.max(top,x.v);jerk=Math.max(jerk,Math.abs(x.v-last)*30);last=x.v})
+ const e=elena();let top=0,jerk=0,last=0,arrived=0,was=false
+ run(e,{player:far,bot:calmBot},30,1/30,x=>{top=Math.max(top,x.v);jerk=Math.max(jerk,Math.abs(x.v-last)*30);last=x.v
+  if(was&&!x.walking){arrived++;const [px,pz]=ELENA.posts[x.post];assert.ok(Math.hypot(x.x-px,x.z-pz)<.05,'steht am Wegpunkt')}was=x.walking})
  assert.ok(top>ELENA.speed*.5,'sie geht wirklich: '+top)
  assert.ok(top<=ELENA.speed+1e-9)
  assert.ok(jerk<=Math.max(ELENA.accel,ELENA.brake)+1e-6,'Tempo ändert sich ohne Sprung: '+jerk)
- assert.ok(e.post>0,'mindestens einen Wegpunkt erreicht')
+ assert.ok(arrived>=1,'mindestens einen Wegpunkt erreicht')
 })
 
 test('Elena: bleibt im Gesprächsbereich um places.elena',()=>{
