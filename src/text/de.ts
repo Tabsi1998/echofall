@@ -17,12 +17,16 @@ export default {
 
  "back": "Zurück",
 
+ "camp.here": "Du bist im Lager. Hier kannst du von Hand speichern.",
+ "camp.tag": "LAGER",
+ "camp.text": "Wähle einen Platz. Ein belegter Platz wird überschrieben.",
+ "camp.title": "Im Lager speichern",
  "cancel": "Abbrechen",
 
  "chapter.01.title": "Letztes Signal",
 
  "confirm.tag": "SOLO",
- "confirm.text": "Der bisherige Solo-Spielstand wird ersetzt.",
+ "confirm.text": "Der laufende Solo-Spielstand und der letzte Kontrollpunkt werden ersetzt. Deine Lager-Stände bleiben.",
  "confirm.title": "Neu beginnen?",
 
  "credits.failed": "Die Credits konnten nicht geladen werden.",
@@ -50,6 +54,7 @@ export default {
  "found.tag": "FUNDSTÜCK",
 
  "goal.cell": "Berg die Energiezelle",
+ "goal.done": "Kapitel abgeschlossen",
  "goal.elena": "Sprich mit Elena",
  "goal.gate": "Öffne Depot 07",
  "goal.grid": "Verteile den Strom",
@@ -139,6 +144,7 @@ export default {
  "line.system.no_energy": "Impuls braucht 50 Energie.",
  "line.system.no_ammo": "Keine Munition mehr.",
  "line.system.no_scan": "Scan braucht 20 Energie.",
+ "line.system.saved": "Stand im Lager gesichert.",
  "line.system.scan_empty": "Scan ohne Ergebnis. Keine Maschine in 45 Metern.",
  "line.system.out_of_range": "Maschine außerhalb der Reichweite von 12 Metern.",
 
@@ -155,6 +161,8 @@ export default {
  "menu.coop.hint": "2 – 8 im Netz",
  "menu.hint": "↑ ↓   Wählen   ·   Enter   Bestätigen   ·   Esc   Zurück",
  "menu.label": "Hauptmenü",
+ "menu.load": "Spielstände",
+ "menu.load.hint": "Kontrollpunkt und Lager",
  "menu.new": "Neue Geschichte",
  "menu.new.hint": "Solo",
  "menu.resume": "Fortsetzen",
@@ -165,8 +173,10 @@ export default {
  "net.offline": "LAN OFFLINE",
  "net.online": "● LAN ONLINE",
 
+ "pause.camp": "Im Lager speichern",
  "pause.help": "WASD laufen · Umschalt sprinten · Leertaste springen · Maus oder Pfeile umsehen · F benutzen (Tor, Zellen, Schaltwarte und Mast: F halten) · 1–3 antworten · G Impuls · H heilen · M Karte · J Journal\n\n2 Pistole · 1 ECHO-Gerät · Linksklick schießen · Rechtsklick zielen · R nachladen\n\nT Scan: zeigt den Wächter mit Schwachstellen und Sichtkegel durch Wände, er hört das Signal aber in der Nähe · 1 oder Mausrad wechselt den Modus am Gerät\n\nC ducken (leiser, später gesehen, Bänke decken) · Q und E lehnen · Leertaste an der Bahnsteigkante: hochziehen",
  "pause.leave": "Raum verlassen",
+ "pause.load": "Spielstand laden",
  "pause.quit": "Speichern und beenden",
  "pause.resume": "Weiterspielen",
  "pause.tag.coop": "LAN   /   Die Welt läuft weiter",
@@ -204,6 +214,9 @@ export default {
 
  "save.failed": "Speichern nicht möglich",
 
+ "saves.tag": "SOLO   /   SPIELSTÄNDE",
+ "saves.text": "Das Spiel sichert laufend und an jedem Kontrollpunkt. In Lagern (Wartungsraum, Depot 07) speicherst du in der Pause von Hand.",
+ "saves.title": "Spielstand laden",
  "settings.apply": "Neu laden und anwenden",
  "settings.controls": "BEDIENUNG",
  "settings.display": "DARSTELLUNG",
@@ -225,6 +238,13 @@ export default {
  "settings.tag": "ECHOFALL   /   OPTIONEN",
  "settings.title": "Einstellungen",
 
+ "slot.auto": "Zuletzt gespielt",
+ "slot.camp1": "Lager 1",
+ "slot.camp2": "Lager 2",
+ "slot.camp3": "Lager 3",
+ "slot.check": "Kontrollpunkt",
+ "slot.empty": "frei",
+ "slot.info": "{slot} · {goal} · {min} min",
  "start.failed": "Start fehlgeschlagen · {reason}",
 
  "talk.elena.accept": "Gib mir den Zugang zum Depot.",
