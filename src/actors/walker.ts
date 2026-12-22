@@ -120,6 +120,8 @@ export function walker(scene: THREE.Scene, spotShadow: boolean, model: GLTF) {
   scene.add(thigh, knee, shin, ankle, foot, piston)
   return {side, hipJ, thigh, knee, shin, ankle, foot, bp, rp, plant: V(), from: V(), to: V(), t: 1, moving: false, yaw: 0, fy0: 0, fy: 0}
  })
+ let motion = 0 // Gelenkbewegung 0…1 für den Servoklang (#15): Knie und Sensorkopf, geglättet
+ const kneeWas = [V(), V()]; let sensorWas = 0
  let first = true, lastMove = 0, frozen = 0, downK = 0, flinch = 0, jolt = 0, lastStruck = 0
  const bodyPos = V(), vel = V(), prev = V()
  let bob = 0, sway = 0, heading = 0
@@ -159,6 +161,7 @@ export function walker(scene: THREE.Scene, spotShadow: boolean, model: GLTF) {
  return {
   root, body, spot, onStep,
   get position() {return bodyPos},
+  get motion() {return motion},
   // Sensorkopf und Kühler am Rücken in Weltkoordinaten (Funken, Rauch)
   head: () => sensor.getWorldPosition(V()), vent: () => body.localToWorld(V(0, .5, -1.5)),
   // Schuss: Mündungsfeuer und Rückstoß, liefert die Mündung in Weltkoordinaten (Start der Leuchtspur)
@@ -222,6 +225,9 @@ export function walker(scene: THREE.Scene, spotShadow: boolean, model: GLTF) {
     if (l.moving) l.fy = l.fy0 + Math.atan2(Math.sin(l.yaw - l.fy0), Math.cos(l.yaw - l.fy0)) * l.t
     l.foot.position.copy(l.plant); l.foot.rotation.set(l.moving ? -Math.sin(l.t * Math.PI) * .25 : 0, l.fy, 0, 'YXZ')
    }
+   // Servos hört man, wenn sich Gelenke bewegen: Kniegeschwindigkeit (m/s) und Drehung des Sensorkopfs (rad/s)
+   let joints = 0
+   legs.forEach((l, i) => {joints += l.knee.position.distanceTo(kneeWas[i]) / Math.max(dt, 1e-3); kneeWas[i].copy(l.knee.position)})
    // Sensor sucht: Patrouille schwenkt, Jagd richtet Kopf und Waffe auf das Ziel
    const hunt = mode === 'hunt' && Number.isFinite(fight.tx)
    const dx = (fight.tx ?? 0) - bodyPos.x, dz = (fight.tz ?? 0) - bodyPos.z, dist = Math.hypot(dx, dz)
@@ -230,6 +236,8 @@ export function walker(scene: THREE.Scene, spotShadow: boolean, model: GLTF) {
    sensor.rotation.y += (sweep - sensor.rotation.y) * Math.min(1, dt * (hunt || blind || flinch > 0 ? 6 : 2))
    const tilt = down ? .55 : hunt ? Math.max(.04, Math.atan2(2.4, Math.max(2, dist)) - .03) : .12 + Math.sin(t * .4) * .04
    sensor.rotation.x += (tilt - sensor.rotation.x) * Math.min(1, dt * 4)
+   joints += Math.abs(sensor.rotation.y - sensorWas) / Math.max(dt, 1e-3) * .8; sensorWas = sensor.rotation.y
+   motion += (Math.min(1, joints > 25 ? 0 : joints / 2.2) - motion) * Math.min(1, dt * 8) // Sprung beim Hinstellen zählt nicht
    // Warnung: Sensor glüht rot auf, Leuchten blinken schneller, Zielstrahl wird dichter
    const warnK = frozen < .5 && !dead && fight.aim ? Math.min(1, fight.aim / FIGHT.warn) : 0
    const firing = frozen < .5 && (fight.burst ?? 0) > 0

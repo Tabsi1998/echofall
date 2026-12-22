@@ -1,0 +1,51 @@
+{
+  "_info": "Je Figur eine feste Stimme (#20). ref: Referenzaufnahme im Werkzeugordner (voice/ref/), nicht im Repo. lines: zusätzliche Schlüssel, die die Figur spricht (außer line.*/intro.*). probe: drei Zeilen für die Hörprobe (Schlüssel aus de.ts oder freier Probetext). approved: erst nach Fabians Freigabe der Hörprobe auf true setzen, vorher erzeugt --all diese Figur nicht. eq: [Frequenz Hz, Güte, dB]. funk: Funkfilter-Fassung zusätzlich erzeugen.",
+  "engine": "chatterbox",
+  "language": "de",
+  "figures": {
+    "elena": {
+      "name": "Elena Voss",
+      "ref": "voice/ref/elena.wav",
+      "mood": "ruhig, erschöpft, warm; Sanitäterin unter Druck",
+      "exaggeration": 0.45, "cfg_weight": 0.45, "temperature": 0.75, "seed": 2011,
+      "eq": [[220, 1.0, -2.0], [3200, 1.2, 2.0]],
+      "funk": true, "approved": false,
+      "probe": ["line.elena.talk_first", "line.elena.gate_open", "line.elena.spare"]
+    },
+    "marcus": {
+      "name": "Marcus",
+      "ref": "voice/ref/marcus.wav",
+      "mood": "knapp, angespannt, väterlich; spricht fast nur über Funk",
+      "exaggeration": 0.55, "cfg_weight": 0.4, "temperature": 0.7, "seed": 2012,
+      "eq": [[140, 0.9, 1.5], [2800, 1.0, 2.5]],
+      "funk": true, "approved": false,
+      "probe": ["line.marcus.cover", "line.marcus.bot_down", "intro.marcus"]
+    },
+    "emma": {
+      "name": "Emma Falk",
+      "ref": "voice/ref/emma.wav",
+      "mood": "jung, leise, eindringlich; Aufnahme von Tonband und Funk",
+      "exaggeration": 0.6, "cfg_weight": 0.35, "temperature": 0.8, "seed": 2013,
+      "eq": [[300, 1.0, -1.5], [4500, 1.0, 1.5]],
+      "funk": true, "approved": false,
+      "probe": ["intro.emma", "line.emma.tape", "Papa, ich bin's. Hörst du mich?"]
+    },
+    "jonas": {
+      "name": "Jonas Falk",
+      "alias": ["daniel"],
+      "ref": "voice/ref/jonas.wav",
+      "mood": "müde, gefasst, entschlossen; Vater auf der Suche",
+      "exaggeration": 0.4, "cfg_weight": 0.5, "temperature": 0.7, "seed": 2014,
+      "eq": [[120, 0.9, 1.0], [3000, 1.1, 2.0]],
+      "funk": false, "approved": false,
+      "lines": ["talk.elena.accept", "talk.elena.other", "talk.elena.accept2"],
+      "probe": ["talk.elena.accept", "talk.elena.other", "talk.elena.accept2"]
+    },
+    "system": {"name": "System", "speak": false}
+  },
+  "piper": {
+    "_info": "Ersatz-Modell, falls Chatterbox nicht mehr läuft: --engine piper. model: .onnx-Stimme im Werkzeugordner.",
+    "model": "voice/piper/de_DE-thorsten-high.onnx",
+    "length_scale": 1.0
+  }
+}
