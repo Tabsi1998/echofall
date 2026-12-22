@@ -2,6 +2,9 @@
 
 ## [Unreleased] – 0.4.0 „Erster Eindruck“
 ### Behoben
+- Draisine im Koop: Ein Mitspieler auf dem Gleis hält sie jetzt auf, statt dass sie durch ihn hindurchfährt und er danach festsitzt. Ein Fundstück neben dem Gleis (Zugprotokoll) lässt sich aufheben, auch wenn die Draisine daneben steht.
+- Aussehen „Standard“ von ECHO-Gerät und Pistole entspricht wieder den bisherigen Farben.
+- Team-Deathmatch: Wer kurz die Verbindung verliert, ist bis zur Rückkehr unsichtbar und nicht treffbar (10 s Zeit zum Wiederverbinden, danach frisch am Start). Rechtsklick zielt, aus der Hüfte streut es doppelt.
 - Wächter-Feinschliff nach eigenem Durchspielen: Er bemerkt einen aus der Nähe (6 m) auch von hinten, trifft aber weniger hart (5 statt 7 je Schuss, Tritt 20, Pause 1,8 s) – im Offenen hält man rund 20 s statt 10 s durch.
 - Ego-Arme: Die linke Hand kommt nicht mehr alle halbe Minute leer ins Bild (Animation auf die ruhige Phase begrenzt).
 - Schaltwarte lesbar: drei gedimmte Anzeigen statt des grellen Streifens, kein Gras mehr im Stellwerk.
@@ -9,6 +12,15 @@
 - Weiße Welt bei langsamer Leitung: Das Spiel wartet jetzt, bis alle Texturen geladen sind, und zeigt den Fortschritt.
 
 ### Neu
+- Sammelstücke und Herausforderungen in Grayford (#65): Neun Fundstücke erzählen, was hier passiert ist – zwei Tonbänder, zwei Notizen, zwei Kinderzeichnungen von Emma und drei Spuren von ihr (Haarspange, Kreidepfeil, Schal). Zugprotokoll und Band 7 zählen mit. Jedes erscheint als Einblendung und steht danach im Journal.
+- Drei Herausforderungen, gewertet am Kapitelende: Ungesehen (der Wächter erfasst dich nie), Ohne Gewalt (du fährst ihn nie herunter), Bestzeit (unter 12 Minuten). Jede schaltet ein Aussehen frei: ECHO-Gerät in Nachtblau oder Kreideweiß, Pistole brüniert.
+- Maschinen-Archiv: Jeder Scan mit Treffer füllt den Eintrag zum Wächter weiter (Grunddaten, Sinne, Schwachstellen).
+- Neuer Menüpunkt „Archiv“: Fundstücke mit Text, Herausforderungen mit Bestzeit, Maschinen und die Wahl des Aussehens. Grayford zeigt den Fortschritt in Prozent, 100 % erst, wenn alles da ist. Der Fortschritt bleibt über Spielstände hinweg erhalten (`echofall.archiv`). Logiktests in `tests/collect.test.mjs`.
+- Draisine (#51): Auf Gleis 2 steht eine Handhebel-Draisine. F steigt auf und ab, W/S pumpt in Blickrichtung entlang des Gleises, sie rollt nach und bremst langsam (bis 6,5 m/s). Sie ist laut: Ab Schritttempo hört der Wächter sie, bei voller Fahrt auf 32 m, und sieht nach. Am Prellbock im Norden ist vorerst Schluss, dort geht es später in die nächste Region. Wächter und Draisine laufen nicht durcheinander durch, geduckt deckt sie wie eine Bank.
+- Eigene Draisinen-Klänge (Rollen mit Schienenstößen, Pumphebel, Anstoßen) aus `tools/audio/build_cart.py`, rechnerisch erzeugt. Logiktests in `tests/cart.test.mjs`.
+- Team-Deathmatch (#55): eigener PvP-Modus bis 8 Spieler, getrennt von der Geschichte, auf der Karte „Rangierhalle“ mit Wagen, Stützen und halbhohen Kisten. Zwei Teams (Nord/Süd), automatisch ausgeglichen; Runde bis 30 Abschüsse oder 10 Minuten, dann 10 s Pause und neue Runde. Waffenwahl Pistole, Karabiner oder Flinte (Tasten 1–3), Kopftreffer zählen mehr, kein Teambeschuss, 2 s Startschutz, Wiedereinstieg nach 3 s.
+- Schutz gegen Schummeln: Der Server rechnet Ort, Tempo, Kollision, Munition, Schussfolge, Treffer, Punkte und Teams selbst; vom Client kommen nur Laufrichtung, Blickrichtung beim Schuss, Waffenwahl und Nachladen. Zu viele Nachrichten trennen die Verbindung.
+- Team-Deathmatch spielbar über „Team-Deathmatch“ im Hauptmenü (eigene Seite `tdm.html`, schlichte Prototyp-Grafik mit Punktestand, Uhr, Abschussliste und Tabelle auf Tab). Logiktests in `tests/tdm.test.mjs`, Runde mit 8 Verbindungen gegen den echten Server: `tests/tdm_network.mjs`.
 - Tastenbelegung: Lehnen auf Q (links) und E (rechts). Benutzen, Halten und die erste Antwort liegen jetzt auf F, der Impuls auf G. Geschossen wird nur noch mit der linken Maustaste.
 - Spieler-Geräusche (#26): Nach dem Rennen hört man den eigenen Atem, er beruhigt sich in einigen Sekunden. Kleidung raschelt beim Ducken, Aufstehen, Lehnen und Loslaufen. Landen hat einen eigenen Aufsetzer, lauter nach tieferem Fall.
 - Waffenklang (#19): Der Schuss hat einen Nachhall je Umgebung – im Freien kommt der Widerhall spät von den Bergen, unter dem Bahnsteigdach flattert er kurz und hart, im Depot ist er dicht und dumpf. Die Hülse fällt hörbar auf Pflaster, Holz oder (leiser) Schotter.

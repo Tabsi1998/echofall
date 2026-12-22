@@ -20,7 +20,7 @@ test('Unbekannte Sprache wird abgelehnt, Deutsch bleibt',()=>{
 test('Jeder im Code und in der Seite benutzte Schlüssel steht in der Sprachdatei',()=>{
  const used=new Set()
  for(const f of files('src'))for(const m of readFileSync(f,'utf8').matchAll(/\bt\('([a-z0-9_.]+)'[,)]/g))used.add(m[1])
- for(const m of readFileSync('public/index.html','utf8').matchAll(/data-t(?:-label|-hint)?="([^"]+)"/g))used.add(m[1])
+ for(const page of ['public/index.html','public/tdm.html'])for(const m of readFileSync(page,'utf8').matchAll(/data-t(?:-label|-hint)?="([^"]+)"/g))used.add(m[1])
  for(const m of readFileSync('src/client.ts','utf8').matchAll(/radio\('(\w+)',(?:[^'()]*\?)?'(line\.[a-z_.]+)'(?::'(line\.[a-z_.]+)')?\)/g)){used.add('who.'+m[1]);used.add(m[2]);if(m[3])used.add(m[3])}
  assert.ok(used.size>100,'Suche findet zu wenig: '+used.size)
  const missing=[...used].filter(k=>!(k in de))

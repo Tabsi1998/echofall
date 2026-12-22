@@ -1,5 +1,5 @@
 import {Client} from '@colyseus/sdk'
-import {initial,spawn,move,tick,action,near,interact,target,goal,places,machine,grounded,fire,GUN,ECHO} from './sim'
+import {initial,spawn,move,tick,action,near,interact,target,goal,places,machine,grounded,fire,GUN,ECHO,CART} from './sim'
 import {t} from './text/index'
 import {texturesReady,sharpen} from './render/materials'
 import {scene,load,events as viewEvents} from './view'
@@ -9,6 +9,7 @@ import {parse} from './ui/markdown'
 import * as nav from './ui/nav'
 import {order,remember} from './render/quality'
 import {KEYS,migrate} from './store'
+import {ITEMS,KINDS,CHALLENGES,MACHINES,SKINS,clean,record,results,percent,count,unlocked} from './collect'
 import * as audio from './audio/engine'
 import * as ambience from './audio/ambience'
 import * as menuSound from './audio/menu'
@@ -24,6 +25,7 @@ try{migrate(localStorage)}catch{} // alte Spielstände (gig.*) einmalig überneh
 const saveKey=KEYS.save
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}}
 const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}
+let archive=clean(read(KEYS.archive))
 let intro=0,sceneLine=0
 let view,room,s,id,active=false,busy=false,yaw=0,pitch=0,keys=new Set(),drag=false,panel='',radEnd=0,lastSave=0,lastStep=0,wasGround=true,fallV=0,lastY=0,lastPose=-1,wasWalking=false,previous={},disconnected=false
 const client=new Client(location.origin)
@@ -66,7 +68,7 @@ addEventListener('pointerdown',wake,true);addEventListener('keydown',wake,true)
 document.addEventListener('focusin',e=>{if(sound&&scope()?.contains(e.target as Node))menuSound.ui('move')})
 document.addEventListener('click',e=>{if(sound&&(e.target as HTMLElement).closest?.('button'))menuSound.ui('ok')},true)
 function saved(){const v=read(saveKey);return v?.s?.players?.solo&&Number.isFinite(v.yaw)?v:null}
-function refresh(){const v=saved();$('resume').hidden=!v;if(v)$('resumeInfo').textContent=t('menu.resume.info',{min:Math.floor((v.s.time||0)/60)})}
+function refresh(){$('archiveInfo').textContent=t('menu.archive.hint',{v:percent(archive)});const v=saved();$('resume').hidden=!v;if(v)$('resumeInfo').textContent=t('menu.resume.info',{min:Math.floor((v.s.time||0)/60)})}
 refresh()
 const first=()=>nav.items($('menu'))[0]?.focus()
 first()
@@ -158,7 +160,26 @@ async function credits(){
   else{const t=el('table'),h=el('tr');for(const c of b.head)h.append(el('th',c));t.append(h);for(const r of b.rows){const tr=el('tr');for(const c of r)tr.append(el('td',c));t.append(tr)}box.append(t)}
  }
 }
-$('settings').onclick=settings;$('credits').onclick=credits
+// Archiv (#65): Fundstücke, Herausforderungen, Maschinen und Aussehen über alle Spielstände hinweg
+function skins(){for(const part of ['echo','gun'] as const)view?.arms?.skin(part,SKINS[archive.skin[part]].color)}
+function keep(){archive=record(archive,s);put(KEYS.archive,archive);refresh()}
+function archivePanel(){
+ const lines=[t('archive.percent',{v:percent(archive)})]
+ for(const kind of KINDS){
+  const [n,all]=count(archive,kind);lines.push('',t('archive.kind',{kind:t('collect.kind.'+kind),n,all}))
+  for(const i of ITEMS.filter(i=>i.kind===kind))lines.push(archive.found[i.k]?t('place.'+i.k)+'  ·  '+t(i.k==='note'||i.k==='tape'?'journal.'+i.k:'collect.'+i.k):t('archive.missing'))
+ }
+ lines.push('',t('archive.challenges'))
+ for(const c of CHALLENGES)lines.push(t('challenge.'+c.k)+'  ·  '+t(archive.done[c.k]?'archive.done':'archive.open')+'  ·  '+t('challenge.'+c.k+'.text')+'  ·  '+t('archive.unlock',{skin:t('skin.'+c.skin)}))
+ const best=archive.best.grayford;if(best)lines.push(t('archive.best',{min:Math.floor(best/60),sec:Math.floor(best%60)}))
+ lines.push('',t('archive.machines'))
+ for(const m of MACHINES){const n=Math.min(m.need,archive.scans[m.k]||0);lines.push(t('machine.'+m.k)+'  ·  '+t('archive.scans',{n,all:m.need}));for(let i=0;i<=n;i++)if(i||!n)lines.push(t('machine.'+m.k+'.'+i))}
+ // Aussehen umschalten: nur Freigeschaltetes, der Knopf springt zum nächsten
+ const next=part=>{const list=unlocked(archive).filter(k=>SKINS[k].part===part);archive.skin[part]=list[(list.indexOf(archive.skin[part])+1)%list.length];put(KEYS.archive,archive);skins();archivePanel()}
+ show('archive',t('archive.tag'),t('archive.title'),lines.join('\n'),[[t('back')],[t('archive.skin.echo',{name:t('skin.'+archive.skin.echo)}),()=>next('echo')],[t('archive.skin.gun',{name:t('skin.'+archive.skin.gun)}),()=>next('gun')]])
+}
+$('settings').onclick=settings;$('credits').onclick=credits;$('archive').onclick=archivePanel
+$('arena').onclick=()=>{location.href='tdm.html'} // Team-Deathmatch auf eigener Seite (#55)
 // Die Auswahl folgt der Maus: ein Eintrag ist markiert, egal womit man bedient
 $('start').onmouseover=$('choices').onmouseover=e=>(e.target as HTMLElement).closest?.('button')?.focus()
 $('lan').onclick=()=>{$('start').hidden=true;$('rooms').hidden=false;poll();$('name').focus()}
@@ -193,7 +214,7 @@ async function start(code,v=null){
  busy=true;$('error').textContent=progress||t('load.start')
  try{
  wake();audio.hush(false);const sounds=ambience.init();await boot()
- await sounds // sonst gingen die ersten Klänge (Funk, Tor) verloren, wenn die Grafik schon im Cache liegt
+ skins();await sounds // sonst gingen die ersten Klänge (Funk, Tor) verloren, wenn die Grafik schon im Cache liegt
  s=v?.s||initial();yaw=v?.yaw||0;pitch=v?.pitch||0;id='solo';disconnected=false
  if(code){
   opt.name=$('name').value.trim().slice(0,16);put(saveKey+'.options',opt)
@@ -205,7 +226,7 @@ async function start(code,v=null){
   r.onLeave(()=>{if(room===r){exit();$('error').textContent=t('rooms.left')}})
  }
  s.players[id]??=spawn()
- previous={...s,hp:s.players[id].hp,hits:s.players[id].hits,reload:s.players[id].reload,botMode:s.bot.mode,boots:s.bot.boots||0};lastFire=s.fired||0
+ previous={...s,hp:s.players[id].hp,hits:s.players[id].hits,reload:s.players[id].reload,botMode:s.bot.mode,boots:s.bot.boots||0,cart:{...s.cart}};lastFire=s.fired||0
  $('error').textContent='';await leaveMenu()
  if(code&&!room)return // Raum wurde während des Übergangs geschlossen, exit() hat schon aufgeräumt
  $('menu').hidden=true;$('hud').hidden=false;active=true
@@ -304,8 +325,9 @@ function use(){
 }
 function finish(){
  const title=t('ending.'+s.grid+'.title'),line=t('ending.'+s.grid+'.text')
- const trophies=Number(s.tape)+Number(s.note)
- show('end',t('end.tag'),title,line+'\n\n'+t('end.stats',{found:trophies,min:Math.floor(s.time/60),sec:Math.floor(s.time%60),hits:s.players[id].hits})+'\n\n'+t('end.next'),[[t('end.menu'),exit]])
+ keep();const [trophies,all]=count(record(clean(null),s))
+ const list=results(s).map(c=>t('challenge.'+c.k)+' '+t(c.ok?'archive.done':'archive.open')).join('  ·  ')
+ show('end',t('end.tag'),title,line+'\n\n'+t('end.stats',{found:trophies,all,v:percent(archive),min:Math.floor(s.time/60),sec:Math.floor(s.time%60),hits:s.players[id].hits})+'\n'+t('end.challenges',{list})+'\n\n'+t('end.next'),[[t('end.menu'),exit]])
 }
 function map(){
  show('map',t('map.tag'),t('map.title'),t('map.legend'),[[t('back')]])
@@ -314,11 +336,11 @@ function map(){
 function journal(){
  const notes=[t('journal.head'),t('journal.start'),t(goal(s))+' · '+t('place.'+target(s))]
  if(s.met)notes.push(t('journal.met'))
- if(s.note)notes.push(t('journal.note'))
- if(s.tape)notes.push(t('journal.tape'))
+ for(const i of ITEMS)if(s[i.k])notes.push(t(i.k==='note'||i.k==='tape'?'journal.'+i.k:'collect.'+i.k))
  if(s.grid)notes.push(t('journal.grid',{what:t('journal.grid.'+s.grid)}))
  if(room)notes.push(t('journal.team',{names:Object.values(s.players).map(p=>p.name).join(' / ')}))
- show('journal',t('journal.tag',{found:Number(s.note)+Number(s.tape)}),t('journal.title'),notes.join('\n\n'),[[t('back')],[t('journal.map'),map]])
+ const [found,all]=count(record(clean(null),s))
+ show('journal',t('journal.tag',{found,all}),t('journal.title'),notes.join('\n\n'),[[t('back')],[t('journal.map'),map]])
 }
 $('map').onclick=map;$('journal').onclick=journal
 // Zurück: Zwischensequenz überspringen, Fenster schließen, im Menü eine Ebene hoch, im Spiel pausieren
@@ -404,12 +426,18 @@ function events(p){
  if(s.met&&!previous.met){if(ask?.kind==='talk'||near(s,p)==='elena')speak('talk.elena.tag','line.elena.gate_open',[]);else radio('elena','line.elena.gate_open')}
  if(s.open&&!previous.open){audio.play('world.gate');radio('marcus','line.marcus.tape_hint')}
  if(s.owner&&!previous.owner){audio.play('int.latch');radio('elena','line.elena.cell_taken')}
- for(const k of ['note','tape','bag','ammo'])if(s[k]&&!previous[k]){audio.play('int.pickup');foundCard(k)}
+ for(const k of ['bag','ammo',...ITEMS.map(i=>i.k)])if(s[k]&&!previous[k]){audio.play('int.pickup');foundCard(k);keep()}
+ if((s.scanned?.walker||0)>(previous.scanned?.walker||0)||(s.done&&!previous.done))keep()
  if(s.note&&!previous.note)radio('marcus','line.marcus.logbook')
  if(s.tape&&!previous.tape)radio('emma','line.emma.tape')
  if(s.spare&&!previous.spare){audio.play('int.latch');radio('elena','line.elena.spare')}
  if(s.grid&&!previous.grid){audio.play('int.switch');radio('marcus','line.marcus.tower')}
  if(s.freeze&&!previous.freeze)audio.play('echo.pulse')
+ if(s.cart&&previous.cart){
+  if(s.cart.by!==previous.cart.by)audio.play('int.latch',{gain:.5})
+  if(s.cart.heard>previous.cart.heard)radio('marcus','line.marcus.cart_heard')
+  if(s.cart.end>previous.cart.end&&s.cart.end===1)radio('marcus','line.marcus.cart_end')
+ }
  // Scan: Welle hören; hat sie etwas gefunden, meldet sich das Gerät, sobald sie dort ankommt
  if((s.scans||0)>(previous.scans||0)&&!(s.time-(s.scanAt?.[3]??s.time)>1)){
   const at=s.scanAt||[p.x,p.z,0],own=Math.hypot(at[0]-p.x,at[1]-p.z)<1.5
@@ -427,10 +455,10 @@ function events(p){
  for(const q of s.fire||[]){if(q.n<=lastFire)continue;lastFire=q.n;if(q.by===id&&s.time-q.t<.5&&['sensor','joint','cooler','plate'].includes(q.k))mark(q.k)}
  if(s.bot.mode==='down'&&previous.botMode!=='down')radio('marcus','line.marcus.bot_down')
  if((s.bot.boots||0)>previous.boots)radio('marcus','line.marcus.bot_back')
- previous={...s,hp:p.hp,hits:p.hits,reload:p.reload,botMode:s.bot.mode,boots:s.bot.boots||0}
+ previous={...s,hp:p.hp,hits:p.hits,reload:p.reload,botMode:s.bot.mode,boots:s.bot.boots||0,cart:{...s.cart}}
 }
 // Treffer: roter Rand auf der Seite, von der geschossen wurde
-let hurtUntil=0,coverTold=false
+let hurtUntil=0,coverTold=false,cartHalf=-1,cartV=0
 function hurt(p){
  const rel=Math.atan2(s.bot.x-p.x,p.z-s.bot.z)+yaw
  $('hud').style.setProperty('--hx',(50-40*Math.sin(rel)).toFixed(0)+'%');hurtUntil=performance.now()+420
@@ -484,6 +512,14 @@ function animate(ms){
  if(pose!==lastPose||(walking&&!wasWalking&&onGround)){ambience.cloth(pose!==lastPose?1:.55);lastPose=pose}
  wasWalking=walking
  if(!disconnected)ambience.walkerHum(Math.hypot(p.x-s.bot.x,p.z-s.bot.z),s.bot.mode)
+ // Draisine (#51): Rollen, Pumphebel je Halbhub, Anstoßen am Prellbock oder an der Maschine
+ if(s.cart&&!disconnected){
+  const c=s.cart,d=Math.hypot(p.x-CART.x,p.z-c.z),half=Math.floor(c.pump/Math.PI)
+  ambience.cartRoll(d,c.v)
+  if(half!==cartHalf&&cartHalf>=0&&Math.abs(c.v)>.3)ambience.cart('pump',d,Math.min(1,Math.abs(c.v)/3))
+  if(Math.abs(cartV)>1.4&&c.v===0)ambience.cart('bump',d,Math.min(1,Math.abs(cartV)/CART.top+.3))
+  cartHalf=half;cartV=c.v
+ }
  if(walking&&onGround&&ms-lastStep>(p.duck?720:i.run?265:445)){ambience.playerStep(p.x,p.z,i.run,!!p.duck);lastStep=ms} // geduckt leise und langsam
  const [x,z]=places[target(s)],name=t('place.'+target(s)),dist=Math.hypot(p.x-x,p.z-z),bearing=Math.atan2(x-p.x,p.z-z)+yaw
  const degrees=Math.atan2(Math.sin(bearing),Math.cos(bearing))*180/Math.PI
@@ -531,7 +567,7 @@ if(new URLSearchParams(location.search).has('dev'))(window as any).ECHODEV={
  cam(x,z,y,pi){const p=s?.players?.[id];if(!p)return;p.x=x;p.z=z;yaw=y;pitch=pi;closePanel();endAsk();dropHold();radEnd=0;$('radio').hidden=true;return true},
  info:()=>(window as any).ECHOINFO?.(),
  state:()=>{const p=s?.players?.[id];return p&&{x:+p.x.toFixed(2),z:+p.z.toFixed(2),y:+p.y.toFixed(2),hp:p.hp,energy:p.energy,met:s.met,freeze:+s.freeze.toFixed(1),bot:s.bot.mode,botDist:+Math.hypot(p.x-s.bot.x,p.z-s.bot.z).toFixed(1),panel,
-  time:+s.time.toFixed(2),open:s.open,owner:!!s.owner,spare:s.spare,grid:s.grid,done:s.done,note:s.note,tape:s.tape,bag:s.bag,ask:ask?.kind||'',choices:ask?.choices.length||0,hold:+holdV.toFixed(2),found:!$('found').hidden,prompt:$('prompt').textContent,hits:p.hits,shot:s.bot.shot,warn:s.bot.warn,aim:+(s.bot.aim||0).toFixed(2),weapon,mag:p.mag,rounds:p.rounds,reload:+(p.reload||0).toFixed(2),fired:s.fired,last:s.fire?.at(-1)?.k||'',botHp:s.bot.hp,blind:+(s.bot.blind||0).toFixed(1),slow:+(s.bot.slow||0).toFixed(1),down:+(s.bot.down||0).toFixed(1),boots:s.bot.boots,ammo:s.ammo,mark:!$('hitmark').hidden,scan:+(s.bot.scan||0).toFixed(1),scans:s.scans||0,mode:echoMode,shown:+(view?.scan?.shown||0).toFixed(2),duck:!!p.duck,lean:p.lean||0,climb:!!p.climb,eye:+(view?ECHOSCENE.camera.position.y-p.y:0).toFixed(2),roll:+(view?ECHOSCENE.camera.rotation.z:0).toFixed(3)}},
+  time:+s.time.toFixed(2),open:s.open,owner:!!s.owner,spare:s.spare,grid:s.grid,done:s.done,note:s.note,tape:s.tape,bag:s.bag,ask:ask?.kind||'',choices:ask?.choices.length||0,hold:+holdV.toFixed(2),found:!$('found').hidden,prompt:$('prompt').textContent,hits:p.hits,shot:s.bot.shot,warn:s.bot.warn,aim:+(s.bot.aim||0).toFixed(2),weapon,mag:p.mag,rounds:p.rounds,reload:+(p.reload||0).toFixed(2),fired:s.fired,last:s.fire?.at(-1)?.k||'',botHp:s.bot.hp,blind:+(s.bot.blind||0).toFixed(1),slow:+(s.bot.slow||0).toFixed(1),down:+(s.bot.down||0).toFixed(1),boots:s.bot.boots,ammo:s.ammo,mark:!$('hitmark').hidden,scan:+(s.bot.scan||0).toFixed(1),scans:s.scans||0,mode:echoMode,shown:+(view?.scan?.shown||0).toFixed(2),duck:!!p.duck,lean:p.lean||0,climb:!!p.climb,eye:+(view?ECHOSCENE.camera.position.y-p.y:0).toFixed(2),roll:+(view?ECHOSCENE.camera.rotation.z:0).toFixed(3),cart:s.cart&&{z:+s.cart.z.toFixed(2),v:+s.cart.v.toFixed(2),on:s.cart.by===id,end:s.cart.end,heard:s.cart.heard}}},
  // Pistole in Prüfskripten: Wechsel, Schuss in Blickrichtung, Zielen, Blick auf einen Punkt in der Welt
  weapon:w=>swapTo(w),fire:()=>shoot(),ads:v=>{ads=!!v},give:o=>{Object.assign(s,o)},me:o=>{Object.assign(s.players[id],o)},
  lookAt(x,y,z){const p=s.players[id];yaw=Math.atan2(-(x-p.x),-(z-p.z));pitch=Math.atan2(y-(p.y+GUN.eye),Math.hypot(x-p.x,z-p.z));return [yaw,pitch]},

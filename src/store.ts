@@ -1,5 +1,5 @@
 // Speicher-Schlüssel im Browser. Bis 0.3 hießen sie gig.*, seit 0.4 echofall.*.
-export const KEYS = {save: 'echofall.grayford.03', options: 'echofall.grayford.03.options', graphics: 'echofall.grafik'}
+export const KEYS = {save: 'echofall.grayford.03', options: 'echofall.grayford.03.options', graphics: 'echofall.grafik', archive: 'echofall.archiv'}
 const OLD: [string, string][] = [['gig.grayford.03', KEYS.save], ['gig.grayford.03.options', KEYS.options], ['gig.grafik', KEYS.graphics]]
 type Store = Pick<Storage, 'getItem' | 'setItem'>
 // Einmalige Übernahme: alte Einträge werden kopiert, wenn es den neuen noch nicht gibt. Die alten bleiben liegen, es geht nichts verloren.

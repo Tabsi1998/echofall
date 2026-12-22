@@ -21,11 +21,13 @@ const ONE: Record<string, string[]> = {
  'player.cloth': ['cloth_1', 'cloth_2', 'cloth_3'], 'player.land': ['land_1', 'land_2'], 'gun.shell': ['shell_1', 'shell_2', 'shell_3'],
  'gun.tail.open': ['gun_tail_open'], 'gun.tail.roof': ['gun_tail_roof'], 'gun.tail.inside': ['gun_tail_inside'],
  'walker.hydraulic': ['walker_hydraulic_1', 'walker_hydraulic_2'], 'bot.alert': ['bot_alert'], 'bot.search': ['bot_search'], 'bot.calm': ['bot_calm'],
+ // Draisine (#51): tools/audio/build_cart.py
+ 'cart.pump': ['cart_pump'], 'cart.bump': ['cart_bump'],
  'bullet.cover': ['bullet_impact_1', 'bullet_impact_2', 'bullet_impact_3'], 'bullet.ground': ['bullet_ground_1', 'bullet_ground_2'], 'bullet.pass': ['bullet_pass_1', 'bullet_pass_2'],
 }
 const LOOPS = {open: 'amb_rain_open', roof: 'amb_rain_roof', inside: 'amb_rain_inside', wind: 'amb_wind', wire: 'amb_wire'} as const
 // Schleifen, die nicht an der Zone hängen: eigener Atem (nach dem Rennen), Summen des Wächters (nach Entfernung)
-const OWN = {breath: 'player_breath', hum: 'walker_hum'} as const
+const OWN = {breath: 'player_breath', hum: 'walker_hum', roll: 'cart_roll'} as const
 type Layer = keyof typeof LOOPS
 let layers: Partial<Record<Layer, NonNullable<ReturnType<typeof audio.loop>>>> = {}
 let own: Partial<Record<keyof typeof OWN, NonNullable<ReturnType<typeof audio.loop>>>> = {}, effort = 0
@@ -116,6 +118,15 @@ export function shotTail(own_: boolean, d = 0, x = 0, z = 0) {
 export function walkerHum(d: number, mode: string) {
  if (off) return
  own.hum?.gain(mode === 'down' ? 0 : Math.max(0, 1 - d / 26) ** 2 * (mode === 'hunt' ? .7 : .45) * (here === 'inside' ? .5 : 1), .3)
+}
+// Draisine (#51): Rollen nach Tempo (v in m/s) und Abstand d, Pumphebel und Anstoßen als Einzelklänge. Weit zu hören, wie für den Wächter.
+export function cartRoll(d: number, v: number) {
+ if (off) return
+ own.roll?.gain(Math.min(1, Math.abs(v) / 5) ** 1.3 * Math.max(0, 1 - d / 60) * (here === 'inside' ? .45 : 1), .15)
+}
+export function cart(kind: 'pump' | 'bump', d: number, strength = 1) {
+ const g = Math.max(0, 1 - d / 45) * strength
+ if (!off && g > .02) audio.play('cart.' + kind, {gain: (kind === 'bump' ? 1.3 : .8) * g, vary: .1})
 }
 // Donner zum Wetterleuchten: je stärker der Blitz, desto näher und lauter
 export function thunder(strength: number) {
