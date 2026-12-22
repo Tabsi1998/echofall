@@ -11,6 +11,7 @@ import {rain, streaks, groundMist} from './world/atmo'
 import {dressing} from './world/dressing'
 import {lightning} from './world/lightning'
 import {LightPool} from './render/lights'
+import {installGI, bakeGI} from './render/gi'
 import {human, Human} from './actors/human'
 import {walker} from './actors/walker'
 import {gunfire} from './actors/gunfire'
@@ -28,7 +29,7 @@ export const events = {step: [] as ((d: number) => void)[], flash: [] as ((stren
 export type Shot = {pos: [number, number, number], look: [number, number, number], fov?: number, figure?: [number, number, number]}
 
 export function scene() {
- heightFog()
+ heightFog(); installGI()
  const renderer = new THREE.WebGLRenderer({powerPreference: 'high-performance', antialias: false, stencil: false})
  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap
  document.body.append(renderer.domElement)
@@ -55,6 +56,7 @@ export function scene() {
  moon.shadow.mapSize.set(profile.shadow, profile.shadow)
  Object.assign(moon.shadow.camera, {left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 120})
  moon.shadow.bias = -.0004; moon.shadow.normalBias = .03
+ moon.shadow.radius = profile.shadowSoft // weichere Schattenkanten (PCF-Filterbreite), Niedrig bleibt hart und billig
  scene.add(moon, moon.target)
  const world = new THREE.Group(); scene.add(world)
  const M = stationMaterials()
@@ -66,6 +68,9 @@ export function scene() {
  const streak = streaks(scene)
  const pool = new LightPool(scene, profile.spots, profile.points, profile.lampShadows)
  const dress = dressing(scene, world, lib, M, profile, streak, pool)
+ for (const l of pool.spots) l.shadow.radius = profile.shadowSoft
+ // Indirektes Licht (#34): Dach- und Raumabdeckung plus Rückstrahlung der festen Lampen, einmal beim Aufbau gerechnet
+ const giInfo = bakeGI(pool.sources)
  const weather = rain(scene, profile)
  const mist = groundMist(scene, profile.mist)
  // Figuren
@@ -96,7 +101,7 @@ export function scene() {
  const pipe = pipeline(renderer, scene, camera, profile, image)
 
  ;(window as any).ECHOSCENE = {scene, renderer, camera, moon, elena, pipe, arms, hero, scan}; (window as any).ECHOTHREE = THREE
- ;(window as any).ECHOINFO = () => ({profile: profileKey, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs?.length, trees, aa: image.aa, up: image.up, plan: pipe.plan})
+ ;(window as any).ECHOINFO = () => ({profile: profileKey, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs?.length, trees, gi: giInfo, aa: image.aa, up: image.up, plan: pipe.plan})
  renderer.info.autoReset = false
  const eye = new THREE.Vector3()
  // Wetterleuchten hellt Himmel, Dunst und Gelände kurz auf
