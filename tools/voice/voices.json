@@ -1,5 +1,5 @@
 {
-  "_info": "Je Figur eine feste Stimme (#20). ref: Referenzaufnahme im Werkzeugordner (voice/ref/), nicht im Repo. probe: drei Zeilen für die Hörprobe (Schlüssel aus de.ts oder freier Probetext). approved: erst nach Fabians Freigabe der Hörprobe auf true setzen, vorher erzeugt --all diese Figur nicht. eq: [Frequenz Hz, Güte, dB]. funk: Funkfilter-Fassung zusätzlich erzeugen.",
+  "_info": "Je Figur eine feste Stimme (#20). ref: Referenzaufnahme im Werkzeugordner (voice/ref/), nicht im Repo. lines: zusätzliche Schlüssel, die die Figur spricht (außer line.*/intro.*). probe: drei Zeilen für die Hörprobe (Schlüssel aus de.ts oder freier Probetext). approved: erst nach Fabians Freigabe der Hörprobe auf true setzen, vorher erzeugt --all diese Figur nicht. eq: [Frequenz Hz, Güte, dB]. funk: Funkfilter-Fassung zusätzlich erzeugen.",
   "engine": "chatterbox",
   "language": "de",
   "figures": {
@@ -38,6 +38,7 @@
       "exaggeration": 0.4, "cfg_weight": 0.5, "temperature": 0.7, "seed": 2014,
       "eq": [[120, 0.9, 1.0], [3000, 1.1, 2.0]],
       "funk": false, "approved": false,
+      "lines": ["talk.elena.accept", "talk.elena.other", "talk.elena.accept2"],
       "probe": ["talk.elena.accept", "talk.elena.other", "talk.elena.accept2"]
     },
     "system": {"name": "System", "speak": false}

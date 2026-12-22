@@ -54,13 +54,18 @@ def speaker(key):
 
 
 def spoken(all_texts, cfg):
-    """Gesprochene Zeilen {id: (figur, text)}: alles unter line.* und intro.<figur> (ohne Bildschirm-Texte wie intro.tag)."""
+    """Gesprochene Zeilen {id: (figur, text)}: alles unter line.* und intro.<figur> (ohne Bildschirm-Texte wie intro.tag),
+    dazu die Schlüssel, die eine Figur unter "lines" ausdrücklich spricht (z. B. Jonas' Antworten talk.*)."""
     out = {}
     for k, v in all_texts.items():
         who = speaker(k)
         if not who or "{" in v or (k.startswith("intro.") and figure(cfg, who)[1] is None):
             continue
         out[k] = (who, v)
+    for who, f in cfg["figures"].items():
+        for k in f.get("lines", []):
+            if k in all_texts and "{" not in all_texts[k]:
+                out[k] = (who, all_texts[k])
     return out
 
 

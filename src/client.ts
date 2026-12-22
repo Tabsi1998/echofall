@@ -48,7 +48,7 @@ let booting=null,progress=''
 function boot(){
  return booting||=(async()=>{
   await load((n,total)=>{progress=t('load.progress',{n,total});if(busy)$('error').textContent=progress})
-  view=scene();viewEvents.step.push(ambience.walkerStep);viewEvents.flash.push(k=>ambience.thunder(k));viewEvents.fight.push(ambience.fight) // das Gewitter läuft im Menü und im Spiel durch
+  view=scene();audio.lite(view.profile==='niedrig');viewEvents.step.push(ambience.walkerStep);viewEvents.flash.push(k=>ambience.thunder(k));viewEvents.fight.push(ambience.fight) // das Gewitter läuft im Menü und im Spiel durch
   // Erst zeigen, wenn alle Texturen da sind: bei langsamer Leitung stünde man sonst in einer weißen Welt
   await texturesReady((n,total)=>{progress=t('load.textures',{n,total});if(busy)$('error').textContent=progress})
   document.body.classList.add('live')

@@ -95,13 +95,13 @@ export function botState(b: {mode?: string, seen?: number, aim?: number, burst?:
 // hum: Pegel und Tonhöhe von Aggregat/Scheinwerfer, layer: eigene Schleife des Zustands, servo: Antrieb pro Bewegung.
 // Streife: ruhiges Summen. Sicht: schnelles, hohes Zielticken. Jagd: Aggregat unter Last, tiefes Pochen.
 // Suche: wandernder Abtastton. Eingefroren: Summen sackt ab, es knistert. Ausgefallen: still.
-export const STATE: Record<BotState, {hum: number, rate: number, layer: string, layerGain: number, layerRate: number, servo: number}> = {
- patrol: {hum: .45, rate: 1, layer: '', layerGain: 0, layerRate: 1, servo: 1},
- sight: {hum: .6, rate: 1.12, layer: 'walker_lock', layerGain: .55, layerRate: 1, servo: 1.15},
- hunt: {hum: .75, rate: 1.06, layer: 'walker_strain', layerGain: .6, layerRate: 1, servo: 1.3},
- search: {hum: .5, rate: .97, layer: 'walker_seek', layerGain: .5, layerRate: 1, servo: .9},
- frozen: {hum: .35, rate: .62, layer: 'walker_frozen', layerGain: .7, layerRate: 1, servo: 0},
- down: {hum: 0, rate: .5, layer: '', layerGain: 0, layerRate: 1, servo: 0},
+export const STATE: Record<BotState, {hum: number, rate: number, layer: string, layerGain: number, servo: number}> = {
+ patrol: {hum: .45, rate: 1, layer: '', layerGain: 0, servo: 1},
+ sight: {hum: .6, rate: 1.12, layer: 'walker_lock', layerGain: .55, servo: 1.15},
+ hunt: {hum: .75, rate: 1.06, layer: 'walker_strain', layerGain: .6, servo: 1.3},
+ search: {hum: .5, rate: .97, layer: 'walker_seek', layerGain: .5, servo: .9},
+ frozen: {hum: .35, rate: .62, layer: 'walker_frozen', layerGain: .7, servo: 0},
+ down: {hum: 0, rate: .5, layer: '', layerGain: 0, servo: 0},
 }
 // Hörweite der Wächter-Schleifen (m), ab da still
 export const BOT_RANGE = 30

@@ -88,13 +88,16 @@ export function listen(x: number, y: number, z: number, yaw: number, room: Room)
 // Kette einer Quelle im Raum: Tiefpass (Luft, Wände) -> Richtung (HRTF für wichtige Quellen) -> Bus, dazu ein Anteil in den Hall.
 // Den Pegel nach Entfernung rechnen die Aufrufer selbst (ambience.ts), der Panner gibt nur die Richtung.
 type Place = {at?: At, hrtf?: boolean, cutoff?: number, send?: number}
+// Profil Niedrig (Intel-Onboard): HRTF kostet je Quelle eine eigene Faltung, dort genügt einfaches Stereo-Panning.
+let hrtfOk = true
+export function lite(on: boolean) {hrtfOk = !on}
 function chain(input: AudioNode, b: Bus, {at, hrtf = false, cutoff = 22000, send = 0}: Place) {
  const c = ctx!, nodes: AudioNode[] = []
  let out: AudioNode = input
  let lp: BiquadFilterNode | null = null, pan: PannerNode | null = null
  if (at || cutoff < 20000) {lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.min(22000, cutoff); lp.Q.value = .5; out.connect(lp); out = lp; nodes.push(lp)}
  if (at) {
-  pan = c.createPanner(); pan.panningModel = hrtf ? 'HRTF' : 'equalpower'; pan.distanceModel = 'linear'; pan.rolloffFactor = 0
+  pan = c.createPanner(); pan.panningModel = hrtf && hrtfOk ? 'HRTF' : 'equalpower'; pan.distanceModel = 'linear'; pan.rolloffFactor = 0
   pan.positionX.value = at.x; pan.positionY.value = at.y; pan.positionZ.value = at.z
   out.connect(pan); out = pan; nodes.push(pan)
  }

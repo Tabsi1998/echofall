@@ -41,6 +41,13 @@ class Lines(unittest.TestCase):
         self.assertIn("intro.emma", self.lines)
         self.assertEqual(self.lines["line.marcus.cover"][0], "marcus")
 
+    def test_jede_figur_hat_zeilen(self):
+        # --all darf keine freigegebene Figur ohne Zeilen lassen (Jonas spricht seine Antworten talk.*)
+        for who in ("elena", "marcus", "emma", "jonas"):
+            self.assertTrue(any(w == who for w, _ in self.lines.values()), who)
+        self.assertEqual(self.lines["talk.elena.accept"][0], "jonas")
+        self.assertNotIn("talk.elena.tag", self.lines)
+
     def test_alter_name_daniel(self):
         self.assertEqual(bv.figure(CFG, "daniel")[0], "jonas")
 
