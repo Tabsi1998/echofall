@@ -41,12 +41,29 @@ Danach läuft das Spiel auf `http://<server>:3100` und startet nach einem Neusta
 - Das Repo ist privat: Zum Klonen braucht der Server Zugriff (GitHub-Anmeldung oder Deploy-Key).
 - Der Container läuft ohne Root-Rechte und mit schreibgeschütztem Dateisystem. Spielstände liegen im Browser der Spieler, auf dem Server wird nichts gespeichert.
 
+## Koop (Story bis 4 Spieler)
+Ein Raum fasst bis zu 4 Spieler (8 sind erst für Team-Deathmatch vorgesehen). Wer fällt, liegt 30 s am Boden und wird vom Wächter nicht mehr beschossen; ein Mitspieler hilft mit gehaltenem F (2,5 s, höchstens 2 m entfernt) auf. Läuft die Zeit ab oder steht keiner mehr, geht es zurück zum Start. Spricht einer mit Elena, lesen die anderen in 12 m Umkreis die Zeile mit.
+
+## Desktop-Version (Electron)
+Im Ordner `desktop/` liegt eine Electron-Hülle: dasselbe Spiel wie im Browser, startet ohne eigene Wahl auf Ultra.
+
+```powershell
+npm run build                   # erzeugt dist/ (Server + Spiel)
+cd desktop; npm install         # einmalig, holt Electron und electron-builder
+npm start                       # Spiel im Fenster (lokaler Server auf 127.0.0.1)
+npm run dist                    # Windows-Installer nach desktop/release/
+```
+
+- **Crossplay:** In `%APPDATA%\ECHOFALL\config.json` `"server": "https://deine-domain"` eintragen (oder `--server=…` beim Start). Dann lädt das Programm das Spiel vom Server und spielt im selben Raum wie die Browser-Spieler; neue Spielstände kommen mit `./update.sh` auf dem Server automatisch mit.
+- **Anzeige:** Start im Vollbild, F11 wechselt. Fenstergröße wird gemerkt, `--windowed` und `--size=1600x900` gehen beim Start.
+- Ohne Serveradresse läuft ein mitgelieferter Server nur auf diesem Rechner (Einzelspiel).
+
 ## Steuerung
 Menüs: Pfeiltasten oder Steuerkreuz wählen · Enter oder A bestätigen · Esc oder B zurück · links/rechts stellt Regler
 
 Der Wächter schießt, sobald er dich sieht: Wird sein Sensor rot, hast du 0,8 s, um hinter Wagen, Wände oder Stützen zu kommen. Bewegung und Abstand machen ihn ungenauer, aus der Nähe (unter 12 m) legt ihn der ECHO-Impuls 5 s lahm.
 
-WASD laufen · Shift rennen · Leertaste springen (an der Bahnsteigkante: hochziehen) · C ducken · Q/E lehnen · T Scan · 1 Modus am ECHO-Gerät · Maus umsehen · F benutzen/sprechen · F halten an Tor, Zellen, Schaltwarte und Mast · 1/2/3 antworten (F nimmt die erste) · G ECHO-Impuls · 2 Pistole · 1 ECHO-Gerät (auch Mausrad) · Linksklick schießen bzw. Impuls · Rechtsklick zielen · R nachladen · H Erste Hilfe · M Karte · J Journal · Esc Menü
+WASD laufen · Shift rennen · Leertaste springen (an der Bahnsteigkante: hochziehen) · C ducken · Q/E lehnen · T Scan · 1 Modus am ECHO-Gerät · Maus umsehen · F benutzen/sprechen · F halten an Tor, Zellen, Schaltwarte und Mast · 1/2/3 antworten (F nimmt die erste) · G ECHO-Impuls · 2 Pistole · 1 ECHO-Gerät (auch Mausrad) · Linksklick schießen bzw. Impuls · Rechtsklick zielen · R nachladen · H Erste Hilfe · F halten bei Mitspieler am Boden: aufhelfen · M Karte · J Journal · Esc Menü
 
 ## Tests und Aufnahmen
 - `python scripts/local_check.py` – Pflicht vor jedem Push: Build, Tests, Geheimnis-Suche (gitleaks, sonst einfache Mustersuche). Log in `logs/`.

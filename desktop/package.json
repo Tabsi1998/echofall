@@ -1,0 +1,25 @@
+{
+ "name": "echofall-desktop",
+ "productName": "ECHOFALL",
+ "version": "0.4.0-dev",
+ "private": true,
+ "description": "ECHOFALL als Desktop-Programm (Electron, derselbe Renderer wie im Browser)",
+ "main": "main.cjs",
+ "scripts": {
+  "start": "electron .",
+  "dist": "electron-builder --win nsis"
+ },
+ "devDependencies": {
+  "electron": "^39.0.0",
+  "electron-builder": "^26.0.0"
+ },
+ "build": {
+  "appId": "at.tabelander.echofall",
+  "productName": "ECHOFALL",
+  "files": ["main.cjs", "package.json"],
+  "extraResources": [{"from": "../dist", "to": "game", "filter": ["server.cjs", "public/**/*"]}],
+  "directories": {"output": "release"},
+  "win": {"target": "nsis", "icon": "../public/icons/icon-512.png"},
+  "nsis": {"oneClick": false, "allowToChangeInstallationDirectory": true, "perMachine": false, "shortcutName": "ECHOFALL"}
+ }
+}
