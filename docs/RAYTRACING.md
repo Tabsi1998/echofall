@@ -27,7 +27,8 @@ Ein Messwerkzeug, kein Spielteil. Es ändert das Bild im Spiel nicht.
   | `refl` | ein Spiegelstrahl je Pixel mit Rauheit unter 0,5 |
   | `ssr` | dieselben Pixel per Bildschirmraum-Spiegelung (64 Schritte gegen den Tiefenpuffer) – der faire Vergleich |
   | `shade` | einfache Beleuchtung fürs Vergleichsbild |
-- Ausgelassen: Figuren, Wächter, Ego-Arme, Himmel, Nebel, Regen, Gras, Blätter mit Alpha-Test, durchsichtige Teile. Die Probe meldet, wie viele Dreiecke das sind (`bvh.left`).
+- Ausgelassen: Figuren, Wächter, Ego-Arme, Himmel, Nebel, Regen, Gras, Blätter mit Alpha-Test, durchsichtige Teile. Die Probe meldet, wie viele Dreiecke das sind (`bvh.left`). Netze mit mehreren Materialien werden je Gruppe geprüft und eingefärbt.
+- Der Suchstapel im Shader hat 48 Plätze. Läuft er über, zählt die Probe die verworfenen Knoten in `stackFull`; `rt_check.cjs` meldet dann einen Fehler, weil Treffer fehlen könnten.
 - Entwicklerhaken `ECHODEV.rt({rough, runs, scale, images})` mit `?dev=1`.
 - Prüfskript `tests/rt_check.cjs`: je Kamerapunkt Rasterbild, Bildzeit mit und ohne Neuzeichnen der Schattenkarte, dann die Probe mit vier Bildern und GPU-Zeiten je Durchgang.
 

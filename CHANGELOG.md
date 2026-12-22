@@ -9,7 +9,7 @@
 - Weiße Welt bei langsamer Leitung: Das Spiel wartet jetzt, bis alle Texturen geladen sind, und zeigt den Fortschritt.
 
 ### Neu
-- Raytracing-Machbarkeit (#36): Bericht `docs/RAYTRACING.md` mit Empfehlung (vorerst nein, zuerst Bildschirmraum-Spiegelungen und größere Schattenreichweite). Dazu ein Messwerkzeug: BVH der festen Welt (`src/render/bvh.ts`), Schatten-, Spiegel- und Vergleichsstrahlen im WebGPU-Compute-Shader (`ECHODEV.rt`, `tests/rt_check.cjs`), Logiktests in `tests/rt.test.mjs`. Im Spiel ändert sich nichts.
+- Raytracing-Machbarkeit (#36): Bericht `docs/RAYTRACING.md` mit Empfehlung (vorerst nein, zuerst Bildschirmraum-Spiegelungen und größere Schattenreichweite). Dazu ein Messwerkzeug: BVH der festen Welt (`src/render/bvh.ts`), Schatten-, Spiegel- und Vergleichsstrahlen im WebGPU-Compute-Shader (`ECHODEV.rt`, `tests/rt_check.cjs`), Logiktests in `tests/rt.test.mjs`. Die Probe prüft Materialgruppen einzeln, zählt einen vollen Suchstapel (`stackFull`) und wird erst beim Aufruf geladen. Im Spiel ändert sich nichts.
 - Tastenbelegung: Lehnen auf Q (links) und E (rechts). Benutzen, Halten und die erste Antwort liegen jetzt auf F, der Impuls auf G. Geschossen wird nur noch mit der linken Maustaste.
 - Spieler-Geräusche (#26): Nach dem Rennen hört man den eigenen Atem, er beruhigt sich in einigen Sekunden. Kleidung raschelt beim Ducken, Aufstehen, Lehnen und Loslaufen. Landen hat einen eigenen Aufsetzer, lauter nach tieferem Fall.
 - Waffenklang (#19): Der Schuss hat einen Nachhall je Umgebung – im Freien kommt der Widerhall spät von den Bergen, unter dem Bahnsteigdach flattert er kurz und hart, im Depot ist er dicht und dumpf. Die Hülse fällt hörbar auf Pflaster, Holz oder (leiser) Schotter.

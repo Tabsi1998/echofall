@@ -39,6 +39,7 @@ const frames=p=>p.evaluate(()=>new Promise(res=>{let n=0,t=performance.now();con
   await p.screenshot({path:path.join(out,`${label}-${name}-raster.png`)})
   const rt=await p.evaluate(o=>window.ECHODEV.rt(o),{runs:+(env('RT_RUNS')||10),scale:+(env('RT_SCALE')||1)})
   if(!rt.ok||rt.validation){fail=true;console.log('RT FEHLER',name,JSON.stringify(rt))}
+  if(rt.stackFull){fail=true;console.log('RT STAPEL VOLL',name,rt.stackFull,'Knoten verworfen')}
   for(const [k,data] of Object.entries(rt.images||{}))fs.writeFileSync(path.join(out,`${label}-${name}-rt-${k}.png`),Buffer.from(data.split(',')[1],'base64'))
   delete rt.images
   report.views[name]={rasterMs,shadowMapMs:+(rasterMs-noShadowMs).toFixed(2),...rt}

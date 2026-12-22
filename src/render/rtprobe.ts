@@ -65,7 +65,7 @@ fn trace(o: vec3f, d: vec3f, tmax: f32, shadowRay: bool) -> Hit {
    sp--; node = stack[sp]; continue;
   }
   node = n0;
-  if (tr < 1e30 && sp < 48u) {stack[sp] = n1; sp++;}
+  if (tr < 1e30) {if (sp < 48u) {stack[sp] = n1; sp++;} else {atomicAdd(&cnt[3], 1u);}}
  }
  return h;
 }
@@ -190,26 +190,35 @@ export function collect(w: RtWorld) {
   if (!P) return
   const tris = (geo.index ? geo.index.count : P.count) / 3
   const inst = (mesh as THREE.InstancedMesh).isInstancedMesh ? (mesh as THREE.InstancedMesh).count : 1
-  const mat = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as THREE.MeshStandardMaterial
   if (!vis) {left.hidden += tris * inst; return}
   if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) {left.skinned += tris * inst; return}
-  if ((mat as any).isShaderMaterial || mat.side === THREE.BackSide) {left.shader += tris * inst; return}
-  if (mat.transparent) {left.transparent += tris * inst; return}
-  if (mat.alphaTest > 0) {left.alpha += tris * inst; return}
   // Gras und ferne Baum-Ersatzbilder werfen auch im Rasterbild keinen Schatten
   if ((mesh as THREE.InstancedMesh).isInstancedMesh && !mesh.castShadow) {left.decor += tris * inst; return}
-  tmp.copy(mat.color || tmp.set(0xb0b0b0))
-  const avg = average(mat.map); if (avg) tmp.multiply(avg)
-  const hex = tmp.getHex(), r = mat.roughness ?? 1
+  // Mehrere Materialien: jede Gruppe für sich prüfen und einfärben
+  const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+  const all = (geo.index ? geo.index.count : P.count)
+  const ranges = Array.isArray(mesh.material) && geo.groups.length
+   ? geo.groups.map(g => ({start: g.start, count: Math.min(g.count, all - g.start), mat: mats[g.materialIndex ?? 0]}))
+   : [{start: 0, count: all, mat: mats[0]}]
   const I = geo.index
-  for (let k = 0; k < inst; k++) {
-   m.copy(mesh.matrixWorld)
-   if (inst > 1 || (mesh as THREE.InstancedMesh).isInstancedMesh) {(mesh as THREE.InstancedMesh).getMatrixAt(k, im); m.multiply(im)}
-   for (let t = 0; t < tris * 3; t++) {
-    a.fromBufferAttribute(P as THREE.BufferAttribute, I ? I.getX(t) : t).applyMatrix4(m)
-    pos.push(a.x, a.y, a.z)
+  for (const g of ranges) {
+   const mat = g.mat as THREE.MeshStandardMaterial, n = Math.floor(Math.max(0, g.count) / 3)
+   if (!mat || !n) continue
+   if ((mat as any).isShaderMaterial || mat.side === THREE.BackSide) {left.shader += n * inst; continue}
+   if (mat.transparent) {left.transparent += n * inst; continue}
+   if (mat.alphaTest > 0) {left.alpha += n * inst; continue}
+   tmp.copy(mat.color || tmp.set(0xb0b0b0))
+   const avg = average(mat.map); if (avg) tmp.multiply(avg)
+   const hex = tmp.getHex(), r = mat.roughness ?? 1
+   for (let k = 0; k < inst; k++) {
+    m.copy(mesh.matrixWorld)
+    if ((mesh as THREE.InstancedMesh).isInstancedMesh) {(mesh as THREE.InstancedMesh).getMatrixAt(k, im); m.multiply(im)}
+    for (let t = g.start; t < g.start + n * 3; t++) {
+     a.fromBufferAttribute(P as THREE.BufferAttribute, I ? I.getX(t) : t).applyMatrix4(m)
+     pos.push(a.x, a.y, a.z)
+    }
+    for (let t = 0; t < n; t++) {col.push(hex); rough.push(r)}
    }
-   for (let t = 0; t < tris; t++) {col.push(hex); rough.push(r)}
   }
  })
  return {pos: new Float32Array(pos), col: new Uint32Array(col), rough: new Float32Array(rough), left}
@@ -243,6 +252,8 @@ export async function rtProbe(w: RtWorld, opt: RtOptions = {}) {
  const size = new THREE.Vector2(); w.renderer.getDrawingBufferSize(size)
  const W = Math.max(8, Math.round(size.x * (opt.scale ?? 1))), H = Math.max(8, Math.round(size.y * (opt.scale ?? 1))), N = W * H
  const rough = opt.rough ?? .5, runs = Math.max(1, opt.runs ?? 10)
+ // Fehlerprüfung ab dem ersten Puffer, damit auch ungültige Bindungen und Pipelines auffallen
+ const err = device.pushErrorScope ? (device.pushErrorScope('validation'), true) : false
  const buf = (bytes: number, usage: number, data?: ArrayBufferView) => {
   const b = device.createBuffer({size: Math.max(16, Math.ceil(bytes / 4) * 4), usage})
   if (data) device.queue.writeBuffer(b, 0, data.buffer, data.byteOffset, data.byteLength)
@@ -273,7 +284,7 @@ export async function rtProbe(w: RtWorld, opt: RtOptions = {}) {
  const module = device.createShaderModule({code: WGSL})
  const info = await module.getCompilationInfo?.()
  const errs = (info?.messages || []).filter((m: any) => m.type === 'error').map((m: any) => `${m.lineNum}:${m.linePos} ${m.message}`)
- if (errs.length) return {ok: false, reason: 'Shader-Fehler', errors: errs}
+ if (errs.length) {if (err) await device.popErrorScope(); return {ok: false, reason: 'Shader-Fehler', errors: errs}}
  const pl = device.createPipelineLayout({bindGroupLayouts: [layout]})
  const pipes = PASSES.map(entryPoint => device.createComputePipeline({layout: pl, compute: {module, entryPoint}}))
  const qs = timestamps ? device.createQuerySet({type: 'timestamp', count: 2}) : null
@@ -295,7 +306,6 @@ export async function rtProbe(w: RtWorld, opt: RtOptions = {}) {
   if (qm) {await qm.mapAsync(GPUMapMode.READ); const v = new BigUint64Array(qm.getMappedRange()); ts = Number(v[1] - v[0]) / 1e6; qm.unmap()}
   return {wall, ts}
  }
- const err = device.popErrorScope ? (device.pushErrorScope('validation'), true) : false
  // Aufwärmen (Pipeline-Übersetzung), danach Messläufe; Mittelwert und schnellster Lauf je Durchgang
  for (let k = 0; k < PASSES.length; k++) await run(k)
  const times: Record<string, {gpuMs: number, wallMs: number, bestMs: number}> = {}
@@ -332,7 +342,7 @@ export async function rtProbe(w: RtWorld, opt: RtOptions = {}) {
   ok: true, adapter: gpu.adapter, timestamps, size: [W, H], rough, runs,
   bvh: {tris: bvh.count, nodes: bvh.nodeCount, depth: bvh.depth, buildMs: Math.round(bvh.ms), collectMs: Math.round(cached.collectMs), mb: +((bvh.nodes.byteLength + bvh.tris.byteLength) / 1e6).toFixed(1), left: cached.left},
   times, validation: vErr ? String(vErr.message) : '',
-  reflective: cnt[0], reflHits: cnt[1], ssrHits: cnt[2],
+  reflective: cnt[0], reflHits: cnt[1], ssrHits: cnt[2], stackFull: cnt[3],
   mrays: {primary: mray(sec('primary'), N), shadow: mray(sec('shadow'), N), refl: mray(sec('refl'), cnt[0])},
   images,
  }
