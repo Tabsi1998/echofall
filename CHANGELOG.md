@@ -9,6 +9,8 @@
 - Weiße Welt bei langsamer Leitung: Das Spiel wartet jetzt, bis alle Texturen geladen sind, und zeigt den Fortschritt.
 
 ### Neu
+- Spielstände (#49): Das Spiel sichert laufend und setzt bei jedem Fortschritt (Ziel erreicht, Fundstück, Ende) einen Kontrollpunkt. Im Wartungsraum und in Depot 07 kann man in der Pause von Hand auf drei Lager-Plätze speichern (nicht während der Jagd). Im Hauptmenü und in der Pause lassen sich alle Stände laden; „Fortsetzen“ nimmt den neuesten. Neue Geschichte ersetzt nur laufenden Stand und Kontrollpunkt, die Lager-Stände bleiben.
+- Versionierte Spielstände: Jeder Stand trägt eine Version; alte Stände (bis 0.4.0-dev) werden beim Lesen übernommen und um neue Spielwerte ergänzt, der alte Eintrag bleibt liegen. Stände aus einer neueren Version werden nicht angefasst. Logiktests in `tests/save.test.mjs`.
 - Tastenbelegung: Lehnen auf Q (links) und E (rechts). Benutzen, Halten und die erste Antwort liegen jetzt auf F, der Impuls auf G. Geschossen wird nur noch mit der linken Maustaste.
 - Spieler-Geräusche (#26): Nach dem Rennen hört man den eigenen Atem, er beruhigt sich in einigen Sekunden. Kleidung raschelt beim Ducken, Aufstehen, Lehnen und Loslaufen. Landen hat einen eigenen Aufsetzer, lauter nach tieferem Fall.
 - Waffenklang (#19): Der Schuss hat einen Nachhall je Umgebung – im Freien kommt der Widerhall spät von den Bergen, unter dem Bahnsteigdach flattert er kurz und hart, im Depot ist er dicht und dumpf. Die Hülse fällt hörbar auf Pflaster, Holz oder (leiser) Schotter.

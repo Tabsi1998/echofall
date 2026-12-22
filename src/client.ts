@@ -9,6 +9,7 @@ import {parse} from './ui/markdown'
 import * as nav from './ui/nav'
 import {order,remember} from './render/quality'
 import {KEYS,migrate} from './store'
+import * as saves from './save'
 import * as audio from './audio/engine'
 import * as ambience from './audio/ambience'
 import * as menuSound from './audio/menu'
@@ -65,13 +66,31 @@ addEventListener('pointerdown',wake,true);addEventListener('keydown',wake,true)
 // Menü-Töne: Wählen (Fokus wandert), Bestätigen (Knopf), Zurück
 document.addEventListener('focusin',e=>{if(sound&&scope()?.contains(e.target as Node))menuSound.ui('move')})
 document.addEventListener('click',e=>{if(sound&&(e.target as HTMLElement).closest?.('button'))menuSound.ui('ok')},true)
-function saved(){const v=read(saveKey);return v?.s?.players?.solo&&Number.isFinite(v.yaw)?v:null}
-function refresh(){const v=saved();$('resume').hidden=!v;if(v)$('resumeInfo').textContent=t('menu.resume.info',{min:Math.floor((v.s.time||0)/60)})}
+// Spielstände (#49): laufend ('auto'), Kontrollpunkt bei Fortschritt ('check'), drei Plätze im Lager. Logik in save.ts.
+const store=(()=>{try{return localStorage}catch{return {getItem:()=>null,setItem:()=>{throw new Error('gesperrt')}}}})()
+function saved(){return saves.latest(store)?.data||null}
+const slotInfo=e=>t('slot.info',{slot:t('slot.'+e.slot),goal:t('goal.'+e.goal),min:Math.floor(e.time/60)})
+function refresh(){const v=saved();$('resume').hidden=!v;$('load').hidden=saves.list(store).length<2;if(v)$('resumeInfo').textContent=t('menu.resume.info',{min:Math.floor((v.s.time||0)/60)})}
+// Laden aus Menü oder Pause: aus dem Spiel heraus erst sauber beenden, dann den Stand starten
+function loads(){
+ const back=active?pause:null
+ show('load',t('saves.tag'),t('saves.title'),t('saves.text'),[...saves.list(store).map(e=>[slotInfo(e),()=>{if(active)exit();start('',e.data)}]),[t('back'),back]],back)
+}
+// Im Lager von Hand speichern: Platz wählen, belegte Plätze zeigen ihren Stand
+function campSave(){
+ const all=saves.list(store)
+ show('camp',t('camp.tag'),t('camp.title'),t('camp.text'),[...saves.CAMP_SLOTS.map(k=>{const e=all.find(x=>x.slot===k);return [e?slotInfo(e):t('slot.'+k)+' · '+t('slot.empty'),()=>{if(saves.write(store,k,{s,yaw,pitch}))radio('system','line.system.saved');else $('mode').textContent=t('save.failed')}]}),[t('back'),pause]],pause)
+}
 refresh()
 const first=()=>nav.items($('menu'))[0]?.focus()
 first()
+let mark=''
 function save(){
- if(!room&&active&&id==='solo')if(!put(saveKey,{s,yaw,pitch}))$('mode').textContent=t('save.failed')
+ if(room||!active||id!=='solo')return
+ const data={s,yaw,pitch}
+ if(!saves.write(store,'auto',data)){$('mode').textContent=t('save.failed');return}
+ const now=saves.progress(s)
+ if(now!==mark){mark=now;saves.write(store,'check',data)} // Kontrollpunkt: Ziel erreicht, Fundstück, Ende
 }
 async function poll(){
  if(active)return
@@ -165,6 +184,7 @@ $('lan').onclick=()=>{$('start').hidden=true;$('rooms').hidden=false;poll();$('n
 $('back').onclick=()=>{$('start').hidden=false;$('rooms').hidden=true;$('lan').focus()}
 $('solo').onclick=()=>saved()?show('confirm',t('confirm.tag'),t('confirm.title'),t('confirm.text'),[[t('menu.new'),()=>start('')],[t('cancel')]]):start('')
 $('resume').onclick=()=>start('',saved())
+$('load').onclick=loads
 $('create').onclick=()=>start('+')
 function stopIntro(){
  intro=0;$('intro').hidden=true;$('hud').hidden=false
@@ -178,8 +198,9 @@ function exit(){
 }
 function pause(){
  if(s.done)return finish()
- show('pause',room?t('pause.tag.coop'):t('pause.tag.solo'),t('chapter.01.title'),t('pause.help'),[
- [t('pause.resume')],[t('settings.title'),settings],[room?t('pause.leave'):t('pause.quit'),exit]])
+ const here=!room&&saves.camp(s,s.players[id])
+ show('pause',room?t('pause.tag.coop'):t('pause.tag.solo'),t('chapter.01.title'),(here?t('camp.here')+'\n\n':'')+t('pause.help'),[
+ [t('pause.resume')],...(here?[[t('pause.camp'),campSave]]:[]),...(!room&&saves.list(store).length?[[t('pause.load'),loads]]:[]),[t('settings.title'),settings],[room?t('pause.leave'):t('pause.quit'),exit]])
 }
 $('exit').onclick=pause
 // who und key sind IDs: Sprecher aus who.*, Zeile aus line.* (dieselbe ID bekommt später die Tonaufnahme)
@@ -194,7 +215,8 @@ async function start(code,v=null){
  try{
  wake();audio.hush(false);const sounds=ambience.init();await boot()
  await sounds // sonst gingen die ersten Klänge (Funk, Tor) verloren, wenn die Grafik schon im Cache liegt
- s=v?.s||initial();yaw=v?.yaw||0;pitch=v?.pitch||0;id='solo';disconnected=false
+ if(!code&&!v)saves.fresh(store) // neue Geschichte: Lager-Stände bleiben
+ s=v?.s||initial();yaw=v?.yaw||0;pitch=v?.pitch||0;id='solo';disconnected=false;mark=code?'':saves.progress(s)
  if(code){
   opt.name=$('name').value.trim().slice(0,16);put(saveKey+'.options',opt)
   const r=room=await(code==='+'?client.create('grayford02',{name:opt.name}):client.joinById(code,{name:opt.name}))
