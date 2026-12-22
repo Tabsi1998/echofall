@@ -13,6 +13,25 @@ node tests/shots.cjs C:/Programmieren/echofall-shots/leistung ultra-3840x2160
 - `ECHOFALL_UNCAP=1` schaltet die Bildratenbegrenzung des Browsers ab. Ohne das misst man nur den Deckel (240 FPS im unsichtbaren Chrome), nicht die echte Bildzeit.
 - Chrome ohne Fenster, Seitenverhältnis 1 Gerätepixel = 1 Bildpunkt. „Längstes Bild“ ist das langsamste Einzelbild der Messung (Ruckler).
 
+## 22.12.2026 – Licht, TAA, Hochskalieren (#34, #35): Messung steht aus
+Gebaut ohne Grafikkarte, gemessen wird auf Fabians PC. Vorher/nachher mit derselben Adresse, nur die Schalter ändern sich:
+```powershell
+# vorher: ohne TAA und ohne Hochskalieren
+$env:ECHOFALL_Q="&q=ultra&taa=0"; node tests/shots.cjs C:/Programmieren/echofall-shots/taa ultra-smaa-3840x2160
+# nachher: TAA, Hochskalieren automatisch (Ultra 4K rechnet 67 %, Hoch 4K 54 %, Hoch 1440p 81 %)
+$env:ECHOFALL_Q="&q=ultra"; node tests/shots.cjs C:/Programmieren/echofall-shots/taa ultra-taa-3840x2160
+# TAA ohne Hochskalieren (reine Kosten der TAA-Stufe)
+$env:ECHOFALL_Q="&q=ultra&up=native"; node tests/shots.cjs C:/Programmieren/echofall-shots/taa ultra-native-3840x2160
+```
+Dasselbe mit `ECHOFALL_SIZE=2560x1440` und für Hoch. Das indirekte Licht lässt sich nicht abschalten; „vorher“ dafür ist die Tabelle vom 14.12.2026. `ECHOINFO()` zeigt Plan (`plan.render`, `plan.factor`) und Lampenzahl der Lichtkarte (`gi`).
+
+| Auflösung | Profil | vorher (SMAA) FPS Ø | TAA nativ FPS Ø | TAA + Hochskalieren FPS Ø |
+|---|---|---|---|---|
+| 2560x1440 | Hoch | 285 | offen | offen |
+| 2560x1440 | Ultra | 180 | offen | offen |
+| 3840x2160 | Hoch | 153 | offen | offen |
+| 3840x2160 | Ultra | 97 | offen | offen |
+
 ## 14.12.2026 – 0.3.0-dev, NVIDIA RTX 5080, Ryzen 7 9800X3D, 64 GB, Windows 11
 | Auflösung | Profil | FPS min | FPS Ø | FPS max | Bildzeit schwächster Punkt (ms) | Längstes Bild (ms) | Schwächster Punkt |
 |---|---|---|---|---|---|---|---|
