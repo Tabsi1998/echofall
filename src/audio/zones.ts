@@ -49,6 +49,8 @@ export function puddle(x: number, z: number) {
 // Die Hörweite des Wächters folgt derselben Haltung (STANCE in sim.ts: geduckt 3 m, gehend 6 m, rennend 9 m).
 export const STEP_GAIN = {duck: .6, walk: 1.7, run: 2.4}
 export const GROUND_GAIN: Record<Ground, number> = {stone: 1, gravel: 1, wood: 1, metal: .8, water: .9}
+// Hörweite der Maschinen je Untergrund (#26): Metall klingt im Ohr des Spielers gedämpfter (Probe ist laut gemischt), trägt aber weiter; Platschen auch
+export const GROUND_LOUD: Record<Ground, number> = {stone: 1, gravel: 1, wood: 1, metal: 1.4, water: 1.3}
 export function stepGain(g: Ground, run: boolean, quiet = false) {return (quiet ? STEP_GAIN.duck : run ? STEP_GAIN.run : STEP_GAIN.walk) * GROUND_GAIN[g]}
 // Dachkante des Bahnsteigs zum Gleis hin: dort tropft es. Abstand in Metern, Infinity außerhalb der Dachlänge.
 export const EDGE = {x: -2.5, z0: -33, z1: 26}

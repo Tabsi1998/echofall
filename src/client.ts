@@ -260,7 +260,7 @@ function shoot(){
  const p=s.players[id],now=performance.now()
  if(p.reload>0||now<gunCool||now-swapAt<330)return // erst ziehen, dann schießen
  if(!(p.mag>0)){gunCool=now+260;audio.play('gun.empty');view?.dry();if(p.rounds>0)send('reload');else radio('system','line.system.no_ammo');return}
- const aim={yaw,pitch,ads}
+ const aim={yaw,pitch,ads,quiet:silencer}
  if(room){if(disconnected)return;room.send('fire',aim)}else if(!fire(s,id,aim))return
  gunCool=now+GUN.gap*1000;ambience.gunShot(p.x,p.z,silencer);view?.shot()
  pitch=Math.min(1.3,pitch+(ads?.006:.011));yaw+=(Math.random()-.5)*.006 // die Mündung steigt, man zieht selbst nach

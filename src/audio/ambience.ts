@@ -81,7 +81,7 @@ export function update(dt: number, x: number, z: number) {
   audio.play('drip', {bus: 'ambience', gain: 1.3 * (1 - d / 5) ** 1.5, vary: .18})
  }
 }
-// Eigener Schritt (#26): Klang je Untergrund, im Laufen lauter, geduckt leise. Metall trägt weiter, Schotter knirscht leiser.
+// Eigener Schritt (#26): Klang je Untergrund, im Laufen lauter, geduckt leise. Metall und Wasser sind als Probe schon laut, darum im Pegel etwas zurückgenommen; für die Maschinen tragen sie weiter (GROUND_LOUD in zones.ts).
 // Pegel je Haltung und Untergrund: stepGain in zones.ts
 export function playerStep(x: number, z: number, run: boolean, quiet = false) {
  if (off) return

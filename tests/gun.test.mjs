@@ -147,3 +147,12 @@ test('Alte Spielstaende ohne Waffe bekommen sie nachgereicht',()=>{
  assert.equal(s.players.a.mag,GUN.mag);assert.equal(s.bot.hp,GUN.hp);assert.deepEqual(s.fire,[])
  assert.equal(fire(s,'a',{yaw:0,pitch:0}),true)
 })
+
+test('Dämpfer: der Wächter hört den Schuss nur aus der Nähe (#19)',()=>{
+ for(const quiet of [false,true]){
+  const {s,p}=setup(Math.PI);s.bot.mode='patrol';p.z=16 // 18 m entfernt
+  assert.ok(Math.hypot(p.x-s.bot.x,p.z-s.bot.z)>GUN.quiet&&Math.hypot(p.x-s.bot.x,p.z-s.bot.z)<GUN.loud)
+  assert.equal(fire(s,'a',{yaw:Math.PI,pitch:-.5,quiet}),true)
+  assert.equal(s.bot.mode,quiet?'patrol':'search','quiet='+quiet)
+ }
+})

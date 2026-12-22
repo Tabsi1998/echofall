@@ -40,10 +40,11 @@ const url=env('URL')||'http://127.0.0.1:32171'
  await p.evaluate(()=>ECHODEV.cam(-3.6,14,-Math.PI/2,0));await wait(200);await heard()
  await p.keyboard.down('KeyW');await wait(900);await p.keyboard.up('KeyW');l=await heard()
  ok(has(l,'player.land')&&has(l,'player.step.gravel'),'Fall ins Gleisbett: Aufsetzer auf Schotter')
- // Weitere Untergründe (#26): auf der Schiene entlang, in der Pfütze auf dem Bahnsteig, auf der Stahlplatte und dem Beton im Depot
- for(const [name,x,z,y,g] of [['Schiene',.7525,12,-.75,'metal'],['Pfütze',-5.2,-24.4,0,'water'],['Stahlplatte im Depot',-10,-44,0,'metal'],['Beton im Depot',-14,-46,0,'stone']]){
+ // Weitere Untergründe (#26): auf der Schiene entlang, in der Pfütze auf dem Bahnsteig, auf der Stahlplatte und dem Beton im Depot.
+ // 600 ms Gehen (Schritt alle 445 ms, der erste sofort) bleiben auf jedem Stück: vor jedem Startpunkt liegen mindestens 2,2 m desselben Untergrunds.
+ for(const [name,x,z,y,g] of [['Schiene',.7525,12,-.75,'metal'],['Pfütze',-5.6,-23.6,0,'water'],['Stahlplatte im Depot',-10,-44,0,'metal'],['Beton im Depot',-14,-46,0,'stone']]){
   await p.evaluate(a=>{ECHODEV.cam(a[0],a[1],0,0);ECHODEV.me({y:a[2]})},[x,z,y]);await wait(500);await heard()
-  await p.keyboard.down('KeyW');await wait(150);await p.keyboard.up('KeyW');await wait(150);l=await heard()
+  await p.keyboard.down('KeyW');await wait(600);await p.keyboard.up('KeyW');await wait(150);l=await heard()
   ok(has(l,'player.step.'+g),'Schritt '+name+': '+g+' '+JSON.stringify(l.filter(k=>k.startsWith('player.step'))))
  }
  // Schuss-Nachhall je Umgebung und Hülse

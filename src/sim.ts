@@ -1,6 +1,7 @@
 // World coordinates in metres, +Y up, north -Z. Pure state shared with the LAN server.
 // Grundriss „Bahnsteig Grayford“: Bahnsteig im Westen (x -9…-3, y 0), Gleisfeld (x -3…14, y -0.75),
 // Bahndamm im Osten steigt auf y 0, Bahnhofsgebäude mit Wartungsraum, Lokschuppen „Depot 07“ im Norden.
+import {ground, GROUND_LOUD} from './audio/zones.ts'
 export const BED = -.75
 export const tracks = [0, 4.5, 9]
 // Blockierende Rechtecke [x, z, breite, tiefe]
@@ -58,8 +59,9 @@ function shell() {return {hp: GUN.hp, blind: 0, slow: 0, stagger: 0, down: 0, st
 export function machine(s) {return [s.bot.x, s.bot.z]}
 // Pistole (#17) und Trefferzonen (#18). Munition ist knapp: 8 im Magazin, 16 in Reserve, eine Schachtel im Depot.
 // Schaden je Zone: Panzerung prallt fast ab, Gelenk bremst, Sensor blendet, Kühler (Rücken) trifft am härtesten.
+// loud: so weit hört der Wächter den Knall, quiet: mit Dämpfer.
 // Bei hp 0 fährt der Wächter herunter und startet nach `down` Sekunden mit `back` Panzerung neu.
-export const GUN = {mag: 8, rounds: 16, box: 8, gap: .19, reload: 1.7, range: 70, spread: .0035, move: .0035, hip: 2.4, loud: 34, eye: 1.58,
+export const GUN = {mag: 8, rounds: 16, box: 8, gap: .19, reload: 1.7, range: 70, spread: .0035, move: .0035, hip: 2.4, loud: 34, quiet: 12, eye: 1.58,
  hp: 100, plate: 2, joint: 9, sensor: 22, cooler: 34, blind: 3, slow: 6, stagger: .55, down: 60, back: 50}
 // Zonen im Raum der Maschine: x rechts, y über ihrem Boden, z nach vorn. Kugel [x, y, z, r] oder Quader [x0, y0, z0, x1, y1, z1].
 // Maße am Modell abgenommen (walker.glb): leuchtendes Gitter am Rücken, Sensorkopf vorn rechts.
@@ -96,13 +98,14 @@ export function ray(s, x0: number, z0: number, x1: number, z1: number, low = fal
 }
 export const clear = (s, x0: number, z0: number, x1: number, z1: number, low = false) => ray(s, x0, z0, x1, z1, low) >= 1
 // Haltung (#16): geduckt sieht er einen erst ab 12 m und hört einen erst ab 3 m, wer rennt, ist auf 9 m zu hören.
+// Der Untergrund (#26) streckt die Hörweite: auf Metall und im Wasser hört er einen weiter (GROUND_LOUD in audio/zones.ts).
 export const STANCE = {eye: 1.64, duckEye: 1.05, walk: 3.6, run: 6.2, duck: 1.9, sight: 12, hear: 3, loud: 9, lean: .45, ledge: 1.3, climb: .62}
 // Sichtprüfung: Kegel 40° (in der Jagd folgt der Sensor dem Ziel, dann breiter), 17 m, freie Sichtlinie, nicht im Gebäude/Depot.
 export function sees(s, p) {
  const b = s.bot, dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz), low = p.duck === true
  if (d > (low ? STANCE.sight : FIGHT.sight) || p.x < -9.2 || (p.z < -40 && p.x < -4.4) || p.shield > 0 || b.blind > 0 || b.mode === 'down') return false
  if (!clear(s, b.x, b.z, p.x, p.z, low)) return false
- if (d < (low ? STANCE.hear : (p.v || 0) > 5 ? STANCE.loud : FIGHT.hear)) return true // aus der Nähe hört er einen, egal wohin er schaut
+ if (d < (low ? STANCE.hear : (p.v || 0) > 5 ? STANCE.loud : FIGHT.hear) * GROUND_LOUD[ground(p.x, p.z)]) return true // aus der Nähe hört er einen, egal wohin er schaut
  return Math.abs(wrap(Math.atan2(dx, dz) - b.h)) < (b.mode === 'hunt' ? 1.3 : .7)
 }
 // Wächter-Radius: so weit bleiben Rumpf und Füße von Wänden und Wagen weg
@@ -333,8 +336,8 @@ export function fire(s, id: string, aim) {
  if (zone && zone[0] < far) {far = zone[0]; kind = zone[1]; strike(s, kind)}
  s.fire.push({n: ++s.fired, t: s.time, by: id, x: o[0] + d[0] * far, y: o[1] + d[1] * far, z: o[2] + d[2] * far, k: kind})
  if (s.fire.length > 8) s.fire.shift()
- // Der Knall verrät den Standort: er kommt nachsehen, wenn er nicht schon jagt
- if (b.mode !== 'down' && b.mode !== 'hunt' && Math.hypot(p.x - b.x, p.z - b.z) < GUN.loud) {b.mode = 'search'; b.look = 10; b.tx = p.x; b.tz = p.z}
+ // Der Knall verrät den Standort (mit Dämpfer nur aus der Nähe): er kommt nachsehen, wenn er nicht schon jagt
+ if (b.mode !== 'down' && b.mode !== 'hunt' && Math.hypot(p.x - b.x, p.z - b.z) < (aim.quiet === true ? GUN.quiet : GUN.loud)) {b.mode = 'search'; b.look = 10; b.tx = p.x; b.tz = p.z}
  return true
 }
 function strike(s, k: string) {
