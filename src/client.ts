@@ -7,7 +7,7 @@ import {draw} from './map'
 import {menuScene,approach} from './menu'
 import {parse} from './ui/markdown'
 import * as nav from './ui/nav'
-import {order,remember} from './render/quality'
+import {order,remember,profiles,readImage,rememberImage,UPSCALE} from './render/quality'
 import {KEYS,migrate} from './store'
 import * as audio from './audio/engine'
 import * as ambience from './audio/ambience'
@@ -128,7 +128,12 @@ function settings(){
  }
  head(t('settings.graphics'))
  const now=view?.profile||read(KEYS.graphics)||'hoch'
- pick(t('settings.quality'),order.map(k=>[k,t('quality.'+k)]),now,k=>{remember(k);apply.hidden=k===now},t('settings.quality.note'))
+ let dirty=false
+ pick(t('settings.quality'),order.map(k=>[k,t('quality.'+k)]),now,k=>{remember(k);apply.hidden=k===now&&!dirty},t('settings.quality.note'))
+ // Bild (#35): Kantenglättung und Hochskalieren, gelten wie das Profil nach dem Neuladen. DLSS steht bewusst nicht zur Wahl (gibt es im Browser nicht).
+ const img=readImage(profiles[now]||profiles.hoch)
+ pick(t('settings.aa'),[['taa',t('settings.aa.taa')],['smaa',t('settings.aa.smaa')]],img.aa,k=>{img.aa=k;rememberImage(img);dirty=true;apply.hidden=false})
+ pick(t('settings.upscale'),UPSCALE.map(k=>[k,t('settings.upscale.'+k)]),img.up,k=>{img.up=k;rememberImage(img);dirty=true;apply.hidden=false},t('settings.upscale.note'))
  head(t('settings.sound'))
  for(const k of ['master',...BUSES])range(t('volume.'+k),0,100,5,Math.round(opt.volumes[k]*100),v=>t('percent',{v}),v=>{opt.volumes[k]=v/100;audio.volumes(opt.volumes)})
  head(t('settings.controls'))

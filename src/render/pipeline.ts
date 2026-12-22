@@ -6,7 +6,8 @@ import {OutputPass} from 'three/examples/jsm/postprocessing/OutputPass.js'
 import {ShaderPass} from 'three/examples/jsm/postprocessing/ShaderPass.js'
 import {SMAAPass} from 'three/examples/jsm/postprocessing/SMAAPass.js'
 import {N8AOPass} from 'n8ao'
-import {Profile} from './quality'
+import {Profile, Image, imageDefault, renderPlan} from './quality'
+import {TAAPass} from './taa'
 
 // Farbkorrektur nach dem Tonemapping: Kontrast, leichte Entsättigung, Vignette, Filmkorn.
 const Grade = {
@@ -29,8 +30,9 @@ const Grade = {
 }
 
 // Szene -> AO -> Bloom -> Tonemapping (AgX) -> Grading -> SMAA. Alles budgetiert über Profile.
+// Mit TAA (#35): Szene -> AO -> Bloom -> Tonemapping -> TAA (Ausgabegröße) -> Grading direkt ins Bild, SMAA entfällt.
 // Nur Three-eigene Bausteine (versionssicher); postprocessing-Bloom erzeugte unter r187 Bildfehler.
-export function pipeline(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, profile: Profile) {
+export function pipeline(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, profile: Profile, image: Image = imageDefault(profile)) {
  renderer.toneMapping = THREE.AgXToneMapping
  renderer.toneMappingExposure = 1.3
  renderer.outputColorSpace = THREE.SRGBColorSpace
@@ -57,21 +59,42 @@ export function pipeline(renderer: THREE.WebGLRenderer, scene: THREE.Scene, came
  composer.addPass(bloom)
  composer.addPass(new OutputPass())
  const grade = new ShaderPass(Grade)
- composer.addPass(grade)
- if (profile.smaa) composer.addPass(new SMAAPass())
+ let taa: TAAPass | null = null
+ if (image.aa === 'taa') {
+  // Tiefe für die Rückprojektion: N8AO rechnet die Szene in ein eigenes Ziel mit Tiefentextur. Fehlt sie, zählt nur die Drehung.
+  taa = new TAAPass(camera, grade.material as THREE.ShaderMaterial, () => ao?.beautyRenderTarget?.depthTexture || null)
+  composer.addPass(taa)
+ } else {
+  composer.addPass(grade)
+  if (profile.smaa) composer.addPass(new SMAAPass())
+ }
+ let plan = renderPlan(profile, image, innerWidth, innerHeight, devicePixelRatio)
  const resize = () => {
-  const ratio = Math.min(devicePixelRatio, 1.5) * profile.scale
-  renderer.setPixelRatio(ratio)
+  plan = renderPlan(profile, image, innerWidth, innerHeight, devicePixelRatio)
+  // Ausgabe (Canvas) und gerechnetes Bild (Composer) dürfen sich mit TAA unterscheiden: TAA setzt es in voller Größe zusammen
+  renderer.setPixelRatio(plan.out)
   renderer.setSize(innerWidth, innerHeight, false)
   renderer.domElement.style.width = '100vw'; renderer.domElement.style.height = '100vh'
-  composer.setPixelRatio(ratio)
+  composer.setPixelRatio(plan.render)
   composer.setSize(innerWidth, innerHeight)
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix()
+  taa?.reset()
  }
  resize(); addEventListener('resize', resize)
+ const last = new THREE.Vector3()
  return {
-  composer, bloom,
-  render(dt: number) {grade.uniforms.uTime.value += dt; composer.render(dt)},
+  composer, bloom, taa, image,
+  get plan() {return plan},
+  render(dt: number) {
+   grade.uniforms.uTime.value += dt
+   if (!taa) {composer.render(dt); return}
+   // Schnitt (Menüeinstellung, Laden, Hochziehen über Meter): alter Verlauf passt nicht mehr
+   if (camera.position.distanceToSquared(last) > 4) taa.reset()
+   last.copy(camera.position)
+   taa.jitterCamera(Math.round(innerWidth * plan.render), Math.round(innerHeight * plan.render))
+   composer.render(dt)
+   taa.restoreCamera()
+  },
   set exposure(v: number) {renderer.toneMappingExposure = v},
   dispose() {removeEventListener('resize', resize); composer.dispose()},
  }

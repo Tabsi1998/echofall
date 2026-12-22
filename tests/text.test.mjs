@@ -4,7 +4,7 @@ import {readFileSync,readdirSync} from 'node:fs'
 import {t,languages,setLanguage,language} from '../src/text/index.ts'
 import de from '../src/text/de.ts'
 import {places,initial,spawn,goal,action} from '../src/sim.ts'
-import {order} from '../src/render/quality.ts'
+import {order,UPSCALE} from '../src/render/quality.ts'
 import {BUSES} from '../src/audio/mix.ts'
 
 const files=(dir)=>readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(dir+'/'+e.name):e.name.endsWith('.ts')&&!dir.endsWith('text')?[dir+'/'+e.name]:[])
@@ -27,7 +27,7 @@ test('Jeder im Code und in der Seite benutzte Schlüssel steht in der Sprachdate
  assert.deepEqual(missing,[])
 })
 test('Zusammengesetzte Schlüssel: Orte, Ziele, Aktionen, Enden, Profile, Lautstärken, Sprecher',()=>{
- const need=[...Object.keys(places).map(k=>'place.'+k),...order.map(k=>'quality.'+k),...['master',...BUSES].map(k=>'volume.'+k),
+ const need=[...Object.keys(places).map(k=>'place.'+k),...order.map(k=>'quality.'+k),...UPSCALE.map(k=>'settings.upscale.'+k),...['master',...BUSES].map(k=>'volume.'+k),
   ...['archive','water','both'].flatMap(k=>['ending.'+k+'.title','ending.'+k+'.text','journal.grid.'+k]),...['marcus','elena','emma','system'].map(k=>'who.'+k),'intro.emma','intro.marcus']
  // Alle Ziele und Aktionen, die die Spiellogik liefern kann
  for(const met of [false,true])for(const open of [false,true])for(const owner of ['','solo'])for(const grid of ['','both']){
