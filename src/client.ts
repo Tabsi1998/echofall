@@ -179,6 +179,7 @@ function archivePanel(){
  show('archive',t('archive.tag'),t('archive.title'),lines.join('\n'),[[t('back')],[t('archive.skin.echo',{name:t('skin.'+archive.skin.echo)}),()=>next('echo')],[t('archive.skin.gun',{name:t('skin.'+archive.skin.gun)}),()=>next('gun')]])
 }
 $('settings').onclick=settings;$('credits').onclick=credits;$('archive').onclick=archivePanel
+$('arena').onclick=()=>{location.href='tdm.html'} // Team-Deathmatch auf eigener Seite (#55)
 // Die Auswahl folgt der Maus: ein Eintrag ist markiert, egal womit man bedient
 $('start').onmouseover=$('choices').onmouseover=e=>(e.target as HTMLElement).closest?.('button')?.focus()
 $('lan').onclick=()=>{$('start').hidden=true;$('rooms').hidden=false;poll();$('name').focus()}
