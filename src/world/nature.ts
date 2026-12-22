@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import {Tree} from 'ez-tree-src'
 import {shared} from '../render/materials'
 import {instanceScene} from '../render/kit'
-import {BED, tracks, height, walls, props} from '../sim'
+import {BED, tracks, height, terrain, walls, props, COACH} from '../sim'
 import {Profile} from '../render/quality'
 
 let seed = 91
@@ -54,7 +54,8 @@ function grassClump(blades = 14) {
  return g
 }
 
-const free = (x: number, z: number, pad = .4) => ![...walls, ...props].some(([a, b, w, d]) => Math.abs(x - a) < w / 2 + pad && Math.abs(z - b) < d / 2 + pad)
+const coach = [COACH.x, (COACH.z0 + COACH.z1) / 2, COACH.w + 1.2, COACH.z1 - COACH.z0] // auch nicht durch den Wagenboden oder auf die Trittstufen
+const free = (x: number, z: number, pad = .4) => ![...walls, ...props, coach].some(([a, b, w, d]) => Math.abs(x - a) < w / 2 + pad && Math.abs(z - b) < d / 2 + pad)
 
 export function vegetation(root: THREE.Object3D, profile: Profile, props: Record<string, THREE.Object3D>) {
  // Gras: Gleisfeld (zwischen Schwellen, dünn), Damm (dicht), Bahnsteigfugen, Hofränder, Waldrand
@@ -106,7 +107,7 @@ export function vegetation(root: THREE.Object3D, profile: Profile, props: Record
 export function groundAt(x: number, z: number) {
  const inside = Math.max(Math.abs(x - 2) - 26, Math.abs(z + 10) - 52, 0)
  const corridor = Math.abs(x - 5.5) < 9 ? 1 : 0
- let y = height(Math.max(-23.9, Math.min(23.9, x)), Math.max(-55.9, Math.min(33.9, z))) - .04
+ let y = terrain(Math.max(-23.9, Math.min(23.9, x)), Math.max(-55.9, Math.min(33.9, z))) - .04
  if (corridor && (z < -56 || z > 34)) y = BED - .04
  y += (Math.sin(x * .07) * Math.cos(z * .05) * 2.4 + Math.sin(x * .021 + z * .017) * 4) * Math.min(1, inside / 40) * (1 - corridor * .9)
  y += Math.min(1, inside / 60) * inside * .09 * (1 - corridor)

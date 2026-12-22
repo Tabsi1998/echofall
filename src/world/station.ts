@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import {Kit, lattice} from '../render/kit'
-import {pbr, wet, paintTexture} from '../render/materials'
-import {BED, tracks, height} from '../sim'
+import {pbr, wet, paintTexture, weathered} from '../render/materials'
+import {BED, tracks, terrain, COACH} from '../sim'
 
 // Materialbibliothek der Station. Texturen: Poly Haven (CC0), siehe public/CREDITS.md.
 export function stationMaterials() {
@@ -34,8 +34,12 @@ export function stationMaterials() {
   wire: new THREE.MeshStandardMaterial({color: 0x23282a, roughness: .5, metalness: .8}),
   insulator: new THREE.MeshStandardMaterial({color: 0x5b3524, roughness: .35}),
   cream: new THREE.MeshStandardMaterial({color: 0x9c9070, roughness: .7, metalness: .1}),
-  coach: new THREE.MeshStandardMaterial({map: paintTexture('#6e2620', .55, 1024, 7), roughness: .7, metalness: .25}),
-  coach2: new THREE.MeshStandardMaterial({map: paintTexture('#5c6a52', .65, 1024, 11), roughness: .75, metalness: .2}),
+  coach: new THREE.MeshStandardMaterial({...weathered('#6e2620', {rust: .6, peel: .7, seed: 7}), roughness: 1, metalness: .25}),
+  coach2: new THREE.MeshStandardMaterial({...weathered('#5c6a52', {rust: .7, peel: .5, seed: 11}), roughness: 1, metalness: .2}),
+  // Innenraum des begehbaren Wagens: Polster, Wandverkleidung, Glassplitter
+  seat: new THREE.MeshStandardMaterial({map: paintTexture('#2f3b33', .25, 512, 23), roughness: .95}),
+  lining: new THREE.MeshStandardMaterial({map: paintTexture('#8a8270', .35, 512, 29), roughness: .8}),
+  shard: new THREE.MeshStandardMaterial({color: 0x1a2228, roughness: .04, metalness: .6, transparent: true, opacity: .55, side: THREE.DoubleSide, depthWrite: false}),
   boxcar: new THREE.MeshStandardMaterial({map: paintTexture('#5a3a26', .8, 1024, 19), roughness: .85, metalness: .2}),
  }
  for (const k of ['gravel', 'ground'] as const) (M[k] as any).envMapIntensity = .5
@@ -91,7 +95,7 @@ function ground(root: THREE.Object3D, M: Mats) {
   const x = p.getX(i), z = p.getZ(i)
   const inside = Math.max(Math.abs(x - 2) - 26, Math.abs(z + 10) - 52, 0)
   const corridor = Math.abs(x - 5.5) < 9 ? 1 : 0
-  let y = height(Math.max(-23.9, Math.min(23.9, x)), Math.max(-55.9, Math.min(33.9, z))) - .04
+  let y = terrain(Math.max(-23.9, Math.min(23.9, x)), Math.max(-55.9, Math.min(33.9, z))) - .04
   if (corridor && (z < -56 || z > 34)) y = BED - .04
   y += (Math.sin(x * .07) * Math.cos(z * .05) * 2.4 + Math.sin(x * .021 + z * .017) * 4) * Math.min(1, inside / 40) * (1 - corridor * .9)
   y += Math.min(1, inside / 60) * inside * .09 * (1 - corridor)
@@ -410,8 +414,9 @@ function train(kit: Kit, M: Mats) {
   }
   coaches.push(V(x, floor, z0 + len / 2))
  }
- coach(-10.8, 22.4, M.coach, 3)
+ openCoach(kit, M, railTop) // z -10,8…11,6, begehbar (#23)
  coach(12, 22.4, M.coach2, 9)
+ coaches.unshift(V(COACH.x, COACH.floor, (COACH.z0 + COACH.z1) / 2))
  // Güterwagen
  const fz = -30, flen = 11.8, floor = railTop + .9
  kit.box(M.boxcar, x, floor + 1.5, fz + flen / 2, 2.8, 3, flen, 2.5)
@@ -421,6 +426,128 @@ function train(kit: Kit, M: Mats) {
  kit.box(M.dark, x, floor - .25, fz + flen / 2, 2.3, .4, flen - .6)
  for (const bz of [fz + 2.2, fz + flen - 2.2]) for (const side of [-1, 1]) kit.cyl(M.rust, x + side * .7525, railTop + .46, bz, .46, .14, 18, .46, 0, Math.PI / 2)
  return coaches
+}
+
+// Freie Abschnitte von a bis b ohne die Lücken holes ([von, bis])
+function spans(a: number, b: number, holes: number[][]) {
+ const out: number[][] = []
+ let at = a
+ for (const [h0, h1] of [...holes].sort((p, q) => p[0] - q[0])) {if (h0 > at) out.push([at, h0]); at = Math.max(at, h1)}
+ if (b > at) out.push([at, b])
+ return out
+}
+// Begehbarer Personenwagen (#23): Wände mit echten Öffnungen, zerbrochene Scheiben mit Splittern,
+// Türen mit Trittstufen (Höhen wie height() in sim.ts), Sitzreihen, Gepäckablage, Verkleidung, Pfützen.
+function openCoach(kit: Kit, M: Mats, railTop: number) {
+ const {x, z0, z1, w, floor, doors, door, step} = COACH, h = 2.75, len = z1 - z0, zc = (z0 + z1) / 2, t = .08
+ let s = 3
+ const r = () => (s = (s * 16807) % 2147483647) / 2147483647
+ const sill = 1.17, top = 2.13, win = .55
+ const windows: number[] = []
+ for (let z = z0 + 1.6; z < z1 - 1.4; z += 1.55) if (!doors.some(d => Math.abs(z - d) < door + win + .1)) windows.push(z)
+ const doorHoles = doors.map(d => [d - door, d + door]), winHoles = windows.map(z => [z - win, z + win])
+ // Boden, Bodenbelag, Untergestell
+ kit.box(M.dark, x, floor - .06, zc, w, .12, len, 2)
+ kit.box(M.floor, x, floor + .004, zc, w - 2 * t, .008, len - 2 * t, 1.2)
+ kit.box(M.dark, x, floor - .3, zc, 2.3, .36, len - 1, 2)
+ for (const side of [-1, 1]) {
+  const wx = x + side * (w / 2 - t / 2), ix = x + side * (w / 2 - t - .01)
+  for (const [a, b] of spans(z0, z1, doorHoles)) {
+   kit.box(M.coach, wx, floor + sill / 2, (a + b) / 2, t, sill, b - a, 3)                      // Brüstung
+   kit.box(M.lining, ix, floor + .5, (a + b) / 2, .015, .9, b - a, 1.5)                        // Verkleidung innen
+  }
+  for (const [a, b] of spans(z0, z1, [...doorHoles, ...winHoles])) kit.box(M.coach, wx, floor + (sill + top) / 2, (a + b) / 2, t, top - sill, b - a, 3)
+  kit.box(M.coach, wx, floor + (top + h) / 2, zc, t, h - top, len, 3)                            // Fensterband oben
+  kit.box(M.cream, x + side * (w / 2 + .005), floor + 1.04, zc, .01, .1, len - 2.2, 3)            // Zierstreifen
+  kit.box(M.steel, x + side * (w / 2 + .02), floor + 2.4, zc, .04, .06, len, 3)
+  // Fenster: Rahmen, Regenleiste, Scheibe heil, gesprungen oder herausgebrochen mit Splittern im Rahmen
+  for (const z of windows) {
+   const ox = x + side * (w / 2 + .012)
+   kit.box(M.steel, ox, floor + top, z, .035, .05, 2 * win + .1)
+   kit.box(M.steel, ox, floor + sill, z, .035, .05, 2 * win + .1)
+   for (const dz of [-win, win]) kit.box(M.steel, ox, floor + (sill + top) / 2, z + dz, .035, top - sill, .05)
+   kit.box(M.dark, x + side * (w / 2 + .03), floor + top + .1, z, .05, .04, 2 * win + .2)
+   kit.box(M.lining, ix, floor + sill + .02, z, .2, .03, 2 * win, 1)                            // Fensterbank innen
+   const state = r()
+   if (state < .4) kit.box(M.glass, wx, floor + (sill + top) / 2, z, .012, top - sill, 2 * win)
+   else {
+    // Splitter: spitze Dreiecke von den Rahmenkanten nach innen
+    for (let k = 0; k < 5; k++) {
+     const edge = k % 4, along = (r() - .5) * 2 * win * .8, depth = .12 + r() * .3, wide = .08 + r() * .14
+     const tri = new THREE.Shape([new THREE.Vector2(-wide / 2, 0), new THREE.Vector2(wide / 2, 0), new THREE.Vector2((r() - .5) * .05, depth)])
+     const g = new THREE.ShapeGeometry(tri)
+     const m = new THREE.Matrix4(), y0 = floor + (edge === 0 ? sill : edge === 1 ? top : (sill + top) / 2 + along * .6)
+     const zz = edge < 2 ? z + along : z + (edge === 2 ? -win : win)
+     const rot = edge === 0 ? 0 : edge === 1 ? Math.PI : edge === 2 ? Math.PI / 2 : -Math.PI / 2
+     m.makeRotationY(Math.PI / 2).multiply(new THREE.Matrix4().makeRotationZ(rot)).setPosition(wx, y0, zz)
+     kit.add(M.shard, g, m)
+    }
+    // Scherben innen auf dem Boden, darunter eine Pfütze vom hereinwehenden Regen
+    for (let k = 0; k < 6; k++) kit.box(M.shard, x + side * (w / 2 - .25 - r() * .5), floor + .012, z + (r() - .5) * 1.2, .04 + r() * .06, .004, .03 + r() * .06, 1, r() * 3)
+    if (state > .75) kit.box(M.glass, x + side * (w / 2 - .45), floor + .009, z, .7, .002, .9 + r() * .5)
+   }
+   // Rostläufer unter dem Fenster
+   if (r() < .7) kit.box(M.rust, x + side * (w / 2 + .002), floor + sill - .3, z + (r() - .5) * .8, .004, .55 + r() * .4, .04 + r() * .05, .5)
+  }
+  // Türen: Öffnung mit Rahmen, Schiebetür halb offen außen, Griffstangen, zwei Trittstufen
+  for (const d of doors) {
+   const ox = x + side * (w / 2 + .012)
+   for (const dz of [-door, door]) kit.box(M.steel, ox, floor + top / 2, d + dz, .04, top, .06)
+   kit.box(M.steel, ox, floor + top, d, .04, .06, 2 * door + .06)
+   kit.box(M.dark, x + side * (w / 2 + .05), floor + 1.06, d + door * 1.15, .03, 2.1, 2 * door * .9)  // Türblatt, aufgeschoben
+   kit.box(M.glass, x + side * (w / 2 + .068), floor + 1.7, d + door * 1.15, .01, .55, .5)
+   for (const dz of [-door - .08, door + .08]) kit.cyl(M.steel, x + side * (w / 2 + .09), floor + .9, d + dz, .018, 1.3, 6)
+   kit.box(M.steel, x + side * (w / 2 + step / 2), floor - .37 - .025, d, step, .05, 2 * door, 1)
+   kit.box(M.steel, x + side * (w / 2 + step * 1.5), floor - .74 - .025, d, step, .05, 2 * door, 1)
+   for (const dz of [-door + .03, door - .03]) kit.box(M.dark, x + side * (w / 2 + step), floor - .4, d + dz, 2 * step, .8, .03)
+  }
+ }
+ // Stirnwände mit geschlossener Übergangstür, Faltenbalg, Puffer
+ for (const [ez, dir] of [[z0, 1], [z1, -1]]) {
+  kit.box(M.coach, x, floor + h / 2, ez + dir * t / 2, w, h, t, 3)
+  kit.box(M.lining, x, floor + 1.05, ez + dir * (t + .01), .75, 2.05, .02, 1)
+  kit.box(M.dark, x, floor + 1.25, ez - dir * .15, 1.4, 2.3, .3, 1)
+  for (const bx of [-.85, .85]) kit.cyl(M.rust, x + bx, floor - .35, ez - dir * .35, .17, .5, 10, .17, Math.PI / 2)
+ }
+ // Decke: Dachwölbung, Deckenplatten, erloschene Leuchten, Gepäckablagen
+ const roof = new THREE.Shape(); roof.moveTo(-w / 2, 0); roof.quadraticCurveTo(-w / 2, .5, 0, .55); roof.quadraticCurveTo(w / 2, .5, w / 2, 0); roof.closePath()
+ kit.add(M.dark, new THREE.ExtrudeGeometry(roof, {depth: len, bevelEnabled: false, curveSegments: 6}), new THREE.Matrix4().makeTranslation(x, floor + h, z0))
+ kit.box(M.lining, x, floor + h - .02, zc, w - 2 * t, .02, len - 2 * t, 1.5)
+ for (let z = z0 + 2; z < z1 - 1.5; z += 3.1) kit.box(M.cream, x, floor + h - .05, z, .5, .04, .9)
+ for (const side of [-1, 1]) {
+  kit.box(M.steel, x + side * 1.1, floor + 1.98, zc, .02, .02, len - 1.4)
+  kit.box(M.steel, x + side * .82, floor + 1.98, zc, .02, .02, len - 1.4)
+  for (let z = z0 + 1; z < z1 - .8; z += .5) kit.box(M.steel, x + side * .96, floor + 1.98, z, .3, .012, .012)
+ }
+ // Sitzreihen: Paare einander zugewandt (Lehne abwechselnd vorn und hinten), einige aufgerissen
+ COACH.seats.forEach((z, i) => {
+  const back = i % 2 ? 1 : -1
+  for (const side of [-1, 1]) {
+   const sx = x + side * .855
+   kit.box(M.seat, sx, floor + .44, z, .86, .1, .46, .5)
+   kit.box(M.seat, sx, floor + .78, z + back * .22, .86, .62, .08, .5, 0, back * -.12)
+   kit.box(M.dark, sx, floor + .2, z, .7, .38, .05)
+   if (r() < .25) kit.box(M.lining, sx + (r() - .5) * .4, floor + .5, z, .3, .02, .25, .4, r()) // herausgerissene Polsterung
+  }
+ })
+ // Liegengebliebenes: Zeitungen, eine Tasche, Laub
+ for (let k = 0; k < 8; k++) kit.box(M.line, x + (r() - .5) * .5, floor + .01, z0 + 2 + r() * (len - 4), .3, .004, .22, 1, r() * 3)
+ kit.box(M.boxcar, x - .9, floor + .6, -2.6, .5, .25, .3)
+ // Drehgestelle: Rahmen, Federn, Radsätze, Bremsklötze
+ for (const bz of [z0 + 3.2, z1 - 3.2]) {
+  kit.box(M.rust, x, railTop + .62, bz, 2.1, .2, 2.8, 1)
+  for (const side of [-1, 1]) {
+   kit.box(M.rust, x + side * .95, railTop + .48, bz, .1, .28, 3, 1)
+   for (const dz of [-.45, .45]) kit.cyl(M.dark, x + side * .95, railTop + .72, bz + dz, .07, .2, 8)
+   for (const dz of [-1.05, 1.05]) {
+    kit.cyl(M.rust, x + side * .7525, railTop + .46, bz + dz, .46, .14, 18, .46, 0, Math.PI / 2)
+    kit.cyl(M.dark, x + side * .62, railTop + .46, bz + dz, .14, .2, 10, .14, 0, Math.PI / 2)
+    kit.box(M.dark, x + side * 1.02, railTop + .46, bz + dz, .12, .22, .22)
+    kit.box(M.rust, x + side * .76, railTop + .5, bz + dz - Math.sign(dz) * .5, .1, .3, .08)
+   }
+  }
+  for (const dz of [-1.05, 1.05]) kit.cyl(M.dark, x, railTop + .46, bz + dz, .06, 1.7, 8, .06, 0, Math.PI / 2)
+ }
 }
 
 // Funkmast Südost mit Fundament, Antennen, Flugwarnlicht
