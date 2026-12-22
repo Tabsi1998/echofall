@@ -91,7 +91,8 @@ export function scene() {
  const heroLook = new THREE.Vector3()
  let stepShake = 0, last = performance.now() / 1000, talking = false, bob = 0
  // Live-Interaktion, vom Client je Bild gesetzt: Ziel im Blick, gehaltene Aktion und Fortschritt
- const act = {focus: '', hold: '', v: 0, reach: 0, calm: false, gun: false, ads: false, mode: 'pulse'}, ndc = new THREE.Vector3()
+ // fov, shake (0…1) und blur kommen aus den Einstellungen (#50)
+ const act = {focus: '', hold: '', v: 0, reach: 0, calm: false, gun: false, ads: false, mode: 'pulse', fov: 0, shake: 1, blur: false}, ndc = new THREE.Vector3()
  const pipe = pipeline(renderer, scene, camera, profile)
 
  ;(window as any).ECHOSCENE = {scene, renderer, camera, moon, elena, pipe, arms, hero, scan}; (window as any).ECHOTHREE = THREE
@@ -124,18 +125,19 @@ export function scene() {
   if (air) fallV = (ground - prevY) / Math.max(dt, 1e-3); else if (wasAir && !p.climb) land = Math.min(.16, Math.max(0, -fallV) * .03)
   wasAir = air; prevY = ground; land *= Math.exp(-dt * 6)
   const climb = p.climb ? Math.sin(Math.min(1, p.climb.t) * Math.PI) : 0 // Hochziehen: Blick nickt zur Kante, Hände sind beschäftigt
-  const target = new THREE.Vector3(p.x + leanX, ground + eyeH - land + (walking ? (Math.abs(Math.sin(bob)) * .035 - .017) * (p.duck ? .5 : 1) : 0), p.z + leanZ)
+  const wob = shot || intro ? 1 : act.shake // Kamerawackeln: Wippen, Schritt, Treffer-Ruck und Landen, einstellbar bis aus
+  const target = new THREE.Vector3(p.x + leanX, ground + eyeH - land * wob + (walking ? (Math.abs(Math.sin(bob)) * .035 - .017) * (p.duck ? .5 : 1) * wob : 0), p.z + leanZ)
   if (eye.distanceToSquared(target) > 4 || eye.lengthSq() === 0) eye.copy(target); else eye.lerp(target, Math.min(1, dt * 18))
   camera.position.copy(eye)
   stepShake = Math.max(0, stepShake - dt * 3)
-  const shake = stepShake * .012 * Math.sin(t * 60)
+  const shake = stepShake * .012 * Math.sin(t * 60) * wob
   // Treffer: kurzer Ruck nach oben und zur Seite
   if (p.hp < lastHp && !shot && !intro) {joltX = .035 + Math.random() * .02; joltY = (Math.random() - .5) * .05}
   lastHp = p.hp; joltX *= Math.exp(-dt * 11); joltY *= Math.exp(-dt * 11)
-  camera.rotation.set(pitch + shake + joltX - climb * .16 - land * .25, yaw + (walking ? Math.sin(bob * .5) * .004 : 0) + joltY, shake * .5 + roll + climb * .05, 'YXZ')
+  camera.rotation.set(pitch + shake + joltX * wob - climb * .16 - land * .25 * wob, yaw + (walking ? Math.sin(bob * .5) * .004 * wob : 0) + joltY * wob, shake * .5 + roll + climb * .05, 'YXZ')
   if (intro) introCam(intro)
   if (shot) {camera.position.set(...shot.pos); camera.lookAt(...shot.look)}
-  const fov = shot?.fov || playFov - (arms?.ads || 0) * 20 // über Kimme und Korn rückt das Bild heran
+  const fov = shot?.fov || (act.fov || playFov) - (arms?.ads || 0) * 20 // über Kimme und Korn rückt das Bild heran
   if (Math.abs(camera.fov - fov) > .01) {camera.fov = fov; camera.updateProjectionMatrix()}
   flash(dt)
   camera.updateMatrixWorld()
@@ -218,7 +220,10 @@ export function scene() {
   const sx = Math.round(camera.position.x / 2) * 2, sz = Math.round(camera.position.z / 2) * 2
   moon.target.position.set(sx, 0, sz); moon.position.set(sx - 24, 38, sz - 30)
   const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
-  arms?.update(dt, t, walking, run, p.energy, s.freeze, !intro && !shot, camera.aspect, act.reach, {gun: act.gun, ads: act.ads, reload: p.reload > 0 ? p.reload / GUN.reload : 0, away: climb, mode: act.mode, scan: b.scan || 0, turn: [wrap(yaw - lastYaw) / Math.max(dt, 1e-3), (pitch - lastPitch) / Math.max(dt, 1e-3)]})
+  arms?.update(dt, t, walking, run, p.energy, s.freeze, !intro && !shot, camera.aspect, act.reach, {gun: act.gun, ads: act.ads, reload: p.reload > 0 ? p.reload / GUN.reload : 0, away: climb, mode: act.mode, scan: b.scan || 0, mag: p.mag ?? GUN.mag, rounds: p.rounds ?? GUN.rounds, turn: [wrap(yaw - lastYaw) / Math.max(dt, 1e-3), (pitch - lastPitch) / Math.max(dt, 1e-3)]})
+  // Bewegungsunschärfe (Einstellung, aus als Standard): Drehung je Bild als Verwischen in Bildrichtung, nur im Spiel
+  const vfov = camera.fov * Math.PI / 180
+  pipe.blur(act.blur && !shot && !intro ? wrap(yaw - lastYaw) / (vfov * camera.aspect) : 0, act.blur && !shot && !intro ? (pitch - lastPitch) / vfov : 0)
   lastYaw = yaw; lastPitch = pitch
   if ((window as any).ECHORAW || (window as any).GIGRAW) {renderer.setRenderTarget(null); renderer.render(scene, camera)} else pipe.render(dt)
  }
