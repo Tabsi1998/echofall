@@ -14,6 +14,8 @@ const views=JSON.parse(env('VIEWS')||'null')||{
  machine:[-3.6,8,-.25,.08],
  platform:[-3.8,26,-.2,.02],
  tracks:[2.6,24,.05,0],
+ coach:[9,9.2,0,-.06],          // im begehbaren Wagen, Blick den Gang entlang (#23)
+ coachside:[5.4,-2,-1.25,.06],   // Wagenseite vom Nachbargleis
  walkerside:[-3.6,-4,-1.11,.22,[4.5,-8,0]],
  walkerfront:[-4,-17,-.25,.25,[1.8,-26,-.6]],
 }

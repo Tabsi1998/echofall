@@ -68,3 +68,13 @@ test('Lippen: alle Zeilen von Elena ergeben eine Spur mit offenem Mund',async()=
  assert.ok(keys.length>3)
  for(const k of keys){const tr=fromText(de[k],3);assert.ok([...tr.a].some(x=>+x>=7),k)}
 })
+
+// Spur, wie sie tools/audio/build_voice.py aus einer Aufnahme rechnet (Probe einer TTS-Zeile, rund 3,5 s)
+test('Lippen: Spur aus einer Aufnahme passt ins selbe Format',()=>{
+ const tr={"rate": 30, "v": "0aaaa77007ad1777aaaddacbba6706adde1cdab1cdaadddd177aaa1ea1c00000cac7dad100adabbb1ca66ccabaddddaacc1000", "a": "057764200155212257877764343201798312785136788875324665222110000058726862004899962465332699999765542000"}
+ assert.equal(tr.v.length,tr.a.length);assert.ok(length(tr)>2&&length(tr)<6)
+ let open=0,shut=0
+ for(let t=0;t<length(tr);t+=1/60){const o=openness(mouthAt(tr,t));if(o>.5)open++;if(o<.05)shut++}
+ assert.ok(open>20&&shut>10,'Mund geht auf und zu: offen '+open+', zu '+shut)
+ assert.ok(new Set(tr.v).size>=6,'mehrere Mundformen')
+})
