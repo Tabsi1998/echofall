@@ -195,10 +195,14 @@ function pause(){
 }
 $('exit').onclick=pause
 // who und key sind IDs: Sprecher aus who.*, Zeile aus line.* (dieselbe ID bekommt später die Tonaufnahme)
+// MORPHEUS (Lautsprecher/Maschine) ohne Funk-Piepen und ohne eine laufende Zeile von Marcus, Elena usw. zu verdrängen
+let radWho=''
 function radio(who,key){
- const line=t(key)
+ const line=t(key),machine=who==='morpheus'
+ if(machine&&radWho!=='morpheus'&&performance.now()<radEnd)return
+ radWho=who
  $('speaker').textContent=t('radio.tag',{who:t('who.'+who).toUpperCase()});$('line').textContent=line;$('radio').hidden=false
- radEnd=performance.now()+Math.max(6200,line.length*72);audio.play('ui.radio',{bus:'voice'})
+ radEnd=performance.now()+Math.max(6200,line.length*72);if(!machine)audio.play('ui.radio',{bus:'voice'})
 }
 async function start(code,v=null){
  if(busy||active)return
