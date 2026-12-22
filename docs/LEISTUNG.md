@@ -11,6 +11,7 @@ node tests/shots.cjs C:/Programmieren/echofall-shots/leistung ultra-3840x2160
 ```
 - Acht feste Kamerapunkte aus `tests/shots.cjs`, je 90 Bilder. Tabelle zeigt den schwächsten, den Durchschnitt und den besten Punkt.
 - `ECHOFALL_UNCAP=1` schaltet die Bildratenbegrenzung des Browsers ab. Ohne das misst man nur den Deckel (240 FPS im unsichtbaren Chrome), nicht die echte Bildzeit.
+- `shots.cjs` und `menu_check.cjs` öffnen das Spiel mit `?fps=0&dyn=0`: ohne Bildraten-Deckel und mit fester Auflösung der Stufe, sonst misst man den Deckel bzw. eine wandernde Auflösung. Profil „Sehr niedrig“: `ECHOFALL_Q="&q=sehrniedrig"`.
 - Chrome ohne Fenster, Seitenverhältnis 1 Gerätepixel = 1 Bildpunkt. „Längstes Bild“ ist das langsamste Einzelbild der Messung (Ruckler).
 
 ## 14.12.2026 – 0.3.0-dev, NVIDIA RTX 5080, Ryzen 7 9800X3D, 64 GB, Windows 11
@@ -55,3 +56,11 @@ Die Menü-Szene kostet etwa so viel wie das Spiel an derselben Stelle. Messung m
 Mit Jonas im Bild (#8, 35 zusätzliche Teile) in 1600×900: Niedrig 448, Mittel 291, Hoch 274, Ultra 233.
 
 Onboard-Grafik ist auf diesem PC nicht messbar. Ersatzwert: Niedrig lag im Spiel auf Intel UHD bei 31–40 FPS (M1); das Menü zeigt dieselbe Welt mit demselben Profil, gemessen ist es dort aber nicht.
+
+## Sehr niedrig, Deckel, dynamische Auflösung (#102, 22.12.2026)
+Neue Stufe „Sehr niedrig“ (Skala 0,5, ohne Nachbearbeitung und Schatten, Gras 0,12, Regen 1200, Bäume 0,3). Stufen haben jetzt `cap` (Bildraten-Deckel) und `minScale` (Untergrenze der dynamischen Auflösung), Stellwerte in `src/render/quality.ts` (`profiles`, `DYN`).
+
+Messung der Bildzeit je Stufe auf der AMD-Onboard-Grafik steht aus (im Linux-Worker gibt es keinen Grafikchip). Weg auf Fabians PC, Browser auf die Onboard-Grafik gestellt:
+```powershell
+foreach ($q in 'sehrniedrig','niedrig','mittel','hoch') { $env:ECHOFALL_Q="&q=$q"; $env:ECHOFALL_UNCAP="1"; node tests/shots.cjs C:/Programmieren/echofall-shots/leistung amd-$q }
+```

@@ -188,6 +188,7 @@ export default {
  "quality.hoch": "Hoch",
  "quality.mittel": "Mittel",
  "quality.niedrig": "Niedrig",
+ "quality.sehrniedrig": "Sehr niedrig",
  "quality.ultra": "Ultra",
 
  "radio.tag": "{who}   /   FUNK",

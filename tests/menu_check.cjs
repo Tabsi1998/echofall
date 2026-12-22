@@ -11,12 +11,12 @@ const fail=[],ok=(name,cond,info)=>{console.log((cond?'OK     ':'FEHLER ')+name+
  const args=['--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist',...(uncap?['--disable-frame-rate-limit','--disable-gpu-vsync']:[])]
  const b=await chromium.launch({channel:'chrome',headless:true,args})
  const report={viewport:W+'x'+H,uncapped:uncap,profiles:{}}
- for(const q of (env('PROFILES')||'niedrig,mittel,hoch,ultra').split(',')){
+ for(const q of (env('PROFILES')||'sehrniedrig,niedrig,mittel,hoch,ultra').split(',')){
   const video=env('VIDEO')&&q==='hoch'
   const ctx=await b.newContext({viewport:{width:W,height:H},...(video?{recordVideo:{dir:out,size:{width:W,height:H}}}:{})})
   const p=await ctx.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(90000)
   const t0=Date.now()
-  await p.goto(url+'/?dev=1&q='+q)
+  await p.goto(url+'/?dev=1&fps=0&dyn=0&q='+q)
   await p.screenshot({path:path.join(out,'menu-laden.png')})
   await p.locator('body.live').waitFor()
   const loadMs=Date.now()-t0

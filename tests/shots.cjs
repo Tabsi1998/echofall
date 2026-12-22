@@ -25,7 +25,7 @@ const views=JSON.parse(env('VIEWS')||'null')||{
  const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,200))})
  p.setDefaultTimeout(60000)
  const t0=Date.now()
- await p.goto(url+'/?dev=1'+(env('Q')||''))
+ await p.goto(url+'/?dev=1&fps=0&dyn=0'+(env('Q')||''))
  await p.evaluate(()=>localStorage.clear())
  await p.click('#solo');try{await p.locator('#skip').waitFor()}catch(e){console.log('START FEHLER',await p.locator('#error').textContent(),errors);await p.screenshot({path:path.join(out,label+'-fehler.png')});await b.close();process.exit(1)}const loaded=Date.now()-t0
  await p.click('#skip');await p.locator('#hud').waitFor();await p.waitForTimeout(+(env('WARM')||5000))

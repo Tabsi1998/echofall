@@ -30,10 +30,30 @@ const Grade = {
 
 // Szene -> AO -> Bloom -> Tonemapping (AgX) -> Grading -> SMAA. Alles budgetiert über Profile.
 // Nur Three-eigene Bausteine (versionssicher); postprocessing-Bloom erzeugte unter r187 Bildfehler.
+// Ohne Nachbearbeitung (Sehr niedrig) zeichnet der Renderer direkt ins Bild, Tonemapping macht dann er selbst.
+// setScale(f): dynamische Auflösung, f ist der Anteil an der Profil-Auflösung.
 export function pipeline(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, profile: Profile) {
  renderer.toneMapping = THREE.AgXToneMapping
  renderer.toneMappingExposure = 1.3
  renderer.outputColorSpace = THREE.SRGBColorSpace
+ let scale = profile.scale
+ if (!profile.post) {
+  const resize = () => {
+   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5) * scale)
+   renderer.setSize(innerWidth, innerHeight, false)
+   renderer.domElement.style.width = '100vw'; renderer.domElement.style.height = '100vh'
+   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix()
+  }
+  resize(); addEventListener('resize', resize)
+  return {
+   composer: null, bloom: null,
+   render(_dt: number) {renderer.setRenderTarget(null); renderer.render(scene, camera)},
+   get scale() {return scale},
+   setScale(v: number) {if (v !== scale) {scale = v; resize()}},
+   set exposure(v: number) {renderer.toneMappingExposure = v},
+   dispose() {removeEventListener('resize', resize)},
+  }
+ }
  const target = new THREE.WebGLRenderTarget(innerWidth, innerHeight, {type: THREE.HalfFloatType})
  const composer = new EffectComposer(renderer, target)
  let ao: any = null
@@ -60,7 +80,7 @@ export function pipeline(renderer: THREE.WebGLRenderer, scene: THREE.Scene, came
  composer.addPass(grade)
  if (profile.smaa) composer.addPass(new SMAAPass())
  const resize = () => {
-  const ratio = Math.min(devicePixelRatio, 1.5) * profile.scale
+  const ratio = Math.min(devicePixelRatio, 1.5) * scale
   renderer.setPixelRatio(ratio)
   renderer.setSize(innerWidth, innerHeight, false)
   renderer.domElement.style.width = '100vw'; renderer.domElement.style.height = '100vh'
@@ -72,6 +92,8 @@ export function pipeline(renderer: THREE.WebGLRenderer, scene: THREE.Scene, came
  return {
   composer, bloom,
   render(dt: number) {grade.uniforms.uTime.value += dt; composer.render(dt)},
+  get scale() {return scale},
+  setScale(v: number) {if (v !== scale) {scale = v; resize()}},
   set exposure(v: number) {renderer.toneMappingExposure = v},
   dispose() {removeEventListener('resize', resize); composer.dispose()},
  }

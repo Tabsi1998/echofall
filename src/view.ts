@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import {GLTF} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {pipeline} from './render/pipeline'
-import {profiles, detect} from './render/quality'
+import {profiles, detect, lowModel, dynres} from './render/quality'
 import {shared, heightFog, setAnisotropy} from './render/materials'
 import {sky, mountains, mistLayers, skyColors} from './render/sky'
 import {loadAll} from './render/assets'
@@ -30,11 +30,15 @@ export type Shot = {pos: [number, number, number], look: [number, number, number
 export function scene() {
  heightFog()
  const renderer = new THREE.WebGLRenderer({powerPreference: 'high-performance', antialias: false, stencil: false})
- renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap
  document.body.append(renderer.domElement)
  const profileKey = detect(renderer.getContext())
  const profile = {...profiles[profileKey]}
- const ov = new URLSearchParams(location.search).get('scale'); if (ov) profile.scale = +ov
+ // Messungen: ?scale= feste Auflösung, ?fps=0 ohne Deckel, ?dyn=0 ohne dynamische Auflösung
+ const url = new URLSearchParams(location.search)
+ const ov = url.get('scale'); if (ov) profile.scale = profile.minScale = +ov
+ const cap = url.get('fps'); if (cap !== null) profile.cap = +cap || 0
+ const dyn = url.get('dyn') === '0' ? null : dynres(profile)
+ renderer.shadowMap.enabled = profile.shadow > 0; renderer.shadowMap.type = THREE.PCFShadowMap
  setAnisotropy(Math.min(8, renderer.capabilities.getMaxAnisotropy()))
  const scene = new THREE.Scene()
  const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, .03, 3000)
@@ -51,8 +55,8 @@ export function scene() {
  }
  const hemi = new THREE.HemisphereLight(0x6a80a2, 0x24221e, .8); scene.add(hemi)
  const moon = new THREE.DirectionalLight(0x9db4d6, .95)
- moon.position.set(-24, 38, -30); moon.castShadow = true
- moon.shadow.mapSize.set(profile.shadow, profile.shadow)
+ moon.position.set(-24, 38, -30); moon.castShadow = profile.shadow > 0
+ moon.shadow.mapSize.set(profile.shadow || 512, profile.shadow || 512)
  Object.assign(moon.shadow.camera, {left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 120})
  moon.shadow.bias = -.0004; moon.shadow.normalBias = .03
  scene.add(moon, moon.target)
@@ -72,7 +76,7 @@ export function scene() {
  const elena = lib.elena ? human(lib.elena, {idle: ['f_hold_bag_idle_01', 'f_idle_breathe_01', 'f_idle_look_around_01', 'f_idle_nervous_01'], talk: ['f_hold_bag_talk', 'f_gestic_talk_nervous_01'], bag: true}) : null
  if (elena) {elena.root.position.set(places.elena[0] as number, 0, places.elena[1] as number); elena.root.rotation.y = Math.PI * .85; scene.add(elena.root)}
  // Fehlt eine Stufe des Modells, nimmt der Wächter die andere; ohne Modell gibt es eine klare Meldung statt eines Folgefehlers
- const botModel = (profileKey === 'niedrig' ? lib.walker_low : lib.walker) || lib.walker || lib.walker_low
+ const botModel = (lowModel(profileKey) ? lib.walker_low : lib.walker) || lib.walker || lib.walker_low
  if (!botModel) throw new Error('Wächter-Modell fehlt (assets/actors/walker.glb)')
  const bot = walker(scene, profile.lampShadows > 0, botModel)
  bot.onStep.push(p => {const d = camera.position.distanceTo(p); events.step.forEach(f => f(d)); stepShake = Math.max(stepShake, Math.max(0, 1 - d / 22))})
@@ -95,7 +99,7 @@ export function scene() {
  const pipe = pipeline(renderer, scene, camera, profile)
 
  ;(window as any).ECHOSCENE = {scene, renderer, camera, moon, elena, pipe, arms, hero, scan}; (window as any).ECHOTHREE = THREE
- ;(window as any).ECHOINFO = () => ({profile: profileKey, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs?.length, trees})
+ ;(window as any).ECHOINFO = () => ({profile: profileKey, scale: pipe.scale, cap: profile.cap, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs?.length, trees})
  renderer.info.autoReset = false
  const eye = new THREE.Vector3()
  // Wetterleuchten hellt Himmel, Dunst und Gelände kurz auf
@@ -109,7 +113,8 @@ export function scene() {
   hemi.intensity = .8 + f * 1.6; moon.intensity = .95 + f * 2.6; scene.environmentIntensity = .55 + f * .9
  }
  const frame = (s: any, id: string, yaw: number, pitch: number, t: number, walking: boolean, intro: number, run = false, shot: Shot | null = null) => {
-  const now = performance.now() / 1000, dt = Math.min(.1, now - last); last = now
+  const now = performance.now() / 1000, raw = now - last, dt = Math.min(.1, raw); last = now
+  const sc = dyn?.update(raw); if (sc) pipe.setScale(sc) // fällt die Bildrate, sinkt die Auflösung
   renderer.info.reset()
   shared.uTime.value = t
   const p = s.players[id]
@@ -239,5 +244,5 @@ export function scene() {
   shot() {arms?.shoot(); joltX += .017; joltY += (Math.random() - .5) * .012}, dry() {arms?.dry()},
   setTalking(v: boolean) {if (elena && v !== talking) {talking = v; elena.talking = v}},
   // Bildschirmlage (0…1) des Ankers eines Objekts, null wenn hinter der Kamera oder außerhalb des Bildes
-  project(k: string) {const a = dress.anchors[k]; if (!a) return null; ndc.copy(a).project(camera); return ndc.z > 1 || Math.abs(ndc.x) > 1 || Math.abs(ndc.y) > 1 ? null : [(ndc.x + 1) / 2, (1 - ndc.y) / 2]}, profile: profileKey, walkerPos: () => bot.position, strike: (k = 1) => storm.strike(k), holdFlash(v: number) {storm.fixed = v}})
+  project(k: string) {const a = dress.anchors[k]; if (!a) return null; ndc.copy(a).project(camera); return ndc.z > 1 || Math.abs(ndc.x) > 1 || Math.abs(ndc.y) > 1 ? null : [(ndc.x + 1) / 2, (1 - ndc.y) / 2]}, profile: profileKey, cap: profile.cap, walkerPos: () => bot.position, strike: (k = 1) => storm.strike(k), holdFlash(v: number) {storm.fixed = v}})
 }
