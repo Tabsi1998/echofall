@@ -10,12 +10,14 @@ import {Profile} from './quality'
 
 // Farbkorrektur nach dem Tonemapping: Kontrast, leichte Entsättigung, Vignette, Filmkorn.
 const Grade = {
- uniforms: {tDiffuse: {value: null}, uTime: {value: 0}, contrast: {value: 1.1}, saturation: {value: .9}, vignette: {value: .55}, grain: {value: .035}, lift: {value: new THREE.Vector3(.004, .006, .012)}},
+ uniforms: {tDiffuse: {value: null}, uTime: {value: 0}, contrast: {value: 1.1}, saturation: {value: .9}, vignette: {value: .55}, grain: {value: .035}, lift: {value: new THREE.Vector3(.004, .006, .012)}, blur: {value: new THREE.Vector2()}},
  vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader: `uniform sampler2D tDiffuse;uniform float uTime,contrast,saturation,vignette,grain;uniform vec3 lift;varying vec2 vUv;
+ fragmentShader: `uniform sampler2D tDiffuse;uniform float uTime,contrast,saturation,vignette,grain;uniform vec3 lift;uniform vec2 blur;varying vec2 vUv;
   float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
   void main(){
    vec4 c=texture2D(tDiffuse,vUv);
+   // Bewegungsunschärfe: nur bei schneller Drehung, sonst kein zusätzlicher Zugriff
+   if(dot(blur,blur)>1e-6){for(int i=1;i<=6;i++){float f=float(i)/6.-.5;c+=texture2D(tDiffuse,vUv+blur*f);}c/=7.;}
    vec3 col=c.rgb;
    float l=dot(col,vec3(.2126,.7152,.0722));
    col=mix(vec3(l),col,saturation);
@@ -72,6 +74,8 @@ export function pipeline(renderer: THREE.WebGLRenderer, scene: THREE.Scene, came
  return {
   composer, bloom,
   render(dt: number) {grade.uniforms.uTime.value += dt; composer.render(dt)},
+  // Verwischen in Bildanteilen je Bild (x, y), begrenzt; 0 schaltet es ab
+  blur(x: number, y: number) {const k = .35, v = grade.uniforms.blur.value; v.set(Math.max(-.04, Math.min(.04, x * k)), Math.max(-.04, Math.min(.04, -y * k))); if (v.lengthSq() < 4e-6) v.set(0, 0)},
   set exposure(v: number) {renderer.toneMappingExposure = v},
   dispose() {removeEventListener('resize', resize); composer.dispose()},
  }

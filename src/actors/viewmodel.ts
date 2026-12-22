@@ -128,6 +128,23 @@ export function viewmodel(camera: THREE.Camera, src: GLTF) {
  const tongue = new THREE.Group(); tongue.visible = false; tip.add(tongue)
  for (const r of [0, Math.PI / 2]) {const q = new THREE.Mesh(new THREE.PlaneGeometry(.05, .16), tongueMat); q.rotation.set(Math.PI / 2, r, 0); q.position.z = -.075; tongue.add(q)}
  const light = new THREE.PointLight(0xffb36a, 0, 9, 2); light.position.set(.06, -.02, -.5); holder.add(light)
+ // Munition auf der Waffe (#59): kleine Leuchtanzeige hinten am Griffstück, das Implantat blendet sie ein statt der HUD-Zahl
+ const ammoCanvas = document.createElement('canvas'); ammoCanvas.width = 96; ammoCanvas.height = 64
+ const ammoTex = new THREE.CanvasTexture(ammoCanvas); ammoTex.colorSpace = THREE.SRGBColorSpace
+ const ammoPlate = new THREE.Mesh(new THREE.PlaneGeometry(.021, .014), new THREE.MeshBasicMaterial({map: ammoTex, transparent: true, depthWrite: false, toneMapped: false}))
+ ammoPlate.position.set(0, .0275, .0675); gun.add(ammoPlate)
+ let ammoShown = ''
+ const drawAmmo = (mag: number, rounds: number, reload: boolean) => {
+  const key = reload ? 'r' : mag + '/' + rounds
+  if (key === ammoShown) return
+  ammoShown = key
+  const g = ammoCanvas.getContext('2d')!
+  g.clearRect(0, 0, 96, 64); g.fillStyle = '#020a0dcc'; g.fillRect(0, 0, 96, 64)
+  g.textAlign = 'center'; g.fillStyle = reload ? '#7de3db' : mag > 2 ? '#9ff6ee' : '#ffb75a'
+  g.font = 'bold 40px monospace'; g.fillText(reload ? '··' : String(mag), 48, 40)
+  g.font = '15px monospace'; g.fillStyle = '#4fb3ab'; g.fillText(reload ? 'LADEN' : '/ ' + rounds, 48, 59)
+  ammoTex.needsUpdate = true
+ }
  gun.traverse((o: any) => {if (o.isMesh) o.frustumCulled = false})
  gun.visible = false; holder.add(gun)
  // Lage der Pistole im Bild: aus der Hüfte (at) und über Kimme und Korn (ads); hand = Abstand Hand -> Griff
@@ -161,13 +178,14 @@ export function viewmodel(camera: THREE.Camera, src: GLTF) {
   get ads() {return adsV},
   // reach (0…1): gehaltene Aktion – Hand und Gerät strecken sich zum Objekt, das Display zeigt das Koppeln
   // g: Pistole in der Hand, Zielen, Nachladen (Anteil, der noch fehlt: 1 → 0), turn = Drehung der Kamera in rad/s (Waffe zieht nach)
-  update(dt: number, t: number, walking: boolean, running: boolean, energy: number, freeze: number, visible: boolean, aspect: number, reach = 0, g: {gun?: boolean, ads?: boolean, reload?: number, turn?: number[], away?: number, mode?: string, scan?: number} = {}) {
+  update(dt: number, t: number, walking: boolean, running: boolean, energy: number, freeze: number, visible: boolean, aspect: number, reach = 0, g: {gun?: boolean, ads?: boolean, reload?: number, turn?: number[], away?: number, mode?: string, scan?: number, mag?: number, rounds?: number} = {}) {
    holder.visible = visible
    mixer.update(dt) // läuft auch verdeckt weiter, sonst zeigen die ersten Bilder nach dem Einblenden die Pose im Übergang
    // Wechsel Gerät <-> Pistole: die Hand taucht nach unten weg, unten wird getauscht
    swap = Math.max(0, Math.min(1, swap + (g.gun ? 1 : -1) * dt / .32))
    const armed = swap > .5, dip = Math.min(1.3, Math.sin(swap * Math.PI) + (g.away || 0) * 1.3) // away: Hände sind weg (Hochziehen)
    device.visible = !armed; gun.visible = armed
+   if (armed) drawAmmo(g.mag ?? 0, g.rounds ?? 0, (g.reload || 0) > 0)
    gk = Math.max(0, gk - dt * 7); slideT = Math.max(0, slideT - dt * 13); flashT -= dt
    flash.visible = tongue.visible = flashT > 0; light.intensity = flashT > 0 ? 5 : 0
    if (!visible) return

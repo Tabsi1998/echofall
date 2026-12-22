@@ -1,6 +1,7 @@
 import {places,visible,machine,target,walls,props,tracks} from './sim'
 import {t} from './text/index'
-export function draw(canvas,s,id,yaw,full=false){
+// ghost: falsches Ziel, das MORPHEUS ins Implantat spielt (#59) – erscheint wie eine Maschine, nur auf dem Radar
+export function draw(canvas,s,id,yaw,full=false,ghost=null){
  const c=canvas.getContext('2d'),p=s.players[id],w=canvas.width,half=w/2,k=w/(full?98:52)
  c.clearRect(0,0,w,w);c.save();c.translate(half,half)
  c.fillStyle='#06131cef';c.strokeStyle='#829ea7';c.lineWidth=2
@@ -13,6 +14,7 @@ export function draw(canvas,s,id,yaw,full=false){
  for(const [x,z,a,b] of [...walls,...props])rect(x,z,a,b,'#657985')
  function dot(x,z,r,color){c.beginPath();c.arc(x*k,z*k,r,0,Math.PI*2);c.fillStyle=color;c.fill()}
  const [mx,mz]=machine(s);dot(mx,mz,k*3.3,'#fc64412d');dot(mx,mz,6,s.freeze?'#8ffeff':'#ff634e')
+ if(ghost&&!full){dot(ghost.x,ghost.z,k*3.3,'#fc64412d');dot(ghost.x,ghost.z,6,'#ff634e')}
  for(const [key,[x,z]] of Object.entries(places) as any){
   const main=key===target(s)
   if(!visible(s,key)||(!main&&!full))continue

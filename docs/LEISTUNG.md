@@ -55,3 +55,9 @@ Die Menü-Szene kostet etwa so viel wie das Spiel an derselben Stelle. Messung m
 Mit Jonas im Bild (#8, 35 zusätzliche Teile) in 1600×900: Niedrig 448, Mittel 291, Hoch 274, Ultra 233.
 
 Onboard-Grafik ist auf diesem PC nicht messbar. Ersatzwert: Niedrig lag im Spiel auf Intel UHD bei 31–40 FPS (M1); das Menü zeigt dieselbe Welt mit demselben Profil, gemessen ist es dort aber nicht.
+
+## Bewegungsunschärfe und Implantat-Anzeige (#50, #59)
+
+Die Bewegungsunschärfe liegt im vorhandenen Grade-Pass und liest nur bei schneller Drehung sechs zusätzliche Bildpunkte, sonst nichts. Sie ist als Standard aus, die Standard-Darstellung ändert sich dadurch nicht. Gemessen ist sie noch nicht (der Linux-Worker hat keinen Browser mit GPU): Messung mit eingeschalteter Unschärfe in Niedrig auf Intel steht aus. Die Implantat-Anzeige ist reines HTML/CSS über dem Bild und kostet keine Grafikleistung; die Munitionsanzeige auf der Pistole ist eine kleine Fläche mit eigener Textur (1 Zeichenaufruf, neu gezeichnet nur bei Änderung).
+
+**Offen (Fabians PC):** Der Grade-Shader hat in allen Profilen einen zusätzlichen Zweig für die Unschärfe bekommen, dazu kommt die Munitionsanzeige auf der Pistole. Beides ist noch nicht gemessen. Zu messen: Niedrig/Mittel/Hoch/Ultra mit `tests/shots.cjs` vorher/nachher, jeweils mit Unschärfe aus und an.

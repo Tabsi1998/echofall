@@ -80,3 +80,45 @@ u{text-decoration:none}main p{white-space:pre-line}
 @keyframes mark{from{opacity:1;transform:translate(-50%,-50%) rotate(45deg) scale(1.5)}to{opacity:0;transform:translate(-50%,-50%) rotate(45deg) scale(1)}}
 #ammo{display:block;font-size:15px;color:var(--gold);margin-bottom:5px}#ammo.low{color:#ff7a5a}
 center{transition:opacity .12s}#hud.ads center{opacity:0!important}
+
+/* Anzeige über das Implantat (#59): schmal, kühl, flackert bei Störung (--noise setzt client.ts je Bild) */
+#hud{--hud:#9ff6ee;--alert:#ff6a4d;text-shadow:0 0 6px #5ff5e455,0 1px 3px #000c;background:linear-gradient(#04111c55,transparent 14%,transparent 86%,#04111c80)}
+#hud small,#hud label,#hud em,#hud #direction,#hud #range{font-weight:normal;letter-spacing:2.4px;color:var(--hud)}
+#hud h2{font:300 clamp(15px,1.7vw,21px)/1.2 system-ui;letter-spacing:3px;text-transform:uppercase;color:#e6fffc}
+#hud em{background:none;border:1px solid #5ff5e433;padding:6px 10px}
+#hud progress{height:3px;width:11vw}#hud progress::-webkit-progress-bar{background:#5ff5e41f}#hud progress::-webkit-progress-value{background:var(--hud)}
+#hud #direction{color:var(--hud)}#hud center{color:var(--hud);font-weight:200;text-shadow:0 0 8px #5ff5e4}
+#hud strong{background:#03111a99;border-left:1px solid var(--hud);font-weight:normal;letter-spacing:1px}
+#hud #radio{background:#03111aa6;border-left:1px solid var(--hud)}
+#hud footer button{background:none;border:1px solid #5ff5e433;color:var(--hud)}
+#hud #radar{opacity:.85;filter:drop-shadow(0 0 6px #5ff5e433)}
+#hud::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:calc(var(--noise,0)*.55);background:repeating-linear-gradient(0deg,#5ff5e40f 0 1px,transparent 1px 3px),linear-gradient(90deg,#ff2a6a14,transparent 30%,transparent 70%,#2affe814)}
+#hud.glitch header,#hud.glitch #direction{animation:jitter .18s steps(2) infinite}
+@keyframes jitter{50%{transform:translateX(calc(var(--noise,0)*3px));filter:hue-rotate(calc(var(--noise,0)*60deg))}}
+#ghost{position:absolute;top:44%;left:var(--x,50%);transform:translate(-50%,-50%);font:12px monospace;letter-spacing:2px;color:var(--alert);border:1px solid var(--alert);padding:5px 9px;opacity:.8;animation:ghost .5s steps(3) infinite}
+@keyframes ghost{50%{opacity:.35}}
+#askChoices li:first-child{border-left-color:transparent;background:none}#askChoices li.sel{border-left-color:var(--gold);background:linear-gradient(90deg,#ffb75a1f,transparent)}
+/* Elemente einzeln abschaltbar (Einstellungen › Anzeige) */
+#hud.no-goal header>div,#hud.no-direction #direction,#hud.no-radar #radar,#hud.no-vitals #hp,#hud.no-vitals #life,#hud.no-gear #ammo,#hud.no-gear #power,#hud.no-gear #energy,#hud.no-items #items,#hud.no-items #tools>div,#hud.no-prompt #prompt,#hud.no-cross center{visibility:hidden}
+/* Traumbild: kurzer Blitz bei starker Störung, beim Tod mit Stimme und Zeile */
+#dream{position:absolute;inset:0;z-index:4;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#02060a}
+#dream i{position:absolute;inset:-4%;background:url(keyart.jpg) center/cover;filter:grayscale(.7) sepia(.4) hue-rotate(140deg) blur(2px) brightness(.55);animation:dreamin 3.8s ease-out both}
+#dream.k2 i{background-position:20% 40%;transform:scale(1.25) rotate(-2deg);filter:invert(.85) hue-rotate(180deg) blur(3px) brightness(.5)}
+#dream.k3 i{background-position:80% 60%;transform:scale(1.4) scaleX(-1);filter:grayscale(1) contrast(1.6) blur(1px) brightness(.45)}
+#dream p{position:relative;font:300 clamp(18px,2.4vw,30px)/1.4 system-ui;letter-spacing:2px;color:#e6fffc;text-shadow:0 0 18px #5ff5e4aa;max-width:70vw;animation:dreamtxt 3.8s both}
+#dream small{position:relative;margin-top:4vh;font:12px monospace;letter-spacing:3px;color:#5ff5e4;opacity:0;animation:wake 3.8s both}
+#dream.flash{background:none;mix-blend-mode:screen}#dream.flash i{animation:flash .55s steps(4) both}#dream.flash small{display:none}
+@keyframes dreamin{0%{opacity:0;scale:1.08}20%{opacity:1}80%{opacity:.9}100%{opacity:0;scale:1}}
+@keyframes dreamtxt{0%,8%{opacity:0;filter:blur(6px)}25%,80%{opacity:1;filter:none}100%{opacity:0}}
+@keyframes wake{0%,78%{opacity:0}85%,100%{opacity:1}}
+@keyframes flash{0%{opacity:.7}50%{opacity:.15}75%{opacity:.5}100%{opacity:0}}
+body.calm #dream i{filter:grayscale(1) brightness(.35)}
+/* Farbschwäche-Hilfen: Warnfarbe und Ziel-/Treffermarken in gut unterscheidbaren Tönen */
+body.cb-deutan{--gold:#ffd34d}body.cb-deutan #hud{--alert:#3d8bff}body.cb-deutan #hud.hit{box-shadow:inset 0 0 9vw #3d6bff9e}body.cb-deutan #ammo.low{color:#3d8bff}
+body.cb-tritan{--gold:#ff8fb1;--ice:#d9f1ff}body.cb-tritan #hud{--hud:#e8f6ff;--alert:#ff3b30}
+body.cb-deutan #hud::after{background:radial-gradient(ellipse 75% 110% at var(--hx,50%) 50%,transparent 42%,#2a5bffa8 100%)}
+/* Schriftgröße */
+body.font-big{font-size:19px}body.font-big #hud small,body.font-big #hud label,body.font-big #direction,body.font-big #range,body.font-big .rows small{font-size:15px}body.font-big #hud strong,body.font-big #radio,body.font-big #ask{font-size:19px}
+body.font-huge{font-size:22px}body.font-huge #hud small,body.font-huge #hud label,body.font-huge #direction,body.font-huge #range,body.font-huge .rows small{font-size:18px}body.font-huge #hud strong,body.font-huge #radio,body.font-huge #ask{font-size:23px}body.font-huge #hud h2{font-size:clamp(20px,2.4vw,30px)}
+/* Belegung in den Einstellungen */
+.rows button.bind{width:100%;margin:2px 0;padding:7px 12px;font:12px monospace;letter-spacing:1px;text-align:left}.rows button.bind.wait{background:var(--ice);color:#07131b}.rows small.full{grid-column:1/-1}

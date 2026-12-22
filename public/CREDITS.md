@@ -88,6 +88,13 @@ Eigene Arbeit, rechnerisch erzeugt mit `tools/audio/build_foley.py` (keine fremd
 
 Eigene Arbeit, rechnerisch erzeugt mit `tools/audio/build_combat.py` (keine fremden Aufnahmen oder Samples): `walker_shot_1`–`3`, `walker_charge`, `bullet_impact_1`–`3`, `bullet_ground_1`–`2`, `bullet_pass_1`–`2`.
 
+## Stimme von MORPHEUS und Implantat
+
+| Dateien | Quelle | Urheber | Lizenz | Abruf | Änderungen |
+|---|---|---|---|---|---|
+| morpheus_death_1–3 | Sprachsynthese Piper (github.com/rhasspy/piper) mit dem Stimmmodell de_DE-thorsten-high (huggingface.co/rhasspy/piper-voices), Datensatz Thorsten (thorsten-voice.de) | Michael Hansen (Piper), Thorsten Müller (Stimme) | Piper: MIT, Datensatz Thorsten: CC0 | 2026-12-22 | eigene Sätze, tiefer gestimmt, Kammfilter, Echo, Hoch-/Tiefpass (`tools/audio/build_morpheus.py`) |
+| implant_glitch, implant_dream | eigene Arbeit, rechnerisch erzeugt (`tools/audio/build_morpheus.py`) | – | – | 2026-12-22 | – |
+
 ## Musik und Menü-Töne
 
 Eigene Arbeit, rechnerisch erzeugt mit `tools/audio/build_menu.py` (keine fremden Aufnahmen oder Samples): `music_menu_bed`, `music_menu_theme`, `ui_move`, `ui_ok`, `ui_back`, `radio_static_1`–`3`.
