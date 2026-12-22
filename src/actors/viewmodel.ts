@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import {ECHO} from '../sim'
+import {ECHO, MODES} from '../sim'
+import {t} from '../text/index'
 import {GLTF} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {clone} from 'three/examples/jsm/utils/SkeletonUtils.js'
 import {Kit} from '../render/kit'
@@ -136,21 +137,23 @@ export function viewmodel(camera: THREE.Camera, src: GLTF) {
  let swap = 0, adsV = 0, gk = 0, flashT = 0, slideT = 0, lagX = 0, lagY = 0
  let lastDraw = 0, kick = 0, bobT = 0, reachV = 0
  const head = b('Head')
- const draw = (energy: number, freeze: number, t: number, link = 0, mode = 'pulse', scan = 0) => {
+ // Kosten je Modus: danach richtet sich BEREIT/LÄDT und die Spule
+ const cost = (mode = 'pulse') => ({scan: ECHO.scan, veil: ECHO.veil, overload: ECHO.over} as Record<string, number>)[mode] ?? ECHO.pulse
+ const draw = (energy: number, freeze: number, t: number, link = 0, mode = 'pulse', scan = 0, modes: string[] = ['pulse', 'scan'], note = '') => {
   const g = canvas.getContext('2d')!
   g.fillStyle = '#03100f'; g.fillRect(0, 0, 256, 384)
   g.fillStyle = '#5ff5e4'; g.font = 'bold 30px monospace'; g.fillText('ECHO', 22, 46)
-  g.font = '18px monospace'; g.fillStyle = '#2fa59a'; g.fillText(link > .02 ? 'KOPPELN ' + Math.round(link * 100) + ' %' : freeze > 0 ? 'IMPULS AKTIV' : scan > 0 ? 'ZIEL ERFASST ' + Math.ceil(scan) + ' s' : energy >= (mode === 'scan' ? ECHO.scan : ECHO.pulse) ? 'BEREIT' : 'LÄDT …', 22, 76)
-  // Modus (#25): beide stehen auf dem Gerät, der gewählte ist hell hinterlegt
-  g.font = 'bold 17px monospace'
-  for (const [k, label, x] of [['pulse', 'IMPULS', 22], ['scan', 'SCAN', 132]] as [string, string, number][]) {
-   const on = k === mode
-   g.fillStyle = on ? '#5ff5e4' : '#0d2a27'; g.fillRect(x, 92, 102, 30)
-   g.fillStyle = on ? '#03100f' : '#2fa59a'; g.fillText(label, x + (k === 'scan' ? 30 : 20), 113)
-  }
+  g.font = '18px monospace'; g.fillStyle = '#2fa59a'; g.fillText(note ? note : link > .02 ? 'KOPPELN ' + Math.round(link * 100) + ' %' : freeze > 0 ? 'IMPULS AKTIV' : scan > 0 ? 'ZIEL ERFASST ' + Math.ceil(scan) + ' s' : energy >= cost(mode) ? 'BEREIT' : 'LÄDT …', 22, 76)
+  // Modi (#25, #48): alle vier stehen auf dem Gerät, der gewählte ist hell hinterlegt, gesperrte sind nur angedeutet
+  g.font = 'bold 16px monospace'
+  MODES.forEach((k, i) => {
+   const on = k === mode, open = modes.includes(k), x = 22 + (i % 2) * 110, y = 88 + Math.floor(i / 2) * 32, label = open ? t('hud.mode.' + k) : '· · ·'
+   g.fillStyle = on ? '#5ff5e4' : open ? '#0d2a27' : '#06161a'; g.fillRect(x, y, 102, 27)
+   g.fillStyle = on ? '#03100f' : open ? '#2fa59a' : '#16413c'; g.fillText(label, x + (102 - g.measureText(label).width) / 2, y + 19)
+  })
   g.font = '18px monospace'
   g.strokeStyle = '#5ff5e4'; g.lineWidth = 2; g.beginPath()
-  for (let x = 0; x < 212; x += 3) {const y = 170 + Math.sin(x * .08 + t * 6) * 22 * Math.sin(x * .021 + t) + (Math.random() - .5) * 8; x ? g.lineTo(22 + x, y) : g.moveTo(22, y)}
+  for (let x = 0; x < 212; x += 3) {const y = 196 + Math.sin(x * .08 + t * 6) * 22 * Math.sin(x * .021 + t) + (Math.random() - .5) * 8; x ? g.lineTo(22 + x, y) : g.moveTo(22, y)}
   g.stroke()
   for (let i = 0; i < 10; i++) {g.fillStyle = i < energy / 10 ? '#ffb75a' : '#2a3534'; g.fillRect(22 + i * 21, 300, 16, 36)}
   g.fillStyle = '#2fa59a'; g.font = '16px monospace'; g.fillText(Math.floor(energy) + ' %', 22, 362)
@@ -161,7 +164,7 @@ export function viewmodel(camera: THREE.Camera, src: GLTF) {
   get ads() {return adsV},
   // reach (0…1): gehaltene Aktion – Hand und Gerät strecken sich zum Objekt, das Display zeigt das Koppeln
   // g: Pistole in der Hand, Zielen, Nachladen (Anteil, der noch fehlt: 1 → 0), turn = Drehung der Kamera in rad/s (Waffe zieht nach)
-  update(dt: number, t: number, walking: boolean, running: boolean, energy: number, freeze: number, visible: boolean, aspect: number, reach = 0, g: {gun?: boolean, ads?: boolean, reload?: number, turn?: number[], away?: number, mode?: string, scan?: number} = {}) {
+  update(dt: number, t: number, walking: boolean, running: boolean, energy: number, freeze: number, visible: boolean, aspect: number, reach = 0, g: {gun?: boolean, ads?: boolean, reload?: number, turn?: number[], away?: number, mode?: string, scan?: number, modes?: string[], note?: string} = {}) {
    holder.visible = visible
    mixer.update(dt) // läuft auch verdeckt weiter, sonst zeigen die ersten Bilder nach dem Einblenden die Pose im Übergang
    // Wechsel Gerät <-> Pistole: die Hand taucht nach unten weg, unten wird getauscht
@@ -205,10 +208,10 @@ export function viewmodel(camera: THREE.Camera, src: GLTF) {
     const out = rl < .1 ? 0 : rl < .26 ? (rl - .1) / .16 : rl < .56 ? 1 : rl < .7 ? 1 - (rl - .56) / .14 : 0
     mag.position.copy(slip).multiplyScalar(out * .15); mag.visible = !(rl > .26 && rl < .5)
    }
-   coil.visible = energy >= (g.mode === 'scan' ? ECHO.scan : ECHO.pulse)
+   coil.visible = energy >= cost(g.mode)
    ;(coil.material as THREE.MeshStandardMaterial).emissiveIntensity = freeze > 0 ? 8 : 3 + r * 5 * (.6 + .4 * Math.sin(t * 20))
    rig.updateMatrixWorld(true); placeDevice()
-   if (t - lastDraw > (reach ? .06 : .12)) {lastDraw = t; draw(energy, freeze, t, reachV, g.mode, g.scan)}
+   if (t - lastDraw > (reach ? .06 : .12)) {lastDraw = t; draw(energy, freeze, t, reachV, g.mode, g.scan, g.modes, g.note)}
   },
   pulse() {kick = 1},
   // Schuss: Rückstoß, Verschluss läuft zurück, Mündungsfeuer für zwei, drei Bilder

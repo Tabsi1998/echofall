@@ -80,3 +80,5 @@ u{text-decoration:none}main p{white-space:pre-line}
 @keyframes mark{from{opacity:1;transform:translate(-50%,-50%) rotate(45deg) scale(1.5)}to{opacity:0;transform:translate(-50%,-50%) rotate(45deg) scale(1)}}
 #ammo{display:block;font-size:15px;color:var(--gold);margin-bottom:5px}#ammo.low{color:#ff7a5a}
 center{transition:opacity .12s}#hud.ads center{opacity:0!important}
+/* ECHO-Modi (#48) und geführte Sequenzen (#63): Schleier kühl, Überlast warm am Rand, geführt ohne Fadenkreuz */
+#hud.veiled:not(.hit){box-shadow:inset 0 0 8vw #3fb8c455}#hud.over:not(.hit){box-shadow:inset 0 0 7vw #ff8a3a4d}#hud.guided center{opacity:0!important}#hud.guided #prompt{opacity:.75}

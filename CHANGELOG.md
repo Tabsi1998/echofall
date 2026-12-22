@@ -9,6 +9,11 @@
 - Weiße Welt bei langsamer Leitung: Das Spiel wartet jetzt, bis alle Texturen geladen sind, und zeigt den Fortschritt.
 
 ### Neu
+- ECHO-Modi 2 (#48): Schleier und Überlast. Der Schleier (35 Energie, 12 s Abklingzeit) lässt die Sensoren des Wächters einen 4 s lang verlieren, eine laufende Salve bricht ab; ein eigener Schuss zerreißt ihn, und in der Nähe kommt der Wächter nachsehen. Die Überlast (30 Energie) zieht die Pistole: 5 s lang trifft sie 1,8-fach, jeder Schuss ist fast doppelt so weit zu hören, danach ist sie 3 s zu heiß.
+- Freischaltung: Der Schleier kommt mit Emmas Tonband (Fundstück), die Überlast mit der Energiezelle (Geschichte). Das Gerät zeigt alle vier Modi, gesperrte nur angedeutet; Taste 1 und Mausrad wechseln nur durch freie Modi. Gilt auch für alte Spielstände und im Koop für alle.
+- Geführte Ego-Sicht (#63): Sequenzen als Daten in `src/sequence.ts` (Auslöser, Kameraweg, Hände, Klänge, Untertitel). Start und Ende rechnet die Spiellogik, darum läuft eine Sequenz im Koop bei allen zugleich. Der Blick gleitet ohne Schnitt hinein und zurück, Jonas bleibt kurz stehen; ab dem zweiten Mal überspringt die Leertaste (die Freischaltung bleibt als Zeile stehen). Solange sie läuft, sind alle Spieler geschützt: Der Wächter sieht und trifft niemanden, der gerade geführt wird.
+- Beispiel in Grayford: Beim Tonband senkt sich der Blick zum ECHO-Gerät, Emmas Stimme läuft, das Gerät lernt den Schleier.
+- Logiktests in `tests/sequence.test.mjs` und `tests/echo.test.mjs`, Prüfung mit Video: `tests/echo2_check.cjs`.
 - Tastenbelegung: Lehnen auf Q (links) und E (rechts). Benutzen, Halten und die erste Antwort liegen jetzt auf F, der Impuls auf G. Geschossen wird nur noch mit der linken Maustaste.
 - Spieler-Geräusche (#26): Nach dem Rennen hört man den eigenen Atem, er beruhigt sich in einigen Sekunden. Kleidung raschelt beim Ducken, Aufstehen, Lehnen und Loslaufen. Landen hat einen eigenen Aufsetzer, lauter nach tieferem Fall.
 - Waffenklang (#19): Der Schuss hat einen Nachhall je Umgebung – im Freien kommt der Widerhall spät von den Bergen, unter dem Bahnsteigdach flattert er kurz und hart, im Depot ist er dicht und dumpf. Die Hülse fällt hörbar auf Pflaster, Holz oder (leiser) Schotter.

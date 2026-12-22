@@ -1,3 +1,4 @@
+import {cue} from './sequence.ts'
 // World coordinates in metres, +Y up, north -Z. Pure state shared with the LAN server.
 // Grundriss „Bahnsteig Grayford“: Bahnsteig im Westen (x -9…-3, y 0), Gleisfeld (x -3…14, y -0.75),
 // Bahndamm im Osten steigt auf y 0, Bahnhofsgebäude mit Wartungsraum, Lokschuppen „Depot 07“ im Norden.
@@ -44,7 +45,7 @@ export function height(x: number, z: number) {
 export const route = [[1.8, 20], [1.8, -14], [5.6, -34], [12.6, -36], [12.6, -14], [5.8, -13], [5.8, 22]]
 export function spawn(i = 0) {return {x: -6 + (i % 2) * 1.3, z: 20 + Math.floor(i / 2), y: 0, yaw: 0, hp: 100, energy: 100, cool: 0, aid: 1, hits: 0, mag: GUN.mag, rounds: GUN.rounds, reload: 0, gun: 0, duck: false, lean: 0, climb: null}}
 export function initial() {
- return {open: false, owner: '', met: false, spare: false, grid: '', done: false, players: {}, time: 0, freeze: 0, patrol: 0, note: false, tape: false, bag: false, ammo: false, seed: 90, fired: 0, fire: [],
+ return {open: false, owner: '', met: false, spare: false, grid: '', done: false, players: {}, time: 0, freeze: 0, patrol: 0, note: false, tape: false, bag: false, ammo: false, seed: 90, fired: 0, fire: [], cut: [], seq: null,
   bot: {x: 1.8, z: -14, h: Math.PI, wp: 1, mode: 'patrol', seen: 0, tx: 0, tz: 0, speed: 0, ...arms(), ...shell()}}
 }
 // Waffe des Wächters: aim = Warnzeit läuft, burst = Schüsse übrig, warn/shot zählen hoch (die Darstellung erkennt daran Neues)
@@ -53,7 +54,17 @@ function arms() {return {aim: 0, burst: 0, gap: 0, rest: 0, target: '', warn: 0,
 // ECHO-Gerät (#25): Impuls und Scan teilen sich einen Akku (p.energy, lädt 6 je Sekunde; Rennen zehrt am selben Akku).
 // Scan: zeigt den Wächter für `show` Sekunden durch Wände (Schwachstellen, Sichtkegel), auch wenn er weit weg ist.
 // Preis: näher als `notice` hört er das Signal und sieht am Ort des Senders nach.
-export const ECHO = {pulse: 50, reach: 12, freeze: 5, scan: 20, range: 45, show: 8, gap: 1.5, notice: 28, look: 5}
+export const ECHO = {pulse: 50, reach: 12, freeze: 5, scan: 20, range: 45, show: 8, gap: 1.5, notice: 28, look: 5,
+ // Schleier (#48): Sensoren verlieren den Spieler für `hide` Sekunden. Ein eigener Schuss beendet ihn. Preis: Akku und lange Abklingzeit,
+ // in der Nähe hört der Wächter das Signal und sieht am Ort nach (wie beim Scan).
+ veil: 35, hide: 4, veilGap: 12,
+ // Überlast (#48): `boost` Sekunden trifft die Pistole `power`-fach. Preis: jeder Schuss ist `loud`-fach zu hören, danach ist sie `heat` Sekunden zu heiß.
+ over: 30, boost: 5, power: 1.8, loud: 1.8, heat: 3}
+// Die vier Modi und ihre Freischaltung: Schleier mit dem Tonband (Fundstück), Überlast mit der Energiezelle (Geschichte).
+// Abgeleitet aus dem Spielstand, darum gilt sie auch für alte Spielstände und im Koop für alle.
+export const MODES = ['pulse', 'scan', 'veil', 'overload'] as const
+export const UNLOCK: Record<string, string> = {veil: 'tape', overload: 'owner'}
+export const unlocked = (s, k: string) => !UNLOCK[k] || !!s[UNLOCK[k]]
 function shell() {return {hp: GUN.hp, blind: 0, slow: 0, stagger: 0, down: 0, struck: 0, zone: '', boots: 0}}
 export function machine(s) {return [s.bot.x, s.bot.z]}
 // Pistole (#17) und Trefferzonen (#18). Munition ist knapp: 8 im Magazin, 16 in Reserve, eine Schachtel im Depot.
@@ -100,7 +111,7 @@ export const STANCE = {eye: 1.64, duckEye: 1.05, walk: 3.6, run: 6.2, duck: 1.9,
 // Sichtprüfung: Kegel 40° (in der Jagd folgt der Sensor dem Ziel, dann breiter), 17 m, freie Sichtlinie, nicht im Gebäude/Depot.
 export function sees(s, p) {
  const b = s.bot, dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz), low = p.duck === true
- if (d > (low ? STANCE.sight : FIGHT.sight) || p.x < -9.2 || (p.z < -40 && p.x < -4.4) || p.shield > 0 || b.blind > 0 || b.mode === 'down') return false
+ if (d > (low ? STANCE.sight : FIGHT.sight) || p.x < -9.2 || (p.z < -40 && p.x < -4.4) || p.shield > 0 || p.veil > 0 || b.blind > 0 || b.mode === 'down') return false
  if (!clear(s, b.x, b.z, p.x, p.z, low)) return false
  if (d < (low ? STANCE.hear : (p.v || 0) > 5 ? STANCE.loud : FIGHT.hear)) return true // aus der Nähe hört er einen, egal wohin er schaut
  return Math.abs(wrap(Math.atan2(dx, dz) - b.h)) < (b.mode === 'hunt' ? 1.3 : .7)
@@ -194,6 +205,7 @@ const gauss = (s) => Math.sqrt(-2 * Math.log(1 - rand(s))) * Math.cos(2 * Math.P
 export function tick(s, dt) {
  if (s.done) return
  s.time += dt
+ cue(s) // geführte Sequenzen (#63): Start und Ende hängen nur an s.time, darum sehen sie alle im Koop gleichzeitig
  const b = s.bot
  if (!Array.isArray(b.shots)) Object.assign(b, arms()) // Spielstände von vor #90
  if (!Number.isFinite(s.seed)) s.seed = 90
@@ -318,8 +330,9 @@ export function fire(s, id: string, aim) {
  if (!p || s.done || !Number.isFinite(aim?.yaw) || !Number.isFinite(aim?.pitch)) return false
  armed(p)
  if (!Array.isArray(s.fire)) {s.fire = []; s.fired = 0}
- if (p.reload > 0 || p.gun > 0 || p.mag <= 0) return false
- p.mag--; p.gun = GUN.gap
+ if (p.reload > 0 || p.gun > 0 || p.mag <= 0 || p.heat > 0) return false // nach der Überlast zu heiß
+ p.mag--; p.gun = GUN.gap; p.veil = 0 // der Knall zerreißt den Schleier
+ const boost = p.boost > 0 ? ECHO.power : 1
  const wide = (GUN.spread + GUN.move * Math.min(8, p.v || 0)) * (aim.ads === true ? 1 : GUN.hip) * (p.duck === true ? .7 : 1) // geduckt ruhiger
  const yaw = aim.yaw + gauss(s) * wide, pitch = Math.max(-1.5, Math.min(1.5, aim.pitch)) + gauss(s) * wide
  const c = Math.cos(pitch), d = [-Math.sin(yaw) * c, Math.sin(pitch), -Math.cos(yaw) * c]
@@ -330,18 +343,18 @@ export function fire(s, id: string, aim) {
  if (wall < far) {far = wall; kind = 'cover'}
  for (let t = .25; t < far; t += .25) if (o[1] + d[1] * t <= height(o[0] + d[0] * t, o[2] + d[2] * t)) {far = t; kind = 'ground'; break}
  const b = s.bot, zone = zoneHit(s, o, d)
- if (zone && zone[0] < far) {far = zone[0]; kind = zone[1]; strike(s, kind)}
- s.fire.push({n: ++s.fired, t: s.time, by: id, x: o[0] + d[0] * far, y: o[1] + d[1] * far, z: o[2] + d[2] * far, k: kind})
+ if (zone && zone[0] < far) {far = zone[0]; kind = zone[1]; strike(s, kind, boost)}
+ s.fire.push({n: ++s.fired, t: s.time, by: id, x: o[0] + d[0] * far, y: o[1] + d[1] * far, z: o[2] + d[2] * far, k: kind, ...(boost > 1 ? {over: true} : {})})
  if (s.fire.length > 8) s.fire.shift()
  // Der Knall verrät den Standort: er kommt nachsehen, wenn er nicht schon jagt
- if (b.mode !== 'down' && b.mode !== 'hunt' && Math.hypot(p.x - b.x, p.z - b.z) < GUN.loud) {b.mode = 'search'; b.look = 10; b.tx = p.x; b.tz = p.z}
+ if (b.mode !== 'down' && b.mode !== 'hunt' && Math.hypot(p.x - b.x, p.z - b.z) < GUN.loud * (boost > 1 ? ECHO.loud : 1)) {b.mode = 'search'; b.look = 10; b.tx = p.x; b.tz = p.z}
  return true
 }
-function strike(s, k: string) {
+function strike(s, k: string, boost = 1) {
  const b = s.bot
  if (b.mode === 'down') return
  if (!Number.isFinite(b.hp)) Object.assign(b, shell())
- b.hp -= GUN[k]; b.struck++; b.zone = k
+ b.hp -= GUN[k] * boost; b.struck++; b.zone = k
  if (k === 'sensor') b.blind = GUN.blind
  if (k === 'joint') b.slow = GUN.slow
  if (k !== 'plate') {b.stagger = GUN.stagger * (k === 'cooler' ? 2 : 1); b.aim = b.burst = 0}
@@ -354,6 +367,9 @@ function damage(s, dt, active) {
   p.cool = Math.max(0, p.cool - dt)
   armed(p).gun = Math.max(0, p.gun - dt)
   p.scan = Math.max(0, (p.scan || 0) - dt)
+  p.veil = Math.max(0, (p.veil || 0) - dt); p.vgap = Math.max(0, (p.vgap || 0) - dt)
+  p.heat = Math.max(0, (p.heat || 0) - dt)
+  if (p.boost > 0 && (p.boost -= dt) <= 0) {p.boost = 0; p.heat = ECHO.heat} // Überlast vorbei: Waffe zu heiß
   if (p.reload > 0 && (p.reload -= dt) <= 0) {const n = Math.min(GUN.mag - p.mag, p.rounds); p.mag += n; p.rounds -= n; p.reload = 0}
   p.shield = Math.max(0, (p.shield || 0) - dt)
   p.energy = Math.min(100, p.energy + dt * 6)
@@ -361,7 +377,7 @@ function damage(s, dt, active) {
   const v = Number.isFinite(p.px) ? Math.min(8, Math.hypot(p.x - p.px, p.z - p.pz) / Math.max(dt, 1e-3)) : 0
   p.v = (p.v || 0) + (v - (p.v || 0)) * Math.min(1, dt * 6); p.px = p.x; p.pz = p.z
   // Tritt nur, wenn man ihm direkt vor die Füße läuft, und nicht durch Wand oder Stütze hindurch
-  if (active && Math.hypot(p.x - b.x, p.z - b.z) < FIGHT.kick && p.cool === 0 && clear(s, b.x, b.z, p.x, p.z)) {p.cool = 1.6; hurt(s, p, FIGHT.kickDamage)}
+  if (active && Math.hypot(p.x - b.x, p.z - b.z) < FIGHT.kick && p.cool === 0 && !(p.shield > 0) && clear(s, b.x, b.z, p.x, p.z)) {p.cool = 1.6; hurt(s, p, FIGHT.kickDamage)}
  }
 }
 const blockers = (s) => [...walls, ...props, ...(s.open ? [] : [[-10, -40, 4, .3]])]
@@ -461,6 +477,19 @@ export function interact(s, id, cmd) {
   if (d < ECHO.range) b.scan = ECHO.show
   // Er bemerkt das Signal: auf Streife oder Suche geht er zum Sender. In der Jagd, erstarrt oder still ändert es nichts.
   if (d < ECHO.notice && !s.freeze && !b.hold && (b.mode === 'patrol' || b.mode === 'search')) {b.look = Math.max(b.mode === 'search' ? b.look || 0 : 0, ECHO.look); b.mode = 'search'; b.tx = p.x; b.tz = p.z}
+  return true
+ }
+ if (cmd === 'veil') {
+  if (!unlocked(s, 'veil') || !(p.energy >= ECHO.veil) || p.vgap > 0) return false
+  const b = s.bot
+  p.energy -= ECHO.veil; p.veil = ECHO.hide; p.vgap = ECHO.veilGap
+  if (b.target === id) b.aim = b.burst = 0 // die Salve verliert ihr Ziel
+  if (Math.hypot(p.x - b.x, p.z - b.z) < ECHO.notice && !s.freeze && !b.hold && b.mode !== 'down') {b.look = Math.max(b.mode === 'search' ? b.look || 0 : 0, ECHO.look); b.mode = 'search'; b.tx = p.x; b.tz = p.z}
+  return true
+ }
+ if (cmd === 'overload') {
+  if (!unlocked(s, 'overload') || !(p.energy >= ECHO.over) || p.boost > 0 || p.heat > 0) return false
+  p.energy -= ECHO.over; p.boost = ECHO.boost
   return true
  }
  if (cmd === 'aid' && p.aid > 0 && p.hp < 100) {p.hp = Math.min(100, p.hp + 60); p.aid--; return true}
