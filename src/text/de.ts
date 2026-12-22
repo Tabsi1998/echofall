@@ -37,7 +37,7 @@ export default {
  "end.stats": "{found} von 2 Spuren · {min} min {sec} s · {hits} Rettungen",
  "end.tag": "KAPITEL 01   /   ABGESCHLOSSEN",
 
- "ending.archive.text": "Emmas Aufnahme ist intakt. Sie saß in Zug 46 nach Blackwood. In der Schule steigt das Wasser weiter. Elena bringt die Menschen aufs Dach.",
+ "ending.archive.text": "Emmas Aufnahme ist intakt. Ihr Gepäck fuhr mit Zug 46 nach Blackwood, sie nicht. In der Schule steigt das Wasser weiter. Elena bringt die Menschen aufs Dach.",
  "ending.archive.title": "Eine Stimme im Schnee",
  "ending.both.text": "Die Schule ist trocken und das Archiv sendet. Unter Emmas Stimme identifiziert Elena ein zweites Signal. Es wiederholt jedes Wort, eine Sekunde vor ihr.",
  "ending.both.title": "Zwei Wunder",

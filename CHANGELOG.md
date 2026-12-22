@@ -11,6 +11,7 @@
 ### Neu
 - Story-Bibel zur Freigabe (#27) in `docs/story/`: Welt und Vorgeschichte, Figuren (Jonas, Emma, Elena, Marcus, MORPHEUS), 16 Kapitel in drei Akten, 8 Hubs mit Lager und je drei Nebenmissionen, 4 Enden mit Bedingungen, Lager/Crafting/Fähigkeiten und Gegner 6 × 3.
 - Drehbuch Kapitel 1 „Grayford“ (#28): Szenenfolge mit Zielen, alle Zeilen mit ID. Neu in `de.ts` (noch nicht eingebaut): sechs MORPHEUS-Durchsagen (`line.morpheus.*`) und drei Fundstücke (`lore.01.*`). `tests/story.test.mjs` prüft, dass Drehbuch und Sprachdatei wortgleich sind.
+- Ausgang „Eine Stimme im Schnee“ (`ending.archive.text`) passt jetzt zur Story-Bibel: Emma saß nicht in Zug 46, nur ihr Gepäck.
 - Zerlegung der Regionen 2–8 in Meilensteine M3–M10 mit Issue-Liste (#57), noch nicht auf GitHub angelegt.
 - Tastenbelegung: Lehnen auf Q (links) und E (rechts). Benutzen, Halten und die erste Antwort liegen jetzt auf F, der Impuls auf G. Geschossen wird nur noch mit der linken Maustaste.
 - Spieler-Geräusche (#26): Nach dem Rennen hört man den eigenen Atem, er beruhigt sich in einigen Sekunden. Kleidung raschelt beim Ducken, Aufstehen, Lehnen und Loslaufen. Landen hat einen eigenen Aufsetzer, lauter nach tieferem Fall.

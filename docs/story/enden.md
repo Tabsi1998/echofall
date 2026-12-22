@@ -16,7 +16,7 @@ Die Enden hängen an wenigen, im Spielstand gezählten Werten. Sie sind für Spi
 Im Kern stehen immer alle Wahlen sichtbar zur Wahl, die die Bedingungen erfüllen. Fehlt etwas, sieht man die Wahl ausgegraut mit einem Hinweis, was gefehlt hat (z. B. „Kein vollständiger Schlüssel“). So bleiben die Enden fair und laden zum zweiten Durchgang ein.
 
 ## Ende A – „Stille“ (abschalten)
-- **Bedingung:** immer möglich, wenn `followed` = nein. Kampf gegen den Kernhüter.
+- **Bedingung:** immer möglich, wenn `followed` = nein oder `doubt` ≥ 2 (dann gibt Ende D die Wahlen zurück). Kampf gegen den Kernhüter.
 - **Ablauf:** Jonas und Emma brennen den Kern aus. Das ganze Netz geht aus, die Maschinen bleiben stehen, wo sie sind.
 - **Folge:** Die Glocke fällt, Hilfe kommt – aber erst nach Wochen. Ohne Strom überleben nicht alle den Rest des Winters. Abspann zählt `saved` gegen die Verluste. Jonas stellt sich draußen der Untersuchung.
 - **Stimmung:** frei, aber teuer.

@@ -99,7 +99,7 @@ Gerät (System, Text ohne Stimme):
 | `line.system.no_ammo` | System | Keine Munition mehr. | im Spiel |
 
 ### S6 · Westgleis – Zugprotokoll
-Im Wartebereich am Westgleis liegt das Fahrtenbuch von Zug 46, daneben Emmas Schülerkarte.
+Im Wartebereich am Westgleis liegt das Fahrtenbuch von Zug 46, daneben Emmas Schülerkarte. Der Zugführer hat das Buch beim Halt an der Schule dem Fahrdienstleiter in Grayford übergeben (Abschrift für die Räumungsliste); deshalb liegt es hier und nicht im Zug im Blackwood-Wald.
 
 | ID | Sprecher | Text | Status |
 |---|---|---|---|
@@ -145,7 +145,7 @@ Je nach Wahl an der Schaltwarte. Setzt die ersten Werte für die Enden (siehe [e
 | `ending.water.title` | Titel | Land unter den Füßen | im Spiel |
 | `ending.water.text` | Text | Die Pumpen laufen. Alle 19 Menschen aus der Schule sind in Sicherheit. Ein Junge erkennt Emmas Foto. „Sie hat mir den letzten Platz im Zug überlassen.“ | im Spiel |
 | `ending.archive.title` | Titel | Eine Stimme im Schnee | im Spiel |
-| `ending.archive.text` | Text | Emmas Aufnahme ist intakt. Sie saß in Zug 46 nach Blackwood. In der Schule steigt das Wasser weiter. Elena bringt die Menschen aufs Dach. | im Spiel |
+| `ending.archive.text` | Text | Emmas Aufnahme ist intakt. Ihr Gepäck fuhr mit Zug 46 nach Blackwood, sie nicht. In der Schule steigt das Wasser weiter. Elena bringt die Menschen aufs Dach. | im Spiel |
 | `ending.both.title` | Titel | Zwei Wunder | im Spiel |
 | `ending.both.text` | Text | Die Schule ist trocken und das Archiv sendet. Unter Emmas Stimme identifiziert Elena ein zweites Signal. Es wiederholt jedes Wort, eine Sekunde vor ihr. | im Spiel |
 | `end.next` | Einblendung | Nächste Spur   /   Blackwood Forest | im Spiel |
