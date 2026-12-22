@@ -46,6 +46,16 @@ const e0=me().energy;d.send('use','scan');d.send('use','scan');await new Promise
 assert.equal(two.scans,1,'zwei Nachrichten direkt hintereinander: ein Scan');assert.ok(me().energy<e0-12&&me().energy>e0-20.1,'Scan kostet Energie: '+me().energy)
 assert.equal(two.scanAt.length,4);assert.ok(Math.abs(two.scanAt[0]-me().x)<.01)
 console.log('Scan OK')
+// Story-Koop bis 4 (#53): der fünfte kommt nicht mehr hinein, die Raumliste nennt die Grenze
+const more=[await c.joinById(a.roomId),await c.joinById(a.roomId)];for(const m of more)m.onMessage('frame',()=>{})
+await assert.rejects(c.joinById(a.roomId),'fünfter Spieler');await new Promise(r=>setTimeout(r,150))
+assert.equal(Object.keys(one.players).length,4)
+assert.equal((await (await fetch(base+'/rooms')).json()).find(r=>r.id===a.roomId).max,4)
+// Gemeinsames Gespräch: Befehl kommt an, kaputte Befehle ändern nichts
+for(const bad of [null,{},42,'say:'+'x'.repeat(40)])a.send('use',bad)
+a.send('use','say:first');await new Promise(r=>setTimeout(r,200));assert.equal(one.talk?.by,a.sessionId,'Gespräch geteilt')
+await Promise.all(more.map(m=>m.leave()))
+console.log('Coop 4 OK')
 await Promise.all([a.leave(),back.leave(),d.leave()])
 for(const path of ['/server.cjs','/node.exe','/../package.json'])assert.equal((await fetch(base+path)).status,404)
 console.log('Web root OK')

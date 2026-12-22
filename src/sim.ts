@@ -100,7 +100,7 @@ export const STANCE = {eye: 1.64, duckEye: 1.05, walk: 3.6, run: 6.2, duck: 1.9,
 // Sichtprüfung: Kegel 40° (in der Jagd folgt der Sensor dem Ziel, dann breiter), 17 m, freie Sichtlinie, nicht im Gebäude/Depot.
 export function sees(s, p) {
  const b = s.bot, dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz), low = p.duck === true
- if (d > (low ? STANCE.sight : FIGHT.sight) || p.x < -9.2 || (p.z < -40 && p.x < -4.4) || p.shield > 0 || b.blind > 0 || b.mode === 'down') return false
+ if (d > (low ? STANCE.sight : FIGHT.sight) || p.x < -9.2 || (p.z < -40 && p.x < -4.4) || p.shield > 0 || downed(p) || b.blind > 0 || b.mode === 'down') return false
  if (!clear(s, b.x, b.z, p.x, p.z, low)) return false
  if (d < (low ? STANCE.hear : (p.v || 0) > 5 ? STANCE.loud : FIGHT.hear)) return true // aus der Nähe hört er einen, egal wohin er schaut
  return Math.abs(wrap(Math.atan2(dx, dz) - b.h)) < (b.mode === 'hunt' ? 1.3 : .7)
@@ -194,6 +194,7 @@ const gauss = (s) => Math.sqrt(-2 * Math.log(1 - rand(s))) * Math.cos(2 * Math.P
 export function tick(s, dt) {
  if (s.done) return
  s.time += dt
+ bleed(s, dt)
  const b = s.bot
  if (!Array.isArray(b.shots)) Object.assign(b, arms()) // Spielstände von vor #90
  if (!Number.isFinite(s.seed)) s.seed = 90
@@ -273,10 +274,37 @@ function shoot(s, id: string, p) {
  if (b.shots.length > 6) b.shots.shift()
  if (hit) hurt(s, p, F.damage)
 }
+// Koop (#53): Story bis 4 Spieler. Fällt einer, während ein Mitspieler noch steht, liegt er `bleed` Sekunden am Boden;
+// ein Mitspieler in `reach` Metern hilft ihm mit gehaltenem F auf (Dauer in HOLD.revive, live.ts) und er steht mit `back` hp auf.
+// Steht keiner mehr oder läuft die Zeit ab, geht es wie im Einzelspiel zurück zum Start.
+export const COOP = {players: 4, bleed: 30, reach: 2, back: 50}
+export const downed = (p) => p?.downed > 0
+export const standing = (s, but = '') => Object.entries(s.players).some(([k, p]: [string, any]) => k !== but && !downed(p))
+function respawn(s, p) {const hits = p.hits + 1; Object.assign(p, spawn(), {hits, aid: p.aid, mag: p.mag, rounds: p.rounds, cool: 4, shield: FIGHT.shield, downed: 0}); s.bot.burst = s.bot.aim = 0}
+// Mitspieler am Boden, dem p gerade aufhelfen kann (nächster zuerst), sonst ''
+export function fallen(s, id: string) {
+ const p = s.players[id]
+ if (!p || downed(p)) return ''
+ let best = '', d0 = COOP.reach
+ for (const [k, q] of Object.entries(s.players) as [string, any][]) {const d = Math.hypot(q.x - p.x, q.z - p.z); if (k !== id && downed(q) && d < d0) {best = k; d0 = d}}
+ return best
+}
+// Am Boden: Zeit läuft ab; steht keiner mehr, geht es für alle Liegenden zurück zum Start
+function bleed(s, dt) {
+ const lying = Object.values(s.players).filter(downed) as any[]
+ if (!lying.length) return
+ const alone = !Object.values(s.players).some((p: any) => !downed(p))
+ for (const p of lying) if (alone || (p.downed -= dt) <= 0) respawn(s, p)
+}
 function hurt(s, p, n: number) {
+ if (downed(p)) return
  p.hp -= n
  // Zurück am Start: Munition und Medipacks bleiben, wie sie waren
- if (p.hp <= 0) {const hits = p.hits + 1; Object.assign(p, spawn(), {hits, aid: p.aid, mag: p.mag, rounds: p.rounds, cool: 4, shield: FIGHT.shield}); s.bot.burst = s.bot.aim = 0}
+ if (p.hp <= 0) {
+  const id = Object.keys(s.players).find(k => s.players[k] === p) || ''
+  if (s.coop && standing(s, id)) {p.hp = 0; p.downed = COOP.bleed; p.duck = true; p.lean = 0; p.v = 0; s.bot.burst = s.bot.aim = 0}
+  else for (const q of [p, ...Object.values(s.players).filter(downed)] as any[]) respawn(s, q) // keiner steht mehr: alle zurück zum Start
+ }
 }
 // Strecke gegen Kugel und Quader im Raum der Maschine: Abstand bis zum Eintritt, Infinity = verfehlt
 function hitBall(o: number[], d: number[], [x, y, z, r]: number[]) {
@@ -315,7 +343,7 @@ const armed = (p) => {if (!Number.isFinite(p.mag)) Object.assign(p, {mag: GUN.ma
 // Trifft zuerst, was am nächsten liegt: Deckung (Draufsicht, wie beim Wächter), Boden oder eine Zone der Maschine.
 export function fire(s, id: string, aim) {
  const p = s.players[id]
- if (!p || s.done || !Number.isFinite(aim?.yaw) || !Number.isFinite(aim?.pitch)) return false
+ if (!p || s.done || downed(p) || !Number.isFinite(aim?.yaw) || !Number.isFinite(aim?.pitch)) return false
  armed(p)
  if (!Array.isArray(s.fire)) {s.fire = []; s.fired = 0}
  if (p.reload > 0 || p.gun > 0 || p.mag <= 0) return false
@@ -400,6 +428,7 @@ function climbing(p, dt) {
 export function move(s, p, input, dt) {
  if (s.done) return
  if (p.climb) return climbing(p, dt)
+ if (downed(p)) {p.duck = true; p.lean = 0; return settle(p, dt)} // am Boden: liegen bleiben, nur Schwerkraft
  if (!Number.isFinite(input?.x) || !Number.isFinite(input?.z) || !Number.isFinite(input?.yaw) || Math.abs(input.x) > 2 || Math.abs(input.z) > 2) return settle(p, dt)
  const {x: dx, z: dz} = input
  p.yaw = input.yaw % (2 * Math.PI)
@@ -450,7 +479,15 @@ export function action(s, p) {
 }
 export function interact(s, id, cmd) {
  const p = s.players[id]
- if (!p || s.done) return false
+ if (!p || s.done || downed(p)) return false
+ if (cmd === 'revive') {const q = s.players[fallen(s, id)]; if (!q) return false; Object.assign(q, {downed: 0, hp: COOP.back, duck: false, cool: 4, shield: FIGHT.shield}); s.revived = (s.revived || 0) + 1; return true}
+ // Gemeinsames Gespräch: wer mit Elena spricht, meldet den Knoten; Mitspieler in Hörweite sehen die Zeile mit
+ if (typeof cmd === 'string' && cmd.startsWith('say:')) {
+  const node = cmd.slice(4)
+  if (!/^[a-z]{1,16}$/.test(node) || near(s, p) !== 'elena') return false
+  s.talk = {n: (s.talk?.n || 0) + 1, node, by: id, t: s.time}
+  return true
+ }
  if (cmd === 'reload') {if (armed(p).reload > 0 || p.mag >= GUN.mag || p.rounds <= 0) return false; p.reload = GUN.reload; return true}
  if (cmd === 'pulse' && s.bot.mode !== 'down' && p.energy >= ECHO.pulse && !s.freeze && Math.hypot(p.x - s.bot.x, p.z - s.bot.z) < ECHO.reach) {s.freeze = ECHO.freeze; p.energy -= ECHO.pulse; s.bot.mode = 'search'; s.bot.look = 8; s.bot.tx = p.x; s.bot.tz = p.z; return true}
  if (cmd === 'scan') {

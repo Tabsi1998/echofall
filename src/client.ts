@@ -1,5 +1,5 @@
 import {Client} from '@colyseus/sdk'
-import {initial,spawn,move,tick,action,near,interact,target,goal,places,machine,grounded,fire,GUN,ECHO} from './sim'
+import {initial,spawn,move,tick,action,near,interact,target,goal,places,machine,grounded,fire,GUN,ECHO,COOP,downed,fallen} from './sim'
 import {t} from './text/index'
 import {texturesReady,sharpen} from './render/materials'
 import {scene,load,events as viewEvents} from './view'
@@ -81,7 +81,7 @@ async function poll(){
   $('list').replaceChildren()
   if(!rooms.length)$('list').textContent=t('rooms.none')
   for(const r of rooms){
-   const b=document.createElement('button');b.textContent=t(r.done?'rooms.entry.done':'rooms.entry',{leader:r.leader,n:r.n});b.disabled=r.n>=8||r.done;b.onclick=()=>start(r.id);$('list').append(b)
+   const b=document.createElement('button');const max=r.max||COOP.players;b.textContent=t(r.done?'rooms.entry.done':'rooms.entry',{leader:r.leader,n:r.n,max});b.disabled=r.n>=max||r.done;b.onclick=()=>start(r.id);$('list').append(b)
   }
  }catch{$('status').textContent=t('net.offline');$('list').textContent=t('rooms.unreachable')}
 }
@@ -214,7 +214,7 @@ async function start(code,v=null){
   intro=.001;lastIntro=0;sceneLine=0;$('intro').hidden=false;$('hud').hidden=true
  }else if(!v)radio('marcus','line.marcus.coop_start')
  save()
- }catch(e){exit();$('error').textContent=t('start.failed',{reason:e.message});console.error(e)}
+ }catch(e){exit();$('error').textContent=/locked|full|maxClients/i.test(e.message)?t('rooms.full',{max:COOP.players}):t('start.failed',{reason:e.message});console.error(e)}
  finally{busy=false;leaveAt=0;document.body.classList.remove('leaving')}
 }
 // Übergang ins Spiel: Das Menü weicht, die Kamera fährt an Jonas heran, kurz vor ihm wird es schwarz.
@@ -253,7 +253,7 @@ function scan(){
  send('scan');view?.arms?.pulse()
 }
 function shoot(){
- if(!active||intro||panel||ask||s.done)return
+ if(!active||intro||panel||ask||s.done||downed(s.players[id]))return // am Boden (Koop) geht nichts
  if(weapon!=='gun')return echoMode==='scan'?scan():pulse()
  const p=s.players[id],now=performance.now()
  if(p.reload>0||now<gunCool||now-swapAt<330)return // erst ziehen, dann schießen
@@ -276,8 +276,10 @@ function offer(kind,tag,line,choices,note=''){
 }
 function endAsk(){if(!ask)return;ask=null;speakEnd=0;$('ask').hidden=true;$('hud').classList.remove('asking');view?.setTalking(false)}
 // Elena spricht die Zeile (Untertitel, Mundbewegung); Antworten bleiben stehen, bis man wählt oder weggeht
-function speak(tag,key,choices){const line=t(key);offer('talk',t(tag),line,choices);view?.setTalking(true);speakEnd=performance.now()+speakTime(line)*1000}
-const talk=node=>speak(TALK[node].tag,TALK[node].line,TALK[node].choices)
+function speak(tag,key,choices,kind='talk'){const line=t(key);offer(kind,t(tag),line,choices);view?.setTalking(true);speakEnd=performance.now()+speakTime(line)*1000}
+// Koop: der Server merkt sich den Knoten, Mitspieler in Hörweite lesen die Zeile mit (kind 'hear', ohne Antworten)
+const HEAR=12
+const talk=node=>{speak(TALK[node].tag,TALK[node].line,TALK[node].choices);if(room)send('say:'+node)}
 function choose(i){
  const c=ask.choices[i];menuSound.ui('ok')
  if(c.next)return talk(c.next)
@@ -419,6 +421,12 @@ function events(p){
  }
  if(pingAt&&performance.now()>pingAt){pingAt=0;audio.play('echo.ping')}
  if(p.hp<previous.hp){audio.play('player.hit');hurt(p)}
+ // Koop: am Boden, aufgeholfen, gemeinsames Gespräch
+ if(downed(p)&&!previous.down){endAsk();dropHold();radio('marcus','line.marcus.downed')}
+ if(!downed(p)&&previous.down&&p.hits===previous.hits)radio('marcus','line.marcus.revived')
+ const said=s.talk
+ if(said&&said.n>(previous.talk?.n||0)&&said.by!==id&&TALK[said.node]&&(!ask||ask.kind==='hear')&&Math.hypot(p.x-places.elena[0],p.z-places.elena[1])<HEAR)
+  speak(TALK[said.node].tag,TALK[said.node].line,[],'hear')
  if(!coverTold&&s.bot.aim>0&&s.bot.aim<.3){coverTold=true;radio('marcus','line.marcus.cover')} // einmal: was die Warnung bedeutet
  if(p.hits>previous.hits)radio('elena','line.elena.rescued')
  // Pistole: Nachladen hören, eigene Treffer am Fadenkreuz sehen, Ausfall und Neustart des Wächters über Funk
@@ -427,7 +435,7 @@ function events(p){
  for(const q of s.fire||[]){if(q.n<=lastFire)continue;lastFire=q.n;if(q.by===id&&s.time-q.t<.5&&['sensor','joint','cooler','plate'].includes(q.k))mark(q.k)}
  if(s.bot.mode==='down'&&previous.botMode!=='down')radio('marcus','line.marcus.bot_down')
  if((s.bot.boots||0)>previous.boots)radio('marcus','line.marcus.bot_back')
- previous={...s,hp:p.hp,hits:p.hits,reload:p.reload,botMode:s.bot.mode,boots:s.bot.boots||0}
+ previous={...s,hp:p.hp,hits:p.hits,reload:p.reload,botMode:s.bot.mode,boots:s.bot.boots||0,down:downed(p)}
 }
 // Treffer: roter Rand auf der Seite, von der geschossen wurde
 let hurtUntil=0,coverTold=false
@@ -490,10 +498,11 @@ function animate(ms){
  $('direction').textContent=Math.abs(degrees)<12?t('hud.ahead'):t(degrees<0?'hud.left':'hud.right',{deg:Math.round(Math.abs(degrees))})
  $('mode').textContent=room?t('hud.mode.coop',{room:room.roomId}):t('hud.mode.solo')
  $('goal').textContent=t(goal(s));$('range').textContent=t('hud.range',{name,m:Math.ceil(dist)})
- const a=action(s,p),[mx,mz]=machine(s),k=near(s,p),free=!ask&&!s.done&&!!a&&!a.endsWith('.locked')
+ const a=action(s,p),[mx,mz]=machine(s),k=near(s,p),listen=ask?.kind==='hear',free=(!ask||listen)&&!s.done&&!!a&&!a.endsWith('.locked')
+ const mate=room&&(!ask||listen)&&!s.done?fallen(s,id):'' // Koop: Mitspieler am Boden in Reichweite
  // Halten: E gedrückt, Ziel im Blick und frei. Der Befehl geht erst am Ende los, die Regeln prüft sim.ts.
- const r=holdStep(hold,free&&k in HOLD?k:'',!panel&&down('KeyF'),dt);hold=r.h;holdV=r.v
- if(r.done){if(k==='grid')gridAsk();else send(k)}
+ const r=holdStep(hold,mate?'revive':free&&k in HOLD?k:'',!panel&&down('KeyF'),dt);hold=r.h;holdV=r.v
+ if(r.done){if(r.h.k==='revive')send('revive');else if(k==='grid')gridAsk();else send(k)}
  if(holdV>0&&!holdLoop)holdLoop=audio.loop('int.hold',{bus:'sfx',gain:.8,fade:.15})
  else if(!holdV&&holdLoop){holdLoop.stop(.12);holdLoop=null}
  $('ring').hidden=!holdV;if(holdV)$('ringFill').style.strokeDashoffset=String(1-holdV)
@@ -502,14 +511,14 @@ function animate(ms){
  // Gespräch: Sprechzeit, reine Sprechzeilen blenden aus, Weggehen beendet es
  if(ask){
   if(speakEnd&&performance.now()>speakEnd){view?.setTalking(false);speakEnd=0;if(!ask.choices.length)endAsk()}
-  if(ask&&k!==(ask.kind==='talk'?'elena':'grid'))endAsk()
+  if(ask&&(ask.kind==='hear'?Math.hypot(p.x-places.elena[0],p.z-places.elena[1])>=HEAR:k!==(ask.kind==='talk'?'elena':'grid')))endAsk()
  }
  if(foundEnd&&performance.now()>foundEnd){$('found').hidden=true;foundEnd=0}
  // Hinweis am Objekt: Name und Taste über dem Ziel, sonst an der üblichen Stelle
- const spot=free&&view.project?.(k),pr=$('prompt')
+ const spot=free&&!mate&&view.project?.(k),pr=$('prompt')
  pr.classList.toggle('at',!!spot);if(spot){pr.style.setProperty('--x',Math.min(88,Math.max(12,spot[0]*100))+'%');pr.style.setProperty('--y',Math.min(76,Math.max(18,spot[1]*100))+'%')}
- pr.textContent=ask?'':a?t(free&&k in HOLD?'hud.hold':'hud.use',{what:t(a)}):s.bot.mode==='down'?(Math.hypot(mx-p.x,mz-p.z)<30?t('hud.down',{s:Math.ceil(s.bot.down)}):''):s.freeze?t('hud.frozen',{s:Math.ceil(s.freeze)}):s.bot.blind>0?t('hud.blind',{s:Math.ceil(s.bot.blind)}):view.scan.shown>.5?t('hud.scan',{m:Math.round(Math.hypot(mx-p.x,mz-p.z)),s:Math.ceil(s.bot.scan||0)}):Math.hypot(mx-p.x,mz-p.z)<7?t('hud.pulse'):s.time<10&&ms>radEnd?t('hud.move'):''
- $('people').textContent=disconnected?t('net.connecting'):room?t('hud.people',{n:Object.keys(s.players).length}):t('hud.solo')
+ pr.textContent=downed(p)?t('hud.downed',{s:Math.ceil(p.downed)}):mate?t('hud.revive',{name:s.players[mate].name||t('hud.mate')}):ask&&!listen?'':a?t(free&&k in HOLD?'hud.hold':'hud.use',{what:t(a)}):s.bot.mode==='down'?(Math.hypot(mx-p.x,mz-p.z)<30?t('hud.down',{s:Math.ceil(s.bot.down)}):''):s.freeze?t('hud.frozen',{s:Math.ceil(s.freeze)}):s.bot.blind>0?t('hud.blind',{s:Math.ceil(s.bot.blind)}):view.scan.shown>.5?t('hud.scan',{m:Math.round(Math.hypot(mx-p.x,mz-p.z)),s:Math.ceil(s.bot.scan||0)}):Math.hypot(mx-p.x,mz-p.z)<7?t('hud.pulse'):s.time<10&&ms>radEnd?t('hud.move'):''
+ $('people').textContent=disconnected?t('net.connecting'):room?t('hud.people',{n:Object.keys(s.players).length,max:COOP.players}):t('hud.solo')
  $('hp').textContent=t('hud.hp',{n:p.hp});$('life').value=p.hp;$('power').textContent=t('hud.energy',{n:Math.floor(p.energy)});$('energy').value=p.energy
  $('items').textContent=(p.duck?t('hud.duck')+'     ·     ':'')+t('hud.items',{aid:p.aid,cells:s.grid?0:Number(!!s.owner)+Number(s.spare)})
  $('ammo').textContent=gunOut?p.reload>0?t('hud.reloading'):t('hud.ammo',{mag:p.mag??GUN.mag,rounds:p.rounds??GUN.rounds}):t('hud.echo',{mode:t('hud.mode.'+echoMode)});$('ammo').classList.toggle('low',gunOut&&!(p.mag>2))

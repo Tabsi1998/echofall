@@ -3,7 +3,7 @@
 // hier steht nur, wie lange gehalten wird, welche Antworten es gibt und welcher Befehl am Ende an sim.ts geht.
 
 // Sekunden, die E gehalten werden muss. Der Befehl geht erst am Ende ans Spiel (solo) bzw. an den Server (Koop).
-export const HOLD: Record<string, number> = {gate: 1.6, cell: 1.2, spare: 1.2, grid: 1, tower: 2}
+export const HOLD: Record<string, number> = {gate: 1.6, cell: 1.2, spare: 1.2, grid: 1, tower: 2, revive: 2.5} // revive: Mitspieler aufhelfen (Koop)
 export type Hold = {k: string, t: number, spent: boolean}
 export const idle = (): Hold => ({k: '', t: 0, spent: false})
 // Ein Schritt: wächst, solange E gehalten wird und dasselbe Ziel im Blick bleibt. Loslassen setzt zurück,
