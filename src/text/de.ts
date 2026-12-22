@@ -205,6 +205,9 @@ export default {
  "save.failed": "Speichern nicht möglich",
 
  "settings.apply": "Neu laden und anwenden",
+ "settings.aa": "Kantenglättung",
+ "settings.aa.smaa": "SMAA",
+ "settings.aa.taa": "Zeitlich (TAA)",
  "settings.controls": "BEDIENUNG",
  "settings.display": "DARSTELLUNG",
  "settings.duck": "Ducken (C)",
@@ -224,6 +227,11 @@ export default {
  "settings.subs.normal": "Normal",
  "settings.tag": "ECHOFALL   /   OPTIONEN",
  "settings.title": "Einstellungen",
+ "settings.upscale": "Hochskalieren",
+ "settings.upscale.auto": "Automatisch",
+ "settings.upscale.native": "Aus",
+ "settings.upscale.note": "Nur mit TAA: rechnet das Bild kleiner und setzt es scharf zusammen. Automatisch spart erst ab 1440p. DLSS gibt es im Browser nicht.",
+ "settings.upscale.perf": "Leistung",
 
  "start.failed": "Start fehlgeschlagen · {reason}",
 

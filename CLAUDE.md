@@ -31,6 +31,9 @@ Browser-Ego-Shooter „ECHOFALL“ (früherer Codename „GIG“; alte Namen `GI
 - Logo und Symbole neu erzeugen: `node tools/brand/build_logo.mjs` (PNG-Symbole nur mit `PW_PATH`). `public/logo*.svg`, `favicon.svg` und `icons/` nicht von Hand ändern.
 - Audio im Browser prüfen: `node tests/audio_check.cjs` (Server muss laufen); Rundgang mit Ton als Video: `node tests/audio_tour.cjs <ordner>`
 - Spielklänge neu schneiden: `python tools/audio/build_grayford.py <ordner mit Rohaufnahmen>` (Rohaufnahmen liegen außerhalb des Repos, auf Fabians PC in `C:\Programmieren\echofall-tools\audio-src`)
+- Licht (#34): indirektes Licht als Karte von oben (`src/render/gibake.ts`: Abdeckung `COVERS` nach dem Grundriss von `src/audio/zones.ts`, Rückstrahlung fester Lampen aus dem Lichtpool), Shader-Abschnitt in `src/render/gi.ts` (`installGI()` vor dem ersten Shader, `bakeGI()` nach `dressing`). Neue Räume oder Dächer in `COVERS` eintragen; `bakeGI()` muss vor dem ersten Rendern laufen (Materialien kopieren `uGiScale`). Abschalten zum Messen: `?gi=0`. Tests `tests/light.test.mjs`.
+- Bild (#35): TAA und zeitliches Hochskalieren in `src/render/taa.ts`, Plan (`renderPlan`, `imageOptions`, `jitter`) in `src/render/quality.ts`, Wahl je Profil unter `echofall.grafik.bild` (`{hoch: {aa, up}}`). Vergleich per `?taa=0`, `?up=native|auto|perf` (nie gespeichert; `OVERRIDES` nimmt „Neu laden“ heraus). Kein DLSS (gibt es im Browser nicht).
+- Ego-Arme (#24): Bewegungskurven (Atmen, Laufen, Impuls, Scan, Wegstecken/Ziehen) in `src/actors/poses.ts`, Gerät und Jacke/Handschuhe in `src/actors/viewmodel.ts`; `arms.scan()` beim Scan.
 - Dev-Hooks mit `?dev=1`: `ECHODEV.cam/bot/state/face`, `window.ECHOSCENE`, `ECHORAW`
 
 ## Festgelegte Richtung (Fabian, 14.12.2026)
