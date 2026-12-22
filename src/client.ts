@@ -253,7 +253,7 @@ function scan(){
  send('scan');view?.arms?.pulse()
 }
 function shoot(){
- if(!active||intro||panel||ask||s.done||downed(s.players[id]))return // am Boden (Koop) geht nichts
+ if(!active||intro||panel||asked()||s.done||downed(s.players[id]))return // am Boden (Koop) geht nichts
  if(weapon!=='gun')return echoMode==='scan'?scan():pulse()
  const p=s.players[id],now=performance.now()
  if(p.reload>0||now<gunCool||now-swapAt<330)return // erst ziehen, dann schießen
@@ -274,6 +274,8 @@ function offer(kind,tag,line,choices,note=''){
  $('askHint').textContent=choices.length?t('hud.ask',{n:choices.length}):''
  $('ask').hidden=false;$('hud').classList.add('asking')
 }
+// Mithören (kind 'hear') sperrt weder Waffe noch Scan: wer nur mitliest, bleibt wehrhaft
+const asked=()=>!!ask&&ask.kind!=='hear'
 function endAsk(){if(!ask)return;ask=null;speakEnd=0;$('ask').hidden=true;$('hud').classList.remove('asking');view?.setTalking(false)}
 // Elena spricht die Zeile (Untertitel, Mundbewegung); Antworten bleiben stehen, bis man wählt oder weggeht
 function speak(tag,key,choices,kind='talk'){const line=t(key);offer(kind,t(tag),line,choices);view?.setTalking(true);speakEnd=performance.now()+speakTime(line)*1000}
@@ -357,7 +359,7 @@ onkeydown=e=>{
  if(e.code==='KeyG')pulse()
  if(e.code==='KeyT')scan()
  if(e.code==='KeyC'&&opt.duck!=='hold')duckOn=!duckOn
- if(!ask){
+ if(!asked()){
   if(e.code==='Digit1'){if(weapon==='echo')setMode(echoMode==='scan'?'pulse':'scan');else swapTo('echo')}
   if(e.code==='Digit2')swapTo('gun')
   if(e.code==='KeyR'&&weapon==='gun')send('reload')
@@ -380,7 +382,7 @@ oncontextmenu=e=>{if(active)e.preventDefault()}
 let wheelAt=0
 // Mausrad: Impuls -> Scan -> Pistole und zurück
 onwheel=e=>{
- if(!active||panel||ask||intro||e.timeStamp-wheelAt<=350)return
+ if(!active||panel||asked()||intro||e.timeStamp-wheelAt<=350)return
  wheelAt=e.timeStamp
  const order=['pulse','scan','gun'],i=(order.indexOf(weapon==='gun'?'gun':echoMode)+(e.deltaY<0?2:1))%3
  if(order[i]==='gun')swapTo('gun');else{setMode(order[i]);swapTo('echo')}
@@ -507,7 +509,7 @@ function animate(ms){
  else if(!holdV&&holdLoop){holdLoop.stop(.12);holdLoop=null}
  $('ring').hidden=!holdV;if(holdV)$('ringFill').style.strokeDashoffset=String(1-holdV)
  const gunOut=weapon==='gun'
- if(view.act)Object.assign(view.act,{focus:free?k:'',hold:ask?.kind==='grid'?'grid':holdV?hold.k:'',v:ask?.kind==='grid'?1:holdV,reach:holdV,calm:calm(),gun:gunOut,ads:ads&&gunOut&&!ask,mode:echoMode})
+ if(view.act)Object.assign(view.act,{focus:free?k:'',hold:ask?.kind==='grid'?'grid':holdV?hold.k:'',v:ask?.kind==='grid'?1:holdV,reach:holdV,calm:calm(),gun:gunOut,ads:ads&&gunOut&&!asked(),mode:echoMode})
  // Gespräch: Sprechzeit, reine Sprechzeilen blenden aus, Weggehen beendet es
  if(ask){
   if(speakEnd&&performance.now()>speakEnd){view?.setTalking(false);speakEnd=0;if(!ask.choices.length)endAsk()}

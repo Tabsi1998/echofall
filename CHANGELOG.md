@@ -2,6 +2,8 @@
 
 ## [Unreleased] – 0.4.0 „Erster Eindruck“
 ### Behoben
+- Koop: Wer bei Elena nur mitliest, kann jetzt trotzdem schießen, scannen, zielen, nachladen und die Waffe wechseln. Vorher sperrte jede mitgelesene Zeile die Waffe.
+- Desktop: Der mitgelieferte Server wird jetzt für Node 22 gebaut. Das ist die Node-Fassung in Electron 39, vorher war das Ziel Node 24.
 - Wächter-Feinschliff nach eigenem Durchspielen: Er bemerkt einen aus der Nähe (6 m) auch von hinten, trifft aber weniger hart (5 statt 7 je Schuss, Tritt 20, Pause 1,8 s) – im Offenen hält man rund 20 s statt 10 s durch.
 - Ego-Arme: Die linke Hand kommt nicht mehr alle halbe Minute leer ins Bild (Animation auf die ruhige Phase begrenzt).
 - Schaltwarte lesbar: drei gedimmte Anzeigen statt des grellen Streifens, kein Gras mehr im Stellwerk.

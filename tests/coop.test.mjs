@@ -61,3 +61,12 @@ test('Neue Koop-Texte stehen in der Sprachdatei',()=>{
  for(const k of ['hud.downed','hud.revive','hud.mate','rooms.full','line.marcus.downed','line.marcus.revived'])assert.ok(de[k],k)
  assert.match(de['hud.people'],/\{max\}/);assert.match(de['rooms.entry'],/\{max\}/)
 })
+test('Mithören sperrt weder Schießen, Scan, Mausrad noch Waffenwechsel',()=>{
+ const c=readFileSync(new URL('../src/client.ts',import.meta.url),'utf8')
+ assert.match(c,/const asked=\(\)=>!!ask&&ask\.kind!=='hear'/)
+ const body=name=>c.slice(c.indexOf(name),c.indexOf('\n}',c.indexOf(name)))
+ assert.doesNotMatch(body('function shoot(){'),/\|\|ask\|\|/,'shoot() nutzt asked()')
+ assert.doesNotMatch(body('onwheel='),/\|\|ask\|\|/,'Mausrad nutzt asked()')
+ assert.match(c,/if\(!asked\(\)\)\{\n  if\(e\.code==='Digit1'\)/,'1/2/R nutzen asked()')
+ assert.match(c,/ads:ads&&gunOut&&!asked\(\)/,'Zielen nutzt asked()')
+})
