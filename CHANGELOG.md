@@ -9,6 +9,11 @@
 - Weiße Welt bei langsamer Leitung: Das Spiel wartet jetzt, bis alle Texturen geladen sind, und zeigt den Fortschritt.
 
 ### Neu
+- Koop für die Story (#53): Ein Raum fasst jetzt höchstens 4 Spieler (vorher 8), die Raumliste zeigt „n/4“, ein voller Raum meldet sich verständlich.
+- Wiederbeleben im Koop: Wer fällt, während ein Mitspieler noch steht, liegt 30 s am Boden (kein Ziel mehr für den Wächter, Laufen und Schießen gesperrt). Ein Mitspieler hilft mit gehaltenem F auf (2,5 s, bis 2 m), man steht mit 50 Leben und kurzem Schutz wieder auf. Läuft die Zeit ab oder fällt der Letzte, geht es für alle Liegenden zurück zum Start. Marcus meldet beides per Funk.
+- Gemeinsames Gespräch: Spricht einer mit Elena, sehen Mitspieler in 12 m Umkreis ihre Zeilen als Untertitel mit; antworten kann weiter nur, wer selbst mit ihr spricht.
+- Logiktests in `tests/coop.test.mjs`, Server-Prüfung (vier Spieler, der fünfte abgewiesen, Gespräch geteilt) in `tests/network.mjs`.
+- Desktop-Version (#54): Electron-Hülle in `desktop/` mit Windows-Installer (NSIS), Vollbild (F11), merkt die Fenstergröße und startet ohne eigene Wahl auf Grafik Ultra. Mit eingetragener Serveradresse lädt sie das Spiel vom gemeinsamen Server und spielt mit Browser-Spielern im selben Raum; ohne Adresse startet sie einen eigenen Server nur auf dem Rechner. Prüfung der Grundregeln in `tests/desktop.test.mjs`.
 - Tastenbelegung: Lehnen auf Q (links) und E (rechts). Benutzen, Halten und die erste Antwort liegen jetzt auf F, der Impuls auf G. Geschossen wird nur noch mit der linken Maustaste.
 - Spieler-Geräusche (#26): Nach dem Rennen hört man den eigenen Atem, er beruhigt sich in einigen Sekunden. Kleidung raschelt beim Ducken, Aufstehen, Lehnen und Loslaufen. Landen hat einen eigenen Aufsetzer, lauter nach tieferem Fall.
 - Waffenklang (#19): Der Schuss hat einen Nachhall je Umgebung – im Freien kommt der Widerhall spät von den Bergen, unter dem Bahnsteigdach flattert er kurz und hart, im Depot ist er dicht und dumpf. Die Hülse fällt hörbar auf Pflaster, Holz oder (leiser) Schotter.
