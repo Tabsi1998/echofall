@@ -136,6 +136,11 @@ export default {
  "line.marcus.power_first": "Schalte zuerst den Strom an der Schaltwarte im Nordosten ein.",
  "line.marcus.tape_hint": "Da drin ist ein altes Tonband. Rechts hinten. Nimm es mit, wenn du kannst.",
  "line.marcus.tower": "Der Mast im Südosten ist online. Sende das Signal.",
+ "line.morpheus.found": "Person erfasst. Bleiben Sie stehen. Gegenwehr ist nicht vorgesehen.",
+ "line.morpheus.reboot": "Einheit wiederhergestellt. Es gibt keinen Grund, sich zu wehren.",
+ "line.morpheus.search": "Person nicht mehr erfasst. Bitte melden Sie sich bei der nächsten Einheit.",
+ "line.morpheus.station": "Achtung, Bahnhof Grayford. Dieser Bereich ist gesperrt. Bleiben Sie, wo Sie sind.",
+ "line.morpheus.station2": "Ihre Sicherheit hat Vorrang. Ruhe bewahren. Man wird Sie abholen.",
  "line.system.no_energy": "Impuls braucht 50 Energie.",
  "line.system.no_ammo": "Keine Munition mehr.",
  "line.system.no_scan": "Scan braucht 20 Energie.",
@@ -243,5 +248,6 @@ export default {
  "who.elena": "Elena",
  "who.emma": "Emma",
  "who.marcus": "Marcus",
+ "who.morpheus": "MORPHEUS",
  "who.system": "System",
 } as Record<string, string>

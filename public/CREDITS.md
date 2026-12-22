@@ -88,6 +88,14 @@ Eigene Arbeit, rechnerisch erzeugt mit `tools/audio/build_foley.py` (keine fremd
 
 Eigene Arbeit, rechnerisch erzeugt mit `tools/audio/build_combat.py` (keine fremden Aufnahmen oder Samples): `walker_shot_1`–`3`, `walker_charge`, `bullet_impact_1`–`3`, `bullet_ground_1`–`2`, `bullet_pass_1`–`2`.
 
+Eigene Arbeit, rechnerisch erzeugt mit `tools/audio/build_signals.py` (keine fremden Aufnahmen oder Samples): Signale der Maschinen `sig_<klasse>_<zustand>` (6 Klassen × suchen, entdecken, rufen, entwarnen), Funkverkehr `mech_radio_1`–`3`.
+
+## Stimme MORPHEUS
+
+| Asset | Quelle | Urheber | Lizenz | Abruf | Änderungen |
+|---|---|---|---|---|---|
+| morpheus_found, morpheus_reboot, morpheus_search, morpheus_station, morpheus_station2 | Sprachsynthese Piper (github.com/rhasspy/piper), Stimmmodell de_DE-thorsten-high (huggingface.co/rhasspy/piper-voices), Datensatz Thorsten-Voice (thorsten-voice.de) | Thorsten Müller (Stimme, Datensatz), Michael Hansen (Piper, Modell) | Datensatz und Stimme CC0 | 2026-12-19 | Text aus `src/text/de.ts`, langsam und flach gesprochen, gedoppelt, Lautsprecher-Band, Störungen, Bahnhofshall (`tools/audio/build_morpheus.py`) |
+
 ## Musik und Menü-Töne
 
 Eigene Arbeit, rechnerisch erzeugt mit `tools/audio/build_menu.py` (keine fremden Aufnahmen oder Samples): `music_menu_bed`, `music_menu_theme`, `ui_move`, `ui_ok`, `ui_back`, `radio_static_1`–`3`.
