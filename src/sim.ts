@@ -44,7 +44,7 @@ export function height(x: number, z: number) {
 export const route = [[1.8, 20], [1.8, -14], [5.6, -34], [12.6, -36], [12.6, -14], [5.8, -13], [5.8, 22]]
 export function spawn(i = 0) {return {x: -6 + (i % 2) * 1.3, z: 20 + Math.floor(i / 2), y: 0, yaw: 0, hp: 100, energy: 100, cool: 0, aid: 1, hits: 0, mag: GUN.mag, rounds: GUN.rounds, reload: 0, gun: 0, duck: false, lean: 0, climb: null}}
 export function initial() {
- return {open: false, owner: '', met: false, spare: false, grid: '', done: false, players: {}, time: 0, freeze: 0, patrol: 0, note: false, tape: false, bag: false, ammo: false, seed: 90, fired: 0, fire: [],
+ return {open: false, owner: '', met: false, spare: false, grid: '', done: false, players: {}, time: 0, freeze: 0, patrol: 0, note: false, tape: false, bag: false, ammo: false, seed: 90, fired: 0, fire: [], sky: climate(),
   bot: {x: 1.8, z: -14, h: Math.PI, wp: 1, mode: 'patrol', seen: 0, tx: 0, tz: 0, speed: 0, ...arms(), ...shell()}}
 }
 // Waffe des Wächters: aim = Warnzeit läuft, burst = Schüsse übrig, warn/shot zählen hoch (die Darstellung erkennt daran Neues)
@@ -95,14 +95,70 @@ export function ray(s, x0: number, z0: number, x1: number, z1: number, low = fal
  return t
 }
 export const clear = (s, x0: number, z0: number, x1: number, z1: number, low = false) => ray(s, x0, z0, x1, z1, low) >= 1
+// Tageszeit und Wetter (#39): laufen im Simulationskern, damit im Koop alle denselben Himmel haben.
+// day = Spielsekunden je 24 h, start = Uhrzeit beim Start (Dämmerungsrest), hold = Dauer eines Wetters (von, bis), blend = Übergang in s.
+export const SKY = {day: 2880, start: 18.8, hold: [180, 420], blend: 45}
+// Je Wetter: Regen, Dunst, Bewölkung, Gewitter (je 0..1). Der Start (Regen) ist der abgestimmte Normalfall.
+export const WEATHER = {
+ clear: {rain: 0, fog: .15, cloud: .3, storm: 0},
+ cloudy: {rain: 0, fog: .35, cloud: .7, storm: 0},
+ rain: {rain: 1, fog: .5, cloud: .85, storm: .4},
+ storm: {rain: 1, fog: .55, cloud: 1, storm: 1},
+ fog: {rain: .1, fog: 1, cloud: .75, storm: 0},
+}
+// Welches Wetter auf welches folgen kann
+export const NEXT = {clear: ['clear', 'cloudy', 'fog'], cloudy: ['clear', 'rain', 'fog'], rain: ['cloudy', 'rain', 'storm'], storm: ['rain'], fog: ['cloudy', 'clear', 'rain']}
+// Wirkung auf die Maschinen gegenüber dem Normalfall: Tag +day Sichtweite, tiefe Nacht -night, Dunst -fog je Einheit über dem Normalfall;
+// Regen und Donner überdecken Schritte (-rain/-storm Hörweite), trockenes Wetter macht sie hörbarer. min/max begrenzen.
+export const SENSE = {day: .3, night: .25, fog: .5, rain: .3, storm: .15, min: .45, max: 1.35}
+export function climate() {return {hour: SKY.start, kind: 'rain', from: 'rain', mix: 1, left: SKY.hold[1], seed: 7, wet: 1, ...WEATHER.rain}}
+// Sonnenhöhe -1..1 (Aufgang 6 Uhr, Untergang 18 Uhr)
+export const sun = (hour: number) => Math.sin((hour - 6) / 12 * Math.PI)
+const smooth = (a: number, b: number, x: number) => {const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t)}
+// Helligkeit 0 (Nacht) bis 1 (Mittag), für Darstellung und Sinne
+export const daylight = (hour: number) => smooth(-.3, .4, sun(hour))
+// Sicht- und Hörfaktor des Wächters (1 = Normalfall: Dämmerung, Regen)
+export function senses(s) {
+ const w = s.sky, R = WEATHER.rain
+ if (!w || !Number.isFinite(w.hour)) return {sight: 1, hear: 1}
+ const e = sun(w.hour), lim = (v: number) => Math.max(SENSE.min, Math.min(SENSE.max, v))
+ return {
+  sight: lim(1 + SENSE.day * smooth(0, .5, e) - SENSE.night * smooth(-.45, -.85, e) - SENSE.fog * (w.fog - R.fog)),
+  hear: lim(1 - SENSE.rain * (w.rain - R.rain) - SENSE.storm * (w.storm - R.storm)),
+ }
+}
+// Uhr und Wetter weiterdrehen; Zufall aus eigenem Seed, damit der Kampf-Zufall unberührt bleibt
+function weather(s, dt) {
+ if (!s.sky || !Number.isFinite(s.sky.hour)) s.sky = climate() // Spielstände von vor #39
+ const w = s.sky
+ w.hour = ((w.hour + dt * 24 / SKY.day) % 24 + 24) % 24
+ if ((w.left -= dt) <= 0) {
+  const list = NEXT[w.kind] || NEXT.rain
+  w.from = w.kind; w.kind = list[Math.floor(rand(w) * list.length)]; w.mix = 0
+  w.left = SKY.hold[0] + rand(w) * (SKY.hold[1] - SKY.hold[0])
+ }
+ w.mix = Math.min(1, w.mix + dt / SKY.blend)
+ const a = WEATHER[w.from] || WEATHER.rain, b = WEATHER[w.kind] || WEATHER.rain, k = smooth(0, 1, w.mix)
+ for (const key of ['rain', 'fog', 'cloud', 'storm']) w[key] = a[key] + (b[key] - a[key]) * k
+ // Nässe folgt dem Regen: wird schnell nass, trocknet langsam (rund 4 min)
+ w.wet += (w.rain - w.wet) * Math.min(1, dt * (w.rain > w.wet ? .05 : .004))
+}
+// Fester Himmel für Entwickler, Prüfbilder und Zeitraffer: Uhrzeit und/oder Wetter sofort setzen
+export function setSky(s, hour?: number, kind?: string) {
+ if (!s.sky) s.sky = climate()
+ if (Number.isFinite(hour)) s.sky.hour = ((hour as number) % 24 + 24) % 24
+ if (kind && WEATHER[kind]) {Object.assign(s.sky, {kind, from: kind, mix: 1, left: SKY.hold[1], wet: WEATHER[kind].rain}, WEATHER[kind])}
+ return s.sky
+}
 // Haltung (#16): geduckt sieht er einen erst ab 12 m und hört einen erst ab 3 m, wer rennt, ist auf 9 m zu hören.
 export const STANCE = {eye: 1.64, duckEye: 1.05, walk: 3.6, run: 6.2, duck: 1.9, sight: 12, hear: 3, loud: 9, lean: .45, ledge: 1.3, climb: .62}
 // Sichtprüfung: Kegel 40° (in der Jagd folgt der Sensor dem Ziel, dann breiter), 17 m, freie Sichtlinie, nicht im Gebäude/Depot.
 export function sees(s, p) {
  const b = s.bot, dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz), low = p.duck === true
- if (d > (low ? STANCE.sight : FIGHT.sight) || p.x < -9.2 || (p.z < -40 && p.x < -4.4) || p.shield > 0 || b.blind > 0 || b.mode === 'down') return false
+ const k = senses(s)
+ if (d > (low ? STANCE.sight : FIGHT.sight) * k.sight || p.x < -9.2 || (p.z < -40 && p.x < -4.4) || p.shield > 0 || b.blind > 0 || b.mode === 'down') return false
  if (!clear(s, b.x, b.z, p.x, p.z, low)) return false
- if (d < (low ? STANCE.hear : (p.v || 0) > 5 ? STANCE.loud : FIGHT.hear)) return true // aus der Nähe hört er einen, egal wohin er schaut
+ if (d < (low ? STANCE.hear : (p.v || 0) > 5 ? STANCE.loud : FIGHT.hear) * k.hear) return true // aus der Nähe hört er einen, egal wohin er schaut
  return Math.abs(wrap(Math.atan2(dx, dz) - b.h)) < (b.mode === 'hunt' ? 1.3 : .7)
 }
 // Wächter-Radius: so weit bleiben Rumpf und Füße von Wänden und Wagen weg
@@ -192,6 +248,7 @@ function rand(s) {
 }
 const gauss = (s) => Math.sqrt(-2 * Math.log(1 - rand(s))) * Math.cos(2 * Math.PI * rand(s))
 export function tick(s, dt) {
+ weather(s, dt)
  if (s.done) return
  s.time += dt
  const b = s.bot
@@ -334,7 +391,7 @@ export function fire(s, id: string, aim) {
  s.fire.push({n: ++s.fired, t: s.time, by: id, x: o[0] + d[0] * far, y: o[1] + d[1] * far, z: o[2] + d[2] * far, k: kind})
  if (s.fire.length > 8) s.fire.shift()
  // Der Knall verrät den Standort: er kommt nachsehen, wenn er nicht schon jagt
- if (b.mode !== 'down' && b.mode !== 'hunt' && Math.hypot(p.x - b.x, p.z - b.z) < GUN.loud) {b.mode = 'search'; b.look = 10; b.tx = p.x; b.tz = p.z}
+ if (b.mode !== 'down' && b.mode !== 'hunt' && Math.hypot(p.x - b.x, p.z - b.z) < GUN.loud * senses(s).hear) {b.mode = 'search'; b.look = 10; b.tx = p.x; b.tz = p.z}
  return true
 }
 function strike(s, k: string) {

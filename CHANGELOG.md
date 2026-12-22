@@ -2,6 +2,9 @@
 
 ## [Unreleased] – 0.4.0 „Erster Eindruck“
 ### Behoben
+- Blitz von Hand (`ECHODEV.strike()`) zeigt jetzt den Blitzkanal und löst den Donner aus; vorher ging der Einschlag vor der Abfrage verloren.
+- Ausgeblendete Nah-Bäume im Übergangsgürtel werfen keine vollen Schatten mehr, der Schatten blendet gleich mit aus (#38).
+- Spielstart und Menü (18,8 Uhr) stehen wieder in voller Dämmerung ohne Sterne wie bisher abgestimmt (#39).
 - Wächter-Feinschliff nach eigenem Durchspielen: Er bemerkt einen aus der Nähe (6 m) auch von hinten, trifft aber weniger hart (5 statt 7 je Schuss, Tritt 20, Pause 1,8 s) – im Offenen hält man rund 20 s statt 10 s durch.
 - Ego-Arme: Die linke Hand kommt nicht mehr alle halbe Minute leer ins Bild (Animation auf die ruhige Phase begrenzt).
 - Schaltwarte lesbar: drei gedimmte Anzeigen statt des grellen Streifens, kein Gras mehr im Stellwerk.
@@ -9,6 +12,12 @@
 - Weiße Welt bei langsamer Leitung: Das Spiel wartet jetzt, bis alle Texturen geladen sind, und zeigt den Fortschritt.
 
 ### Neu
+- Tageszeit und Wetter (#39): Ein Spieltag dauert 48 Minuten, das Spiel beginnt im Dämmerungsrest. Klar, bewölkt, Regen, Gewitter und Nebel wechseln alle 3–7 Minuten mit 45 s Übergang. Himmel, Licht, Dunst, Regen, nasse Flächen, Wind und Regenklang folgen mit. Läuft im Simulationskern, im Koop ist der Himmel für alle gleich.
+- Die Maschinen spüren das Wetter: tagsüber sehen sie bis zu 35 % weiter, in tiefer Nacht und im Nebel deutlich kürzer; Regen und Donner überdecken Schritte und Schüsse, bei trockenem Wetter hört der Wächter mehr. Logiktests in `tests/weather.test.mjs`.
+- Himmel und Berge (#37): Zwei Wolkenschichten ziehen mit dem Wind, Sterne und Mond in klaren Nächten, Sonne am Tag, Wolkenfetzen an den Bergflanken. Blitze zeigen jetzt einen gezackten Blitzkanal über den Bergen und lassen Wolkenunterseiten, Berge und Ort aufleuchten; im Gewitter häufiger, bei klarem Wetter keine.
+- Ort mit Kirche und Zwiebelturm rechts hinter den Gleisen (wie im Zielbild), nachts mit einzelnen erleuchteten Fenstern.
+- Wald (#38): Feinere Nah-Fichten und schärfere Fernbäume (drei statt zwei Flächen) ab Profil Hoch, dazu ein weicher, gerasterter Übergang zwischen beiden. Stämme, Äste, Fernbäume und Gras wiegen sich in Böen, im Gewitter stärker. Bewuchs im Gleisfeld dichter, in Flecken und Horsten, mehr an den Schienen.
+- Prüfskript `tests/day_check.cjs`: Zeitraffer eines ganzen Tages, alle Wetter, Blitz und Vergleichsbilder vom Wald als Video und Bilder. Entwicklerhaken `ECHODEV.sky(stunde, wetter, sekundenJeTag)`.
 - Tastenbelegung: Lehnen auf Q (links) und E (rechts). Benutzen, Halten und die erste Antwort liegen jetzt auf F, der Impuls auf G. Geschossen wird nur noch mit der linken Maustaste.
 - Spieler-Geräusche (#26): Nach dem Rennen hört man den eigenen Atem, er beruhigt sich in einigen Sekunden. Kleidung raschelt beim Ducken, Aufstehen, Lehnen und Loslaufen. Landen hat einen eigenen Aufsetzer, lauter nach tieferem Fall.
 - Waffenklang (#19): Der Schuss hat einen Nachhall je Umgebung – im Freien kommt der Widerhall spät von den Bergen, unter dem Bahnsteigdach flattert er kurz und hart, im Depot ist er dicht und dumpf. Die Hülse fällt hörbar auf Pflaster, Holz oder (leiser) Schotter.

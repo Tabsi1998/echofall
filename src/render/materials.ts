@@ -6,6 +6,10 @@ export const shared = {
  uTime: {value: 0},
  uWet: {value: 1},
  uRain: {value: 1},
+ // Windstärke (1 = Normalfall), folgt dem Wetter (#38, #39)
+ uWind: {value: 1},
+ // Augenpunkt der Spielkamera: Überblendung Nah-Baum/Impostor rechnet damit, auch im Schattenpass (#38)
+ uEye: {value: new THREE.Vector3()},
  puddleMap: {value: null as THREE.Texture | null},
 }
 

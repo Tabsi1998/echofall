@@ -43,3 +43,10 @@ test('Wetterleuchten: selten, kurz, meldet den Einschlag genau einmal',()=>{
  assert.ok(peak>.6)
  l.fixed=.5;assert.equal(l.update(1/60),.5);l.fixed=-1
 })
+test('Wetterleuchten: Blitz von Hand meldet sich im nächsten Frame (Blitzkanal, Donner)',()=>{
+ const l=lightning(()=>.5,999)
+ l.update(1/60);assert.equal(l.struck,false)
+ l.strike(1);const f=l.update(1/60)
+ assert.equal(l.struck,true,'struck im Frame nach strike()');assert.ok(f>.3,'hell: '+f)
+ l.update(1/60);assert.equal(l.struck,false,'nur einmal gemeldet')
+})

@@ -3,7 +3,8 @@ import {GLTF} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {pipeline} from './render/pipeline'
 import {profiles, detect} from './render/quality'
 import {shared, heightFog, setAnisotropy} from './render/materials'
-import {sky, mountains, mistLayers, skyColors} from './render/sky'
+import {sky, mountains, mistLayers, skyColors, skyState, boltStrike} from './render/sky'
+import {village} from './world/village'
 import {loadAll} from './render/assets'
 import {stationMaterials, buildStation} from './world/station'
 import {vegetation, forest} from './world/nature'
@@ -17,7 +18,7 @@ import {gunfire} from './actors/gunfire'
 import {scanView} from './actors/scan'
 import {jonas} from './actors/jonas'
 import {viewmodel} from './actors/viewmodel'
-import {places, visible, height, GUN, STANCE, leanOffset} from './sim'
+import {places, visible, height, GUN, STANCE, leanOffset, sun, daylight, climate} from './sim'
 
 let lib: Record<string, GLTF> = {}
 export async function load(report: (n: number, total: number) => void) {lib = await loadAll(report)}
@@ -40,7 +41,8 @@ export function scene() {
  const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, .03, 3000)
  scene.add(camera)
  scene.fog = new THREE.FogExp2(skyColors.fog, .0165)
- sky(scene); mountains(scene); mistLayers(scene)
+ const dome = sky(scene); mountains(scene); mistLayers(scene); village(scene)
+ const bolt3d = boltStrike(scene)
  // Umgebungslicht aus dem eigenen Himmel (gleiche Stimmung in Reflexionen)
  {
   const envScene = new THREE.Scene(); sky(envScene); mountains(envScene)
@@ -98,15 +100,62 @@ export function scene() {
  ;(window as any).ECHOINFO = () => ({profile: profileKey, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs?.length, trees})
  renderer.info.autoReset = false
  const eye = new THREE.Vector3()
- // Wetterleuchten hellt Himmel, Dunst und Gelände kurz auf
- const storm = lightning(), calm = {zenith: skyColors.zenith.clone(), mid: skyColors.mid.clone(), horizon: skyColors.horizon.clone(), fog: skyColors.fog.clone()}, bolt = new THREE.Color(0xd4e0f6), playFov = camera.fov
+ // Tageszeit und Wetter (#39): Farben je Tageszeit, Dämmerung = abgestimmter Normalfall, bedeckter Tag grauer
+ const hex = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, new THREE.Color(v)])) as Record<'zenith' | 'mid' | 'horizon' | 'glow' | 'fog', THREE.Color>
+ const tone = {
+  night: hex({zenith: 0x03060b, mid: 0x08101b, horizon: 0x161e2a, glow: 0x1b2230, fog: 0x10161e}),
+  dusk: hex({zenith: 0x0f1c2e, mid: 0x2c4260, horizon: 0x6d7d93, glow: 0xc78e98, fog: 0x4a5a6c}),
+  day: hex({zenith: 0x4d6d93, mid: 0x7d97b5, horizon: 0xaab7c4, glow: 0xd8d2c4, fog: 0x7f8c99}),
+  grey: hex({zenith: 0x3c4550, mid: 0x56606b, horizon: 0x7a838c, glow: 0x8a8f94, fog: 0x6a737c}),
+ }
+ const calm = hex({zenith: 0, mid: 0, horizon: 0, glow: 0, fog: 0}), tmp = new THREE.Color()
+ const moonCol = {night: new THREE.Color(0x6f86b0), dusk: new THREE.Color(0x9db4d6), day: new THREE.Color(0xfff1dc)}
+ const lit = {night: new THREE.Color(.12, .14, .2), dusk: new THREE.Color(.55, .62, .75), day: new THREE.Color(1.1, 1.1, 1.05)}
+ const glow0 = Math.atan2(-.83, -.55), sunHome = new THREE.Vector3()
+ let weatherNow = climate()
+ // Wert zwischen Nacht und Tag, dann zur Dämmerung hin
+ const mix3 = (night: number, dusk: number, day: number, L: number, D: number) => (night + (day - night) * L) * (1 - D) + dusk * D
+ const climateView = (w: any) => {
+  weatherNow = w && Number.isFinite(w.hour) ? w : weatherNow
+  const {hour, cloud, fog, rain, storm} = weatherNow, e = sun(hour), L = daylight(hour)
+  const D = Math.max(0, Math.min(1, (.42 - Math.abs(e + .1)) / .3)), Ds = D * D * (3 - 2 * D) // um 18,8 Uhr (Spielstart, Menü) volle Dämmerung wie bisher
+  for (const k of ['zenith', 'mid', 'horizon', 'glow', 'fog'] as const) {
+   tmp.copy(tone.day[k]).lerp(tone.grey[k], cloud * .8)
+   calm[k].copy(tone.night[k]).lerp(tmp, L).lerp(tone.dusk[k], Ds)
+  }
+  // Sonne zieht 15° je Stunde; nachts steht der Mond gegenüber
+  const az = glow0 + (hour - 18.8) / 12 * Math.PI, c = Math.sqrt(Math.max(0, 1 - e * e))
+  sunHome.set(Math.cos(az) * c, e, Math.sin(az) * c)
+  dome.glowDir.set(sunHome.x, 0, sunHome.z).normalize()
+  if (e > -.05) {skyState.sunDir.value.copy(sunHome); skyState.sunCol.value.setRGB(1, .93, .8).multiplyScalar(Math.max(L, .2) * (1 - cloud * .7))}
+  else {skyState.sunDir.value.set(-sunHome.x, -e, -sunHome.z).normalize(); skyState.sunCol.value.setRGB(.5, .56, .68).multiplyScalar(.5 * (1 - L) * (1 - cloud * .8))}
+  skyState.cover.value = .12 + cloud * .59
+  skyState.stars.value = (1 - L) * (1 - Ds) // in der vollen Dämmerung noch keine Sterne
+  skyState.rags.value = cloud
+  skyState.night.value = 1 - L
+  skyState.cloudLit.value.setScalar(mix3(.25, 1, 2.2 * (1 - .3 * cloud), L, Ds))
+  skyState.lit.value.copy(lit.night).lerp(tmp.copy(lit.day).multiplyScalar(1 - .35 * cloud), L).lerp(lit.dusk, Ds)
+  moon.color.copy(moonCol.night).lerp(moonCol.day, L).lerp(moonCol.dusk, Ds)
+  const thick = .55 + .9 * fog
+  skyState.haze.value = thick
+  ;(scene.fog as THREE.FogExp2).density = .0165 * thick
+  shared.uRain.value = rain; shared.uWet.value = weatherNow.wet ?? rain
+  shared.uWind.value = .55 + .3 * cloud + .4 * storm
+  storm3.rate = storm * 2
+  return {light: mix3(.45, .95, 2.4 * (1 - .55 * cloud), L, Ds), hemi: mix3(.35, .8, 1.5 * (1 - .3 * cloud), L, Ds), env: mix3(.25, .55, 1, L, Ds)}
+ }
+ // Wetterleuchten hellt Himmel, Dunst und Gelände kurz auf; im Gewitter mit sichtbarem Blitzkanal
+ const storm3 = lightning(), bolt = new THREE.Color(0xd4e0f6), playFov = camera.fov
  scene.fog.color = skyColors.fog.clone()
- const flash = (dt: number) => {
-  const f = storm.update(dt)
-  if (storm.struck) events.flash.forEach(fn => fn(storm.strength))
-  for (const k of ['zenith', 'mid', 'horizon'] as const) skyColors[k].copy(calm[k]).lerp(bolt, f * .85)
+ const flash = (dt: number, w: any) => {
+  const base = climateView(w)
+  const f = storm3.update(dt)
+  if (storm3.struck) {events.flash.forEach(fn => fn(storm3.strength)); bolt3d.shape()}
+  bolt3d.show(f); skyState.flash.value = f
+  for (const k of ['zenith', 'mid', 'horizon', 'glow'] as const) skyColors[k].copy(calm[k]).lerp(bolt, k === 'glow' ? 0 : f * .85)
   scene.fog!.color.copy(calm.fog).lerp(bolt, f * .18) // Dunst nur leicht: die Berge sollen als Silhouette vor dem hellen Himmel stehen
-  hemi.intensity = .8 + f * 1.6; moon.intensity = .95 + f * 2.6; scene.environmentIntensity = .55 + f * .9
+  skyColors.fog.copy(calm.fog)
+  hemi.intensity = base.hemi + f * 1.6; moon.intensity = base.light + f * 2.6; scene.environmentIntensity = base.env + f * .9
  }
  const frame = (s: any, id: string, yaw: number, pitch: number, t: number, walking: boolean, intro: number, run = false, shot: Shot | null = null) => {
   const now = performance.now() / 1000, dt = Math.min(.1, now - last); last = now
@@ -137,8 +186,9 @@ export function scene() {
   if (shot) {camera.position.set(...shot.pos); camera.lookAt(...shot.look)}
   const fov = shot?.fov || playFov - (arms?.ads || 0) * 20 // über Kimme und Korn rückt das Bild heran
   if (Math.abs(camera.fov - fov) > .01) {camera.fov = fov; camera.updateProjectionMatrix()}
-  flash(dt)
+  flash(dt, s.sky)
   camera.updateMatrixWorld()
+  shared.uEye.value.copy(camera.position)
   // Maschine
   bot.update(dt, t, s.bot.x, s.bot.z, s.bot.h, s.freeze, s.bot.mode, s.bot)
   // Kampf: Warnung beginnt, neue Schüsse aus der Simulation werden Mündungsfeuer und Leuchtspur
@@ -239,5 +289,5 @@ export function scene() {
   shot() {arms?.shoot(); joltX += .017; joltY += (Math.random() - .5) * .012}, dry() {arms?.dry()},
   setTalking(v: boolean) {if (elena && v !== talking) {talking = v; elena.talking = v}},
   // Bildschirmlage (0…1) des Ankers eines Objekts, null wenn hinter der Kamera oder außerhalb des Bildes
-  project(k: string) {const a = dress.anchors[k]; if (!a) return null; ndc.copy(a).project(camera); return ndc.z > 1 || Math.abs(ndc.x) > 1 || Math.abs(ndc.y) > 1 ? null : [(ndc.x + 1) / 2, (1 - ndc.y) / 2]}, profile: profileKey, walkerPos: () => bot.position, strike: (k = 1) => storm.strike(k), holdFlash(v: number) {storm.fixed = v}})
+  project(k: string) {const a = dress.anchors[k]; if (!a) return null; ndc.copy(a).project(camera); return ndc.z > 1 || Math.abs(ndc.x) > 1 || Math.abs(ndc.y) > 1 ? null : [(ndc.x + 1) / 2, (1 - ndc.y) / 2]}, profile: profileKey, walkerPos: () => bot.position, strike: (k = 1) => storm3.strike(k), holdFlash(v: number) {storm3.fixed = v}})
 }
