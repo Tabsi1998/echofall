@@ -14,7 +14,7 @@ import * as ambience from './audio/ambience'
 import * as menuSound from './audio/menu'
 import {CAMERA} from './menu'
 import {normalize,BUSES} from './audio/mix'
-import {HOLD,holdStep,idle,choiceKey,TALK,opening,gridChoices,speakTime,FOUND} from './live'
+import {HOLD,holdStep,idle,choiceKey,TALK,opening,gridChoices,speakTime,FOUND,introLine} from './live'
 const $=id=>document.getElementById(id)
 // Feste Texte der Seite: data-t (Inhalt), data-t-label (aria-label), data-t-hint (Platzhalter)
 for(const e of document.querySelectorAll<HTMLElement>('[data-t]'))e.textContent=t(e.dataset.t)
@@ -24,7 +24,7 @@ try{migrate(localStorage)}catch{} // alte Spielstände (gig.*) einmalig überneh
 const saveKey=KEYS.save
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}}
 const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}
-let intro=0,sceneLine=0
+let intro=0,sceneLine=''
 let view,room,s,id,active=false,busy=false,yaw=0,pitch=0,keys=new Set(),drag=false,panel='',radEnd=0,lastSave=0,lastStep=0,wasGround=true,fallV=0,lastY=0,lastPose=-1,wasWalking=false,previous={},disconnected=false
 const client=new Client(location.origin)
 const stored=read(saveKey+'.options')
@@ -216,7 +216,7 @@ async function start(code,v=null,fresh=null){
  $('menu').hidden=true;$('hud').hidden=false;active=true
  if(s.done)finish()
  else if(!v&&!room){
-  intro=.001;lastIntro=0;sceneLine=0;$('intro').hidden=false;$('hud').hidden=true
+  intro=.001;lastIntro=0;sceneLine='';$('intro').hidden=false;$('hud').hidden=true
   // Neues Spiel+: Traumbild (rot verschattet, eigene Zeilen, MORPHEUS spricht dazwischen)
   $('intro').classList.toggle('dream',s.plus>0);$('intro').querySelector('label').textContent=t(s.plus>0?'intro.plus.label':'intro.label')
  }else if(!v)radio('marcus','line.marcus.coop_start')
@@ -410,7 +410,7 @@ function events(p){
  if(ask?.kind==='grid'&&s.grid)endAsk()
  // Zusage: Elena antwortet im Gespräch selbst, sonst (Mitspieler, weiter weg) per Funk
  if(s.met&&!previous.met){if(ask?.kind==='talk'||near(s,p)==='elena')speak('talk.elena.tag','line.elena.gate_open',[]);else radio('elena','line.elena.gate_open')}
- if(s.open&&!previous.open){audio.play('world.gate');if(s.plus>0&&s.tape)radio('morpheus','line.morpheus.gate');else radio('marcus','line.marcus.tape_hint')}
+ if(s.open&&!previous.open){audio.play('world.gate');if(s.plus>0)radio('morpheus','line.morpheus.gate');else radio('marcus','line.marcus.tape_hint')}
  if(s.owner&&!previous.owner){audio.play('int.latch');radio('elena','line.elena.cell_taken')}
  for(const k of ['note','tape','bag','ammo'])if(s[k]&&!previous[k]){audio.play('int.pickup');foundCard(k)}
  if(s.note&&!previous.note)radio('marcus','line.marcus.logbook')
@@ -465,10 +465,9 @@ function animate(ms){
  yaw+=dt*1.6*(down('ArrowLeft')-down('ArrowRight'))
  const p=s.players[id],i=input(),walking=!!(i.x||i.z)
  if(intro){
-  const dream=s.plus>0,n=dream?(intro<3?1:intro<6?3:2):intro<4.2?1:2
-  if(sceneLine!==n){
-   sceneLine=n
-   const who=['emma','marcus','morpheus'][n-1],key=dream&&n<3?'intro.plus.'+who:'intro.'+who
+  const {who,key}=introLine(intro,s.plus>0)
+  if(sceneLine!==who){
+   sceneLine=who
    $('subtitle').textContent=t('intro.tag',{who:t('who.'+who).toUpperCase(),line:t(key)})
   }
   view(s,id,0,0,ms/1000,false,intro)

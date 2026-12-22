@@ -66,3 +66,14 @@ test('Viertes Ende nur im Neuen Spiel+, alle vier erreichbar',()=>{
   assert.equal(interact(s,'solo','tower'),true);assert.equal(s.done,true);assert.ok(ends(s).includes(k))
  }
 })
+
+test('Vorspann: Sprecher und Schlüssel passen zusammen und gibt es alle', async () => {
+ const {introLine} = await import('../src/live.ts')
+ const de = (await import('../src/text/de.ts')).default
+ assert.deepEqual(introLine(1, true), {who: 'emma', key: 'intro.plus.emma'})
+ assert.deepEqual(introLine(4, true), {who: 'morpheus', key: 'intro.plus.morpheus'})
+ assert.deepEqual(introLine(7, true), {who: 'marcus', key: 'intro.marcus'})
+ assert.deepEqual(introLine(1, false), {who: 'emma', key: 'intro.emma'})
+ assert.deepEqual(introLine(5, false), {who: 'marcus', key: 'intro.marcus'})
+ for (const dream of [false, true]) for (let x = 0; x < 9; x += .25) {const {who, key} = introLine(x, dream); assert.ok(de[key], key); assert.ok(de['who.' + who], who)}
+})

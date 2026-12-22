@@ -10,7 +10,7 @@
 
 ### Neu
 - Neues Spiel+ (#66): Ist Kapitel 01 solo beendet, bietet das Hauptmenü „Neues Spiel+“ an. Munition und Medipacks bleiben, die Welt beginnt von vorn. MORPHEUS erinnert sich: Der Wächter sieht 21 statt 17 m weit, hört einen ab 8 m, warnt nur 0,6 s, schießt Salven zu 5 mit 7 Schaden, hat 150 statt 100 Panzerung, fährt nach 40 s mit 75 wieder hoch, startet am Depot und läuft seine Runde andersherum.
-- Traumbild statt Vorspann im Neuen Spiel+ (rot verschattet, Emma und MORPHEUS mit neuen Zeilen) und neue MORPHEUS-Funksätze beim Start, am Tor, beim Neustart des Wächters und an der Schaltwarte.
+- Traumbild statt Vorspann im Neuen Spiel+ (rot verschattet, Emma und MORPHEUS mit neuen Zeilen) und neue MORPHEUS-Funksätze beim Start, am Tor, beim Neustart des Wächters und an der Schaltwarte. Beim Ende „echo“ legen sich dort alle Leitungshebel um und die Hauptleuchte pulsiert.
 - Viertes Ende „Die zweite Stimme“: Im Neuen Spiel+ kann man an der Schaltwarte den Strom auf den Mast geben und dem zweiten Signal antworten. Der Abschluss zählt die gefundenen Enden (x von 4), das Menü zeigt Durchlauf und Enden. Logiktests in `tests/plus.test.mjs`.
 - Tastenbelegung: Lehnen auf Q (links) und E (rechts). Benutzen, Halten und die erste Antwort liegen jetzt auf F, der Impuls auf G. Geschossen wird nur noch mit der linken Maustaste.
 - Spieler-Geräusche (#26): Nach dem Rennen hört man den eigenen Atem, er beruhigt sich in einigen Sekunden. Kleidung raschelt beim Ducken, Aufstehen, Lehnen und Loslaufen. Landen hat einen eigenen Aufsetzer, lauter nach tieferem Fall.
