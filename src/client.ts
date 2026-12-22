@@ -425,7 +425,7 @@ function events(p){
  if(downed(p)&&!previous.down){endAsk();dropHold();radio('marcus','line.marcus.downed')}
  if(!downed(p)&&previous.down&&p.hits===previous.hits)radio('marcus','line.marcus.revived')
  const said=s.talk
- if(said&&said.n>(previous.talk?.n||0)&&said.by!==id&&TALK[said.node]&&(!ask||ask.kind==='hear')&&Math.hypot(p.x-places.elena[0],p.z-places.elena[1])<HEAR)
+ if(said&&said.n>(previous.talk?.n||0)&&said.by!==id&&s.time-said.t<2&&TALK[said.node]&&(!ask||ask.kind==='hear')&&Math.hypot(p.x-places.elena[0],p.z-places.elena[1])<HEAR)
   speak(TALK[said.node].tag,TALK[said.node].line,[],'hear')
  if(!coverTold&&s.bot.aim>0&&s.bot.aim<.3){coverTold=true;radio('marcus','line.marcus.cover')} // einmal: was die Warnung bedeutet
  if(p.hits>previous.hits)radio('elena','line.elena.rescued')
