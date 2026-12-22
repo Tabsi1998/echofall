@@ -232,7 +232,7 @@ $('resume').onclick=()=>start('',saved())
 $('create').onclick=()=>start('+')
 function stopIntro(){
  intro=0;$('intro').hidden=true;$('hud').hidden=false
- radio('marcus','line.marcus.find_elena')
+ radio('marcus','line.marcus.find_elena',{key:keyOf('use')})
 }
 $('skip').onclick=stopIntro
 function exit(){
@@ -240,15 +240,20 @@ function exit(){
  save();active=false;closePanel();endAsk();dropHold();$('found').hidden=true;endAt=0;weapon='echo';ads=false;duckOn=false;echoMode='pulse';pingAt=0;lastPose=-1;imp=implant((Math.random()*1e9)|0);$('dream').hidden=true;$('ghost').hidden=true;$('hud').style.opacity='';$('hud').style.translate='';ambience.quiet();menuSound.enter();document.exitPointerLock?.();const old=room;room=null;old?.leave()
  $('menu').hidden=false;$('hud').hidden=true;$('radio').hidden=true;refresh();poll();first()
 }
+// Hilfe in der Pause: Tastennamen laut aktueller Belegung, am Gamepad die Knöpfe
+function helpText(){
+ const k={};for(const a of ctl.ACTIONS)k[a]=keyOf(a)
+ return t('pause.help',{...k,move:usingPad?t('pad.move'):['forward','left','back','right'].map(keyOf).join(''),look:usingPad?t('pad.look'):t('pause.look')})
+}
 function pause(){
  if(s.done)return finish()
- show('pause',room?t('pause.tag.coop'):t('pause.tag.solo'),t('chapter.01.title'),t('pause.help'),[
+ show('pause',room?t('pause.tag.coop'):t('pause.tag.solo'),t('chapter.01.title'),helpText(),[
  [t('pause.resume')],[t('settings.title'),settings],[room?t('pause.leave'):t('pause.quit'),exit]])
 }
 $('exit').onclick=pause
 // who und key sind IDs: Sprecher aus who.*, Zeile aus line.* (dieselbe ID bekommt später die Tonaufnahme)
-function radio(who,key){
- const line=t(key)
+function radio(who,key,vars={}){
+ const line=t(key,vars)
  $('speaker').textContent=t('radio.tag',{who:t('who.'+who).toUpperCase()});$('line').textContent=line;$('radio').hidden=false
  radEnd=performance.now()+Math.max(6200,line.length*72);audio.play('ui.radio',{bus:'voice'})
 }
@@ -355,7 +360,7 @@ function dropHold(){hold=idle();holdV=0;holdLoop?.stop(.12);holdLoop=null;$('rin
 // Fundstück: Einblendung am rechten Rand, nachlesen im Journal
 function foundCard(k){
  const f=FOUND[k],c=$('found')
- $('foundTitle').textContent=t(f.title);$('foundText').textContent=t(f.text);$('foundMore').hidden=!f.journal
+ $('foundTitle').textContent=t(f.title);$('foundText').textContent=t(f.text,{key:keyOf('aid')});$('foundMore').textContent=t('found.journal',{key:keyOf('journal')});$('foundMore').hidden=!f.journal
  c.hidden=true;void c.offsetWidth;c.hidden=false;foundEnd=performance.now()+7000 // neu einblenden, auch wenn noch eine Karte steht
 }
 function use(){
@@ -457,7 +462,10 @@ onmousedown=e=>{
  const code='Mouse'+e.button
  if(e.button===0&&!document.pointerLockElement){drag=true;e.target.requestPointerLock?.()?.catch(()=>{});return} // erster Klick fängt die Maus
  keys.add(code)
- if(!ask)for(const a of ctl.actionsOf(opt.keys,code))press(a)
+ // wie an der Tastatur: im Gespräch nimmt Benutzen die Antwort, alles andere (auch Schießen) geht über press()
+ const acts=ctl.actionsOf(opt.keys,code)
+ if(ask?.choices.length&&acts.includes('use'))return choose(askSel)
+ for(const a of acts)press(a)
 }
 addEventListener('click',e=>{if(swallow){swallow=false;e.stopPropagation();e.preventDefault()}},true)
 onmouseup=e=>{keys.delete('Mouse'+e.button);if(e.button===0)drag=false}
@@ -499,7 +507,8 @@ function padFrame(){
  if(gp.buttons.some((x,i)=>i!==9&&b(i))||ax.some(v=>Math.abs(v)>.3))usingPad=true
  if(!live){for(let i=0;i<gp.buttons.length;i++)padWas[i]=b(i);return gp}
  padAxes=ax
- for(const a of ctl.PAD_ACTIONS){const i=opt.pad[a];if(i>=0&&b(i))padHeld.add(a)}
+ const answer=i=>!!ask?.choices.length&&(i===0||i===12||i===13||i===opt.pad.use) // im Gespräch wählen diese Tasten nur die Antwort (A springt dann nicht)
+ for(const a of ctl.PAD_ACTIONS){const i=opt.pad[a];if(i>=0&&b(i)&&!answer(i))padHeld.add(a)}
  for(let i=0;i<gp.buttons.length;i++){
   const p=b(i),edge=p&&!padWas[i];padWas[i]=p
   if(!edge)continue
@@ -511,13 +520,13 @@ function padFrame(){
  }
  return gp
 }
-// Umbelegen am Gamepad: erste neu gedrückte Taste (Start bricht ab)
-const capWas=[]
+// Umbelegen am Gamepad: erste neu gedrückte Taste (Start bricht ab). Vergleich mit padWas aus padFrame, das jedes Bild nachgeführt wird.
 function padCapture(){
  const gp=[...(navigator.getGamepads?.()||[])].find(p=>p&&p.connected);if(!gp)return
  for(let i=0;i<gp.buttons.length;i++){
-  const p=!!gp.buttons[i]?.pressed,edge=p&&!capWas[i]&&performance.now()-capture.at>200;capWas[i]=p
-  if(edge&&capture?.kind==='pad'){if(i===9)stopListen();else bind(i)}
+  if(capture?.kind!=='pad'||performance.now()-capture.at<=200)return
+  const p=!!gp.buttons[i]?.pressed||(gp.buttons[i]?.value||0)>.5
+  if(p&&!padWas[i]){if(i===9)stopListen();else bind(i)}
  }
 }
 setInterval(()=>{if(active&&room&&!disconnected)room.send('move',input())},50)
@@ -545,7 +554,7 @@ function events(p){
  }
  if(pingAt&&performance.now()>pingAt){pingAt=0;audio.play('echo.ping')}
  if(p.hp<previous.hp){audio.play('player.hit');hurt(p);hurtNow=true}
- if(!coverTold&&s.bot.aim>0&&s.bot.aim<.3){coverTold=true;radio('marcus','line.marcus.cover')} // einmal: was die Warnung bedeutet
+ if(!coverTold&&s.bot.aim>0&&s.bot.aim<.3){coverTold=true;radio('marcus','line.marcus.cover',{key:keyOf('pulse')})} // einmal: was die Warnung bedeutet
  if(p.hits>previous.hits)deadNow=true // ausgeschaltet: Traumbild und Stimme, Elena meldet sich danach (animate)
  // Pistole: Nachladen hören, eigene Treffer am Fadenkreuz sehen, Ausfall und Neustart des Wächters über Funk
  if(p.reload>0&&!(previous.reload>0))audio.play('gun.reload')
@@ -643,7 +652,8 @@ function animate(ms){
  pr.textContent=ask?'':a?t(free&&k in HOLD?'hud.hold':'hud.use',{what:t(a),key:keyOf('use')}):s.bot.mode==='down'?(Math.hypot(mx-p.x,mz-p.z)<30?t('hud.down',{s:Math.ceil(s.bot.down)}):''):s.freeze?t('hud.frozen',{s:Math.ceil(s.freeze)}):s.bot.blind>0?t('hud.blind',{s:Math.ceil(s.bot.blind)}):view.scan.shown>.5?t('hud.scan',{m:Math.round(Math.hypot(mx-p.x,mz-p.z)),s:Math.ceil(s.bot.scan||0)}):Math.hypot(mx-p.x,mz-p.z)<7?t('hud.pulse',{key:keyOf('pulse')}):s.time<10&&ms>radEnd?t('hud.move',{move:usingPad?t('pad.move'):['forward','left','back','right'].map(keyOf).join(''),look:usingPad?t('pad.look'):t('hud.look.mouse'),gun:keyOf(usingPad?'swap':'gun')}):''
  $('people').textContent=disconnected?t('net.connecting'):room?t('hud.people',{n:Object.keys(s.players).length}):t('hud.solo')
  $('hp').textContent=t('hud.hp',{n:p.hp});$('life').value=p.hp;$('power').textContent=t('hud.energy',{n:Math.floor(p.energy)});$('energy').value=p.energy
- $('items').textContent=(p.duck?t('hud.duck')+'     ·     ':'')+t('hud.items',{aid:p.aid,cells:s.grid?0:Number(!!s.owner)+Number(s.spare)})
+ for(const k of ['journal','map']){const b=$(k),v=t('hud.'+k,{key:keyOf(k)});if(b.textContent!==v)b.textContent=v} // Tastenname folgt Belegung und Gerät
+ $('items').textContent=(p.duck?t('hud.duck')+'     ·     ':'')+t('hud.items',{key:keyOf('aid'),aid:p.aid,cells:s.grid?0:Number(!!s.owner)+Number(s.spare)})
  $('ammo').textContent=gunOut?p.reload>0?t('hud.reloading'):t('hud.ammo',{mag:p.mag??GUN.mag,rounds:p.rounds??GUN.rounds}):t('hud.echo',{mode:t('hud.mode.'+echoMode),modekey:keyOf(usingPad?'mode':'echo'),gun:keyOf(usingPad?'swap':'gun')});$('ammo').classList.toggle('low',gunOut&&!(p.mag>2))
  $('hud').classList.toggle('ads',gunOut&&ads);if(markEnd&&performance.now()>markEnd){$('hitmark').hidden=true;markEnd=0}
  $('hud').classList.toggle('hit',p.cool>1&&p.hp<100||ms<hurtUntil);$('hud').style.setProperty('--hurt',Math.max(0,(hurtUntil-ms)/420).toFixed(2))

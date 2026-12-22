@@ -59,3 +59,5 @@ Onboard-Grafik ist auf diesem PC nicht messbar. Ersatzwert: Niedrig lag im Spiel
 ## Bewegungsunschärfe und Implantat-Anzeige (#50, #59)
 
 Die Bewegungsunschärfe liegt im vorhandenen Grade-Pass und liest nur bei schneller Drehung sechs zusätzliche Bildpunkte, sonst nichts. Sie ist als Standard aus, die Standard-Darstellung ändert sich dadurch nicht. Gemessen ist sie noch nicht (der Linux-Worker hat keinen Browser mit GPU): Messung mit eingeschalteter Unschärfe in Niedrig auf Intel steht aus. Die Implantat-Anzeige ist reines HTML/CSS über dem Bild und kostet keine Grafikleistung; die Munitionsanzeige auf der Pistole ist eine kleine Fläche mit eigener Textur (1 Zeichenaufruf, neu gezeichnet nur bei Änderung).
+
+**Offen (Fabians PC):** Der Grade-Shader hat in allen Profilen einen zusätzlichen Zweig für die Unschärfe bekommen, dazu kommt die Munitionsanzeige auf der Pistole. Beides ist noch nicht gemessen. Zu messen: Niedrig/Mittel/Hoch/Ultra mit `tests/shots.cjs` vorher/nachher, jeweils mit Unschärfe aus und an.
