@@ -7,7 +7,7 @@ import {draw} from './map'
 import {menuScene,approach} from './menu'
 import {parse} from './ui/markdown'
 import * as nav from './ui/nav'
-import {order,remember} from './render/quality'
+import {order,remember,limiter} from './render/quality'
 import {KEYS,migrate} from './store'
 import * as audio from './audio/engine'
 import * as ambience from './audio/ambience'
@@ -440,8 +440,10 @@ let last=0,lastIntro=0
 const pad={move:menuMove,side:d=>{if(scope()&&!intro)nav.side(d)},back:()=>{if(scope()||intro)back()},menu:()=>{if(active&&!panel&&!intro)pause()},
  ok(){if(intro)return stopIntro();const sc=scope(),e=document.activeElement as HTMLElement;if(sc)sc.contains(e)?e.click():nav.move(sc,1)}}
 let devShot=null // nur mit ?dev=1: feste Einstellung fürs Menü, für Nahaufnahmen in Prüfbildern
+let gate=null // Bildraten-Deckel aus dem Profil (#102): Onboard-Grafik zeichnet ruhige 30 Bilder statt schwankender 40
 function animate(ms){
  requestAnimationFrame(animate)
+ if(view&&!(gate||=limiter(view.cap))(ms))return
  const dt=Math.min(.09,(ms-last)/1000);last=ms
  nav.gamepad(ms,pad)
  if(!active||!s?.players[id]){
