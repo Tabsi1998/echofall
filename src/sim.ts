@@ -461,12 +461,14 @@ export function behind(s, p) {
 export const coreFree = (s) => !CORE.large || s.freeze > 0 || s.bot.mode === 'down'
 export function near(s, p) {
  if (s.done) return ''
- if (behind(s, p)) return 'core'
+ // Offene Klappe gewinnt; eine gesperrte verdeckt keine Orte in der Nähe (Fundstücke, Werkbank)
+ const back = behind(s, p)
+ if (back && coreFree(s)) return 'core'
  for (const [k, [x, z]] of Object.entries(places) as any) {
   if ((k === 'cell' || k === 'ammo' || k === 'bench' || k === 'crate') && (!s.open || p.z >= -40.2 || p.x > -4.9)) continue // nur von innen, nicht durch die Depotwand
   if (visible(s, k) && Math.hypot(p.x - x, p.z - z) < (k === 'tower' ? 3 : 2.4)) return k
  }
- return ''
+ return back ? 'core' : ''
 }
 export function action(s, p) {
  const k = near(s, p)

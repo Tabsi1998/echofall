@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {initial,spawn,tick,interact,fire,near,action,sees,places,GUN,CORE,CHIP,magSize,ECHO} from '../src/sim.ts'
+import {initial,spawn,tick,interact,fire,near,action,sees,behind,places,GUN,CORE,CHIP,magSize,ECHO} from '../src/sim.ts'
 import {RECIPES,IMPLANTS,TINKER,SCRAP,PARTS,effect} from '../src/gear.ts'
 import {benchChoices,kitChoices,HOLD} from '../src/live.ts'
 import de from '../src/text/de.ts'
@@ -70,6 +70,12 @@ test('Kern ziehen: nur von hinten, der Wächter erst eingefroren, danach bleibt 
  delete s.bot.hold;run(s,GUN.down+5)
  assert.equal(s.bot.mode,'down','kein Neustart');assert.equal(sees(s,p),false)
  assert.equal(near(s,p),'','Kern ist schon raus');assert.ok(HOLD.core>0)
+})
+test('Gesperrte Klappe verdeckt keine Orte in der Nähe',()=>{
+ const s=initial(),p=s.players.a={...spawn(),y:-.75},[x,z]=places.spare
+ Object.assign(s.bot,{x,z:z+2,h:0,hold:true});Object.assign(p,{x,z})
+ assert.ok(behind(s,p),'steht hinter dem wachen Wächter');assert.equal(near(s,p),'spare')
+ s.freeze=5;assert.equal(near(s,p),'core','eingefroren: Klappe geht vor')
 })
 test('Ausgeschossener Wächter: Kern geht ohne Einfrieren, der Neustart fällt aus',()=>{
  const s=initial(),p=s.players.a={...spawn(),x:5,z:-2.5,y:-.75};Object.assign(s.bot,{x:5,z:0,h:0,mode:'down',down:30,hp:0})

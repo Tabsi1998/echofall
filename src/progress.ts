@@ -17,7 +17,7 @@ export const ACHIEVEMENTS: Achievement[] = [
  {id: 'signal', steam: 'ACH_SIGNAL', icon: '◬', area: 'grayford', kind: 'main', hidden: false, test: c => !!c.s.done},
  {id: 'reader', steam: 'ACH_READER', icon: '▣', area: 'grayford', kind: 'items', hidden: false, test: c => !!(c.s.note && c.s.tape)},
  {id: 'tinker', steam: 'ACH_TINKER', icon: '⚙', area: 'grayford', kind: 'side', hidden: false, test: c => crafted(c.p)},
- {id: 'core', steam: 'ACH_CORE', icon: '◈', area: 'grayford', kind: 'challenge', hidden: false, test: c => (c.p?.cores || 0) > 0 || !!c.s.bot?.cored},
+ {id: 'core', steam: 'ACH_CORE', icon: '◈', area: 'grayford', kind: 'challenge', hidden: false, test: c => (c.p?.cores || 0) > 0}, // nur wer selbst gezogen hat (im Koop nicht alle)
  {id: 'both', steam: 'ACH_BOTH', icon: '⊕', area: 'grayford', kind: 'challenge', hidden: true, test: c => c.s.grid === 'both'},
  {id: 'ghost', steam: 'ACH_GHOST', icon: '◌', area: 'grayford', kind: 'challenge', hidden: true, test: c => !!c.s.done && (c.p?.hits || 0) === 0},
 ]

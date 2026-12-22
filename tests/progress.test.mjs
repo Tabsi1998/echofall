@@ -25,6 +25,7 @@ test('Auslösen: nur wenn die Bedingung erfüllt ist, jeder nur einmal',()=>{
  assert.deepEqual(unlock(ctx({grid:'both',done:true},{hits:0}),{},1),['power','signal','both','ghost'])
  assert.ok(!unlock(ctx({done:true},{hits:2}),{},1).includes('ghost'),'ausgeschaltet worden: kein Unversehrt')
  assert.deepEqual(unlock(ctx({},{cores:1,parts:{dot:1}}),{},1),['tinker','core'])
+ {const c=ctx();c.s.bot.cored=true;assert.equal(unlock(c,{},1).includes('core'),false,'Koop: fremder Kern zählt nicht')}
  assert.deepEqual(unlock(null,{}),[],'ohne Zustand nichts')
 })
 test('Speichern und Laden: eigener Schlüssel, unbekannte und kaputte Einträge fallen weg',()=>{
