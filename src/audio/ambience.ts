@@ -12,6 +12,8 @@ const ONE: Record<string, string[]> = {
  'player.step.wood': ['step_wood_1', 'step_wood_2', 'step_wood_3'], 'drip': ['drip_1', 'drip_2', 'drip_3', 'drip_4'],
  'echo.pulse': ['echo_pulse'], 'echo.scan': ['echo_scan'], 'echo.ping': ['echo_ping'], 'echo.mode': ['echo_mode'], 'ui.radio': ['ui_radio'], 'world.gate': ['world_gate'], 'player.hit': ['player_hit'],
  // Live-Interaktionen (tools/audio/build_interact.py): Halten, Zelle, Schaltwarte, Mast, Fundstück
+ // Implantat (#59, tools/audio/build_morpheus.py): Störung, Traumbild, Stimme von MORPHEUS beim Tod
+ 'implant.glitch': ['implant_glitch'], 'implant.dream': ['implant_dream'], 'voice.morpheus.1': ['morpheus_death_1'], 'voice.morpheus.2': ['morpheus_death_2'], 'voice.morpheus.3': ['morpheus_death_3'],
  'int.hold': ['int_hold'], 'int.latch': ['int_latch'], 'int.switch': ['int_switch'], 'int.transmit': ['int_transmit'], 'int.pickup': ['int_pickup'],
  'walker.shot': ['walker_shot_1', 'walker_shot_2', 'walker_shot_3'], 'walker.charge': ['walker_charge'],
  // Pistole und Treffer am Wächter (tools/audio/build_gun.py)

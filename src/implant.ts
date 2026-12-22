@@ -8,7 +8,7 @@ export const IMPLANT = {
  rise: 5, fall: .7,          // je Sekunde: Störung steigt schnell, klingt langsam ab
  ghostAt: .45, ghostGap: [7, 16], ghostLife: 2.6, ghostNear: [9, 18], // falsches Ziel: ab Störung, Abstand zur nächsten, Dauer, Abstand zu Jonas (m)
  dreamAt: .7, dreamGap: 40, dreamLife: .55,                           // Traumbild bei starker Störung, höchstens alle 40 s
- death: 5.2,                 // s Traumbild und Stimme nach dem Ausschalten, dann wieder am Kontrollpunkt
+  death: 3.8,                 // s Traumbild und Stimme nach dem Ausschalten, dann wieder am Kontrollpunkt
  lines: 3,                   // Zahl der Stimmzeilen beim Tod (line.morpheus.death_1…)
  dreams: 3,                  // Zahl der Traumbilder (dream_1…)
 }
