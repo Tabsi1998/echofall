@@ -1,6 +1,7 @@
 // Klangkulisse Grayford: Regen in Schichten je nach Standort, Wind, Donner, ferne Glocke.
 import * as audio from './engine'
-import {zone, LEVELS, Zone, ground, edgeDistance} from './zones'
+import {zone, LEVELS, Zone, ground, edgeDistance, speakers} from './zones'
+import {SIGNALS, MORPHEUS, signal, Signal} from './signals'
 
 const A = 'assets/audio/'
 const ONE: Record<string, string[]> = {
@@ -20,7 +21,9 @@ const ONE: Record<string, string[]> = {
  // Spieler (#26), Schuss-Nachhall und Hülsen (#19), Wächter-Zustände (#15): tools/audio/build_foley.py
  'player.cloth': ['cloth_1', 'cloth_2', 'cloth_3'], 'player.land': ['land_1', 'land_2'], 'gun.shell': ['shell_1', 'shell_2', 'shell_3'],
  'gun.tail.open': ['gun_tail_open'], 'gun.tail.roof': ['gun_tail_roof'], 'gun.tail.inside': ['gun_tail_inside'],
- 'walker.hydraulic': ['walker_hydraulic_1', 'walker_hydraulic_2'], 'bot.alert': ['bot_alert'], 'bot.search': ['bot_search'], 'bot.calm': ['bot_calm'],
+ 'walker.hydraulic': ['walker_hydraulic_1', 'walker_hydraulic_2'],
+ // Klangsprache der Maschinen (#43, tools/audio/build_signals.py) und MORPHEUS (#42, tools/audio/build_morpheus.py)
+ ...SIGNALS, ...MORPHEUS,
  'bullet.cover': ['bullet_impact_1', 'bullet_impact_2', 'bullet_impact_3'], 'bullet.ground': ['bullet_ground_1', 'bullet_ground_2'], 'bullet.pass': ['bullet_pass_1', 'bullet_pass_2'],
 }
 const LOOPS = {open: 'amb_rain_open', roof: 'amb_rain_roof', inside: 'amb_rain_inside', wind: 'amb_wind', wire: 'amb_wire'} as const
@@ -139,10 +142,25 @@ export function fight(kind: string, d: number) {
  else if (kind === 'cover' || kind === 'ground') {const g = near(28) ** 1.5 * room; if (g > .01) audio.play('bullet.' + kind, {gain: 1.4 * g, vary: .12, delay})}
  else if (kind === 'pass') audio.play('bullet.pass', {gain: 1 - .6 * Math.min(1, d / 3.5), vary: .1})
  else if (kind === 'gun') {audio.play('gun.shot', {gain: (.2 + .7 * near(70)) * room, vary: .06, delay}); shotTail(false, d)}
- // Zustand des Wächters (#15): Ziel erfasst, sucht, gibt auf
- else if (kind === 'alert' || kind === 'search' || kind === 'calm') {const g = near(kind === 'alert' ? 70 : 45) * room; if (g > .01) audio.play('bot.' + kind, {gain: (kind === 'alert' ? 1.1 : .8) * g, vary: 0, delay})}
+ // Zustand des Wächters (#15, #43): Ziel erfasst, sucht, ruft Verstärkung, gibt auf – Motiv je Zustand, Stimme je Klasse
+ else if (kind === 'alert' || kind === 'search' || kind === 'calm' || kind === 'call') {const g = near(kind === 'search' || kind === 'calm' ? 45 : 70) * room; if (g > .01) audio.play(signal('walker', kind as Signal), {gain: (kind === 'search' || kind === 'calm' ? .8 : 1.1) * g, vary: 0, delay})}
+ // Funkverkehr zwischen Maschinen: die Maschine sendet, eine ferne Stelle antwortet leiser
+ else if (kind === 'radio') {const g = near(40) * room; if (g > .01) {audio.play('mech.radio', {gain: .9 * g, vary: .04, delay}); audio.play('mech.radio', {gain: .3 * g, vary: .08, delay: delay + 1.3})}}
  else if (kind === 'plate' || kind === 'weak') {const g = near(60) ** 1.2 * room; if (g > .01) audio.play('bot.' + kind, {gain: 1.5 * g, vary: .1, delay})}
  else if (kind === 'down' || kind === 'boot') audio.play('bot.' + kind, {gain: (.25 + .75 * near(60)) * room, vary: 0, delay})
+}
+// MORPHEUS spricht (#42). Über die Bahnhofslautsprecher: jeder kommt nach seiner Entfernung an, das gibt den Hall vieler Lautsprecher.
+// Über die Maschine: d = Abstand zum Wächter. Rückgabe: hörbar oder nicht (dann braucht es auch keinen Untertitel).
+export function morpheus(line: string, x: number, z: number, machine?: number) {
+ if (off) return false
+ const room = zone(x, z) === 'inside' ? .45 : 1, name = 'morpheus.' + line
+ if (machine !== undefined) {
+  const g = Math.max(0, 1 - machine / 35) * room
+  return g > .02 && audio.play(name, {bus: 'voice', gain: 1.2 * g, vary: 0, delay: machine / 343})
+ }
+ const list = speakers(x, z)
+ list.forEach((s, i) => audio.play(name, {bus: 'voice', gain: (i ? .55 : 1) * 1.1 * s.gain * room, vary: 0, delay: s.delay}))
+ return list.length > 0 && audio.dev.has(name)
 }
 // Kulisse und Wächter-Schritte abschalten, bis die Seite neu geladen wird. Für Messungen der Engine, die Stille brauchen.
 export function stop() {

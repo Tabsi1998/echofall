@@ -21,3 +21,10 @@ export const ground = (x: number, z: number): Ground => ({roof: 'stone', open: '
 // Dachkante des Bahnsteigs zum Gleis hin: dort tropft es. Abstand in Metern, Infinity außerhalb der Dachlänge.
 export const EDGE = {x: -2.5, z0: -33, z1: 26}
 export const edgeDistance = (x: number, z: number) => z < EDGE.z0 || z > EDGE.z1 ? Infinity : Math.abs(x - EDGE.x)
+// Bahnhofslautsprecher für die Durchsagen von MORPHEUS (#42): unter dem Bahnsteigdach, dazu einer am Depot und einer am Stellwerk
+export const SPEAKERS: [number, number][] = [[-5.9, -28], [-5.9, -12], [-5.9, 4], [-5.9, 20], [-10, -38], [17, -23]]
+// Jeder Lautsprecher kommt nach seiner Entfernung an (Schall 343 m/s): Verzögerung in s und Pegel 0..1, unhörbare fallen weg.
+export function speakers(x: number, z: number, reach = 70) {
+ return SPEAKERS.map(([sx, sz]) => {const d = Math.hypot(sx - x, sz - z); return {d, delay: d / 343, gain: Math.max(0, 1 - d / reach) ** 1.6}})
+  .filter(s => s.gain > .01).sort((a, b) => a.d - b.d)
+}

@@ -18,7 +18,7 @@ const url=env('URL')||'http://127.0.0.1:32171'
  const wait=ms=>p.waitForTimeout(ms),st=()=>p.evaluate(()=>ECHODEV.state())
  const heard=async()=>{const l=await p.evaluate(()=>{const l=ECHODEV.audio.dev.played();ECHODEV.audio.dev.forget();return l});return l}
  const has=(l,k)=>l.includes(k)
- const names=['player.cloth','player.land','gun.shell','gun.tail.open','gun.tail.roof','gun.tail.inside','walker.hydraulic','bot.alert','bot.search','bot.calm','player_breath','walker_hum']
+ const names=['player.cloth','player.land','gun.shell','gun.tail.open','gun.tail.roof','gun.tail.inside','walker.hydraulic','sig.walker.alert','sig.walker.search','sig.walker.calm','player_breath','walker_hum']
  const missing=await p.evaluate(n=>n.filter(k=>!ECHODEV.audio.dev.has(k)),names)
  ok(!missing.length,'Alle neuen Klänge geladen '+JSON.stringify(missing))
  ok(JSON.stringify(await p.evaluate(()=>ECHODEV.ambience.dev.own().sort()))==='["breath","hum"]','Schleifen für Atem und Summen laufen')
@@ -53,10 +53,10 @@ const url=env('URL')||'http://127.0.0.1:32171'
  ok(has(l,'walker.step')&&has(l,'walker.hydraulic'),'Schritt des Wächters mit Hydraulik')
  await p.evaluate(()=>{ECHODEV.bot(5,-2,0,true);ECHODEV.me({shield:0})});let n=0; // direkt vor ihm, 10 m
  while((await st()).bot!=='hunt'&&n++<40)await wait(100)
- await wait(300);l=await heard();ok(has(l,'bot.alert'),'Ziel erfasst: Signalhorn ('+(await st()).bot+')')
+ await wait(300);l=await heard();ok(has(l,'sig.walker.alert'),'Ziel erfasst: Signalhorn ('+(await st()).bot+')')
  await p.evaluate(()=>{ECHODEV.me({shield:1e9,hp:100})});n=0;while((await st()).bot!=='patrol'&&n++<300)await wait(100)
- await wait(300);l=await heard();ok(has(l,'bot.calm'),'Suche aufgegeben: Entwarnung ('+(await st()).bot+')')
- await p.keyboard.press('KeyT');await wait(600);l=await heard();ok(has(l,'bot.search'),'Scan lockt ihn von der Streife: Suchton')
+ await wait(300);l=await heard();ok(has(l,'sig.walker.calm'),'Suche aufgegeben: Entwarnung ('+(await st()).bot+')')
+ await p.keyboard.press('KeyT');await wait(600);l=await heard();ok(has(l,'sig.walker.search'),'Scan lockt ihn von der Streife: Suchton')
  // Nach verlorener Jagd sucht er hörbar (oben mitgelaufen): der Suchton kam schon vor der Entwarnung
  // Pause: Atem und Summen verstummen sofort
  await p.evaluate(()=>{ECHODEV.bot(12.6,-36,0);ECHODEV.cam(-6,24,0,0)});await wait(300)

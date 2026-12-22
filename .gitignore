@@ -5,3 +5,5 @@ shots/
 assets-src/
 logs/
 .env
+__pycache__/
+*.pyc

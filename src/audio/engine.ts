@@ -1,24 +1,29 @@
 // Ton-Grundgerüst: Aufnahmen laden, über Busse mischen, Begrenzer auf dem Ausgang.
 // Signalweg: Quelle -> Bus (Umgebung/Effekte/Stimmen/Musik) -> Gesamt -> Begrenzer -> Ausgang.
 // Unbekannte Namen werden still übergangen: Aufrufstellen dürfen Klänge nennen, die noch nicht geliefert sind.
-import {BUSES, Bus, Volumes, defaults, gain, pick} from './mix'
+import {BUSES, Bus, DYNAMICS, Hearing, Volumes, defaults, gain, pick} from './mix'
 
-let ctx: AudioContext | null = null, master: GainNode, tap: AnalyserNode
+let ctx: AudioContext | null = null, master: GainNode, tap: AnalyserNode, squeeze: DynamicsCompressorNode, makeup: GainNode, sum: GainNode
 const bus = {} as Record<Bus, GainNode>
 const buffers = new Map<string, AudioBuffer[]>(), last = new Map<string, number>(), loading = new Map<string, Promise<void>>()
-let current: Volumes = {...defaults}, hushed = false
+let current: Volumes = {...defaults}, hushed = false, ears: Hearing = {range: 'normal', mono: false}
 const RAMP = .08 // s, kurz genug für „sofort“, lang genug gegen Knackser
 
 // Erst nach einer Eingabe des Spielers aufrufen (Browser erlauben vorher keinen Ton).
-export function start(v?: Volumes) {
+// Signalweg am Ausgang: Gesamt -> Dynamik (Kino/Normal/Nacht) -> Ausgleich -> Begrenzer -> Mono/Stereo -> Ausgang.
+export function start(v?: Volumes, h?: Hearing) {
  if (v) current = {...v}
+ if (h) ears = {...h}
  try {
   if (!ctx) {
    ctx = new AudioContext({latencyHint: 'interactive'})
    const limiter = ctx.createDynamicsCompressor()
    limiter.threshold.value = -3; limiter.knee.value = 0; limiter.ratio.value = 20; limiter.attack.value = .003; limiter.release.value = .12
    master = ctx.createGain(); tap = ctx.createAnalyser(); tap.fftSize = 2048
-   master.connect(limiter); limiter.connect(tap); tap.connect(ctx.destination)
+   squeeze = ctx.createDynamicsCompressor(); makeup = ctx.createGain(); sum = ctx.createGain()
+   sum.channelInterpretation = 'speakers'; sum.channelCountMode = 'explicit'
+   master.connect(squeeze); squeeze.connect(makeup); makeup.connect(limiter); limiter.connect(sum); sum.connect(tap); tap.connect(ctx.destination)
+   listen(ears, 0)
    master.gain.value = gain(current.master)
    for (const b of BUSES) {bus[b] = ctx.createGain(); bus[b].gain.value = gain(current[b]); bus[b].connect(master)}
   }
@@ -31,6 +36,15 @@ export function volumes(v: Volumes) {
  const t = ctx.currentTime
  if (!hushed) master.gain.setTargetAtTime(gain(v.master), t, RAMP / 3)
  for (const b of BUSES) bus[b].gain.setTargetAtTime(gain(v[b]), t, RAMP / 3)
+}
+// Dynamikumfang und Mono sofort umstellen (Mono: beide Kanäle zusammen auf beide Ohren)
+export function listen(h: Hearing, ramp = RAMP / 3) {
+ ears = {...h}
+ if (!ctx) return
+ const d = DYNAMICS[h.range], t = ctx.currentTime
+ for (const k of ['threshold', 'knee', 'ratio', 'attack', 'release'] as const) squeeze[k].setTargetAtTime(d[k], t, ramp || .001)
+ makeup.gain.setTargetAtTime(d.makeup, t, ramp || .001)
+ sum.channelCount = h.mono ? 1 : 2
 }
 // Pause-Menü und Spielende: alles sanft stumm, ohne Quellen zu verlieren.
 // Bleibt stumm, auch wenn währenddessen ein Regler bewegt wird.
@@ -120,7 +134,7 @@ let recorder: MediaStreamAudioDestinationNode | null = null
 const played: string[] = [] // die letzten ausgelösten Klänge, nur für Prüfskripte
 export const dev = {
  played: () => played.slice(), forget: () => {played.length = 0},
- get ctx() {return ctx},
+ get ctx() {return ctx}, get ears() {return {...ears, channels: sum?.channelCount ?? 0}},
  has: (name: string) => buffers.has(name),
  // Ausgang als Stream abgreifen, z. B. um ein Rundgang-Video mit Ton aufzunehmen
  capture() {if (!recorder) {recorder = ctx!.createMediaStreamDestination(); tap.connect(recorder)} return recorder.stream},
