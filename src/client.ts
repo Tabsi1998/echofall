@@ -104,6 +104,7 @@ poll();setInterval(poll,3200)
 // Fenster: Der Fokus wandert hinein und beim Schließen zurück zum Auslöser. back = wohin „Zurück“/Esc führt (sonst nur schließen).
 let panelBack=null,opener=null
 function closePanel(){
+ if(capture)stopListen() // Umbelegen endet mit dem Fenster
  panel='';panelBack=null;$('modal').hidden=true;$('modal').classList.remove('wide');($('menu') as any).inert=($('hud') as any).inert=false;keys.clear()
  if(!active)opener?.isConnected&&opener.offsetParent?opener.focus():first()
  opener=null

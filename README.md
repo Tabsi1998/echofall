@@ -46,6 +46,10 @@ Menüs: Pfeiltasten oder Steuerkreuz wählen · Enter oder A bestätigen · Esc 
 
 Der Wächter schießt, sobald er dich sieht: Wird sein Sensor rot, hast du 0,8 s, um hinter Wagen, Wände oder Stützen zu kommen. Bewegung und Abstand machen ihn ungenauer, aus der Nähe (unter 12 m) legt ihn der ECHO-Impuls 5 s lahm.
 
+Gamepad: linker Stick laufen · rechter Stick umsehen · A springen · B ducken · X benutzen/halten · Y Waffe wechseln · LT zielen · RT schießen · LB Impuls · RB Scan · Kreuz: hoch Erste Hilfe, runter nachladen, links/rechts lehnen · Select Karte · Start Pause
+
+Alle Tasten (Tastatur, Maus, Gamepad) sind unter Einstellungen frei belegbar. Dort auch Sichtfeld, Kamerawackeln, Bewegungsunschärfe, Farbschwäche-Hilfen, Schriftgröße und welche Teile der Implantat-Anzeige zu sehen sind.
+
 WASD laufen · Shift rennen · Leertaste springen (an der Bahnsteigkante: hochziehen) · C ducken · Q/E lehnen · T Scan · 1 Modus am ECHO-Gerät · Maus umsehen · F benutzen/sprechen · F halten an Tor, Zellen, Schaltwarte und Mast · 1/2/3 antworten (F nimmt die erste) · G ECHO-Impuls · 2 Pistole · 1 ECHO-Gerät (auch Mausrad) · Linksklick schießen bzw. Impuls · Rechtsklick zielen · R nachladen · H Erste Hilfe · M Karte · J Journal · Esc Menü
 
 ## Tests und Aufnahmen
@@ -57,6 +61,8 @@ WASD laufen · Shift rennen · Leertaste springen (an der Bahnsteigkante: hochzi
 - `tests/gun_check.cjs` – Pistole im echten Spiel mit Tasten und Maus: Wechsel, Schuss, Nachladen, Trefferzonen, Ausfall des Wächters, Munitionsschachtel
 - `tests/fight_check.cjs` – Begegnung mit dem Wächter als Video plus Bilder (Warnung, Salve, Deckung, Treffer, Impuls)
 - `tests/audio_check.cjs` – prüft die Audio-Engine im Browser (Pegel, Regler, Knackser bei Schleifen)
+- `tests/implant_check.cjs` – Implantat-Anzeige: Vergleichsbilder (einmal auf main mit Präfix `alt`, einmal auf dem Zweig), Störung mit falschem Ziel und Tod mit Traumbild als Video
+- `tests/pad_check.cjs` – Gamepad (nachgebaut): Menü, Umbelegen, Laufen, Umsehen, Ducken, Zielen, Schießen, Pause
 - `tests/menu_check.cjs` – prüft das Hauptmenü als lebende Szene in allen Grafikprofilen
 - `tests/audio_tour.cjs` – Rundgang durch die Hörzonen, nimmt ein Video mit Ton auf
 - `tests/shots.cjs` – Ingame-Bilder + FPS-Messung, `tests/tour.cjs` – Rundgang mit Video. Beide brauchen Playwright (liegt außerhalb des Repos: `PW_PATH` auf das Paket setzen, z. B. `C:/Programmieren/echofall-tools/pw/node_modules/playwright`; genutzt wird das installierte Chrome) und einen laufenden Server; Adresse über `ECHOFALL_URL`.
