@@ -94,7 +94,7 @@ export function scene() {
  const act = {focus: '', hold: '', v: 0, reach: 0, calm: false, gun: false, ads: false, mode: 'pulse'}, ndc = new THREE.Vector3()
  const pipe = pipeline(renderer, scene, camera, profile)
 
- ;(window as any).ECHOSCENE = {scene, renderer, camera, moon, elena, pipe, arms, hero, scan}; (window as any).ECHOTHREE = THREE
+ ;(window as any).ECHOSCENE = {scene, renderer, camera, moon, elena, pipe, arms, hero, scan, bot: bot.root}; (window as any).ECHOTHREE = THREE
  ;(window as any).ECHOINFO = () => ({profile: profileKey, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs?.length, trees})
  renderer.info.autoReset = false
  const eye = new THREE.Vector3()
