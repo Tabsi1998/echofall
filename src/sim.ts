@@ -48,10 +48,37 @@ export function height(x: number, z: number) {
 export const route = [[1.8, 20], [1.8, -14], [5.6, -34], [12.6, -36], [12.6, -14], [5.8, -13], [5.8, 22]]
 export function spawn(i = 0) {return {x: -6 + (i % 2) * 1.3, z: 20 + Math.floor(i / 2), y: 0, yaw: 0, hp: 100, energy: 100, cool: 0, aid: 1, hits: 0, mag: GUN.mag, rounds: GUN.rounds, reload: 0, gun: 0, duck: false, lean: 0, climb: null}}
 export function initial() {
- return {open: false, owner: '', met: false, spare: false, grid: '', done: false, players: {}, time: 0, freeze: 0, patrol: 0, note: false, tape: false, bag: false, ammo: false, spotted: false, downs: 0, scanned: {}, seed: 90, fired: 0, fire: [],
+ return {open: false, owner: '', met: false, spare: false, grid: '', done: false, players: {}, time: 0, freeze: 0, patrol: 0, note: false, tape: false, bag: false, ammo: false, cart: cart(), spotted: false, downs: 0, scanned: {}, seed: 90, fired: 0, fire: [],
   bot: {x: 1.8, z: -14, h: Math.PI, wp: 1, mode: 'patrol', seen: 0, tx: 0, tz: 0, speed: 0, ...arms(), ...shell()}}
 }
 // Waffe des Wächters: aim = Warnzeit läuft, burst = Schüsse übrig, warn/shot zählen hoch (die Darstellung erkennt daran Neues)
+// Draisine (#51): Handhebel-Draisine auf Gleis 2. Wer aufsteigt, pumpt mit vor/zurück (Richtung entlang des Gleises), sie rollt nach und bremst langsam.
+// Laut: ab `quiet` m/s hört der Wächter sie, bei voller Fahrt bis `loud` m weit, und sieht am Ort der Draisine nach.
+// Nordende `min` (Prellbock vor dem Depot): dort geht die Strecke später in die nächste Region weiter (s.cart.end zählt das Anstoßen).
+export const CART = {x: 4.5, z: 28, min: -50, max: 30, w: 1.7, d: 2.4, pump: 2.2, top: 6.5, drag: .25, roll: .04, deck: .62, reach: 2.4, quiet: 1.2, loud: 32}
+export function cart() {return {z: CART.z, v: 0, by: '', push: 0, pump: 0, heard: 0, end: 0}}
+const riding = (s, p) => !!s.cart?.by && s.players[s.cart.by] === p
+function roll(s, dt: number) {
+ const c = s.cart, b = s.bot, p = s.players[c.by]
+ if (c.by && !p) c.by = ''
+ c.v += Math.max(-1, Math.min(1, c.push || 0)) * CART.pump * dt; c.push = 0
+ const slow = (CART.drag + CART.roll * Math.abs(c.v)) * dt
+ c.v = Math.abs(c.v) <= slow ? 0 : c.v - Math.sign(c.v) * slow
+ c.v = Math.max(-CART.top, Math.min(CART.top, c.v))
+ let z = c.z + c.v * dt
+ if (z <= CART.min) {if (c.v < -.5) c.end++; z = CART.min; c.v = 0} // Prellbock im Norden
+ if (z >= CART.max) {z = CART.max; c.v = 0}
+ // Der Wächter steht im Weg: Draisine stößt an und bleibt stehen
+ if (Math.abs(b.x - CART.x) < CART.w / 2 + R_BOT && Math.abs(b.z - z) < CART.d / 2 + R_BOT && Math.abs(b.z - z) < Math.abs(b.z - c.z)) {z = c.z; c.v = 0}
+ c.z = z; c.pump = (c.pump + c.v * dt * .9) % (2 * Math.PI)
+ if (p) {p.x = CART.x - .35; p.z = c.z; p.y = height(p.x, p.z) + CART.deck; p.vy = 0; p.duck = false; p.lean = 0}
+ // Lärm: auf Streife oder Suche kommt er nachsehen
+ const loud = Math.abs(c.v) > CART.quiet ? CART.loud * Math.abs(c.v) / CART.top : 0
+ if (loud && !s.freeze && !b.hold && (b.mode === 'patrol' || b.mode === 'search') && Math.hypot(b.x - CART.x, b.z - c.z) < loud) {
+  if (b.mode === 'patrol') c.heard++
+  b.mode = 'search'; b.look = Math.max(b.look || 0, 8); b.tx = CART.x; b.tz = c.z
+ }
+}
 function arms() {return {aim: 0, burst: 0, gap: 0, rest: 0, target: '', warn: 0, shot: 0, shots: []}}
 // Zustand unter Beschuss: hp = Panzerung übrig, blind/slow/stagger/down = Restzeiten, struck zählt Treffer hoch (Darstellung), zone = zuletzt getroffene Zone
 // ECHO-Gerät (#25): Impuls und Scan teilen sich einen Akku (p.energy, lädt 6 je Sekunde; Rennen zehrt am selben Akku).
@@ -79,7 +106,7 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 export const FIGHT = {sight: 17, warn: .8, shots: 4, gap: .13, rest: 1.8, damage: 5, spread: .036, sway: .009, body: .3, aim: .12, turn: .7, near: 8, far: 14, kick: 3, kickDamage: 20, hear: 6, shield: 4, muzzle: 3.6}
 // Deckung: alles, was höher als ein Mensch ist. Bänke und Elenas Gesprächsabstand nicht.
 // Wer sich duckt (low), ist auch hinter einer Bank gedeckt.
-const cover = (s, low = false) => blockers(s).filter(r => (low || !benches.includes(r)) && r !== talk)
+const cover = (s, low = false) => blockers(s).filter(r => (low || (!benches.includes(r) && !(r as any).low)) && r !== talk)
 // Strecke gegen Rechteck (Achsen-Schnitt): Anteil der Strecke bis zum Eintritt, Infinity = verfehlt
 function enter(x0: number, z0: number, dx: number, dz: number, [a, b, w, d]: number[]) {
  let t0 = 0, t1 = 1
@@ -203,6 +230,8 @@ export function tick(s, dt) {
  if (!Number.isFinite(s.seed)) s.seed = 90
  if (!Number.isFinite(b.hp)) Object.assign(b, shell()) // Spielstände von vor #17
  if (!Array.isArray(s.fire)) {s.fire = []; s.fired = 0}
+ if (!s.cart) s.cart = cart() // Spielstände von vor #51
+ roll(s, dt)
  for (const k of ['blind', 'slow', 'stagger']) b[k] = Math.max(0, b[k] - dt)
  b.scan = Math.max(0, (b.scan || 0) - dt) // so lange zeigt der Scan ihn an
  // Heruntergefahren: liegt still, bis der Neustart durch ist
@@ -231,6 +260,7 @@ export function tick(s, dt) {
    }
   } else {
    const [tx, tz] = route[b.wp]
+   if (solid(s, tx, tz, R_BOT)) {b.wp = (b.wp + 1) % route.length; return volley(s, dt), damage(s, dt, true)} // Draisine steht auf dem Wegpunkt: weiter zum nächsten
    if (go(s, tx, tz, 1.25, dt) < 1.2) b.wp = (b.wp + 1) % route.length
   }
  }
@@ -280,6 +310,7 @@ function shoot(s, id: string, p) {
 function hurt(s, p, n: number) {
  p.hp -= n
  // Zurück am Start: Munition und Medipacks bleiben, wie sie waren
+ if (p.hp <= 0 && riding(s, p)) s.cart.by = '' // wer fällt, steigt ab
  if (p.hp <= 0) {const hits = p.hits + 1; Object.assign(p, spawn(), {hits, aid: p.aid, mag: p.mag, rounds: p.rounds, cool: 4, shield: FIGHT.shield}); s.bot.burst = s.bot.aim = 0}
 }
 // Strecke gegen Kugel und Quader im Raum der Maschine: Abstand bis zum Eintritt, Infinity = verfehlt
@@ -368,7 +399,8 @@ function damage(s, dt, active) {
   if (active && Math.hypot(p.x - b.x, p.z - b.z) < FIGHT.kick && p.cool === 0 && clear(s, b.x, b.z, p.x, p.z)) {p.cool = 1.6; hurt(s, p, FIGHT.kickDamage)}
  }
 }
-const blockers = (s) => [...walls, ...props, ...(s.open ? [] : [[-10, -40, 4, .3]])]
+// Die Draisine hält Spieler und Wächter auf, deckt aber nur Geduckte (wie eine Bank)
+const blockers = (s) => [...walls, ...props, ...(s.open ? [] : [[-10, -40, 4, .3]]), ...(s.cart ? [Object.assign([CART.x, s.cart.z, CART.w, CART.d], {low: true})] : [])]
 // Nach unten ist der Weg frei (man fällt), nach oben nur eine Stufe von 0,42 m – oder im Sprung, dann zählt die eigene Höhe.
 export const JUMP = 4.8, GRAVITY = 13, STEP = .42
 export function blocked(s, x: number, z: number, from?: {x: number, z: number, y?: number}) {
@@ -404,6 +436,7 @@ function climbing(p, dt) {
 export function move(s, p, input, dt) {
  if (s.done) return
  if (p.climb) return climbing(p, dt)
+ if (riding(s, p)) {if (Number.isFinite(input?.z) && Math.abs(input.z) <= 2) {s.cart.push = input.z; if (Number.isFinite(input.yaw)) p.yaw = input.yaw % (2 * Math.PI)} return}
  if (!Number.isFinite(input?.x) || !Number.isFinite(input?.z) || !Number.isFinite(input?.yaw) || Math.abs(input.x) > 2 || Math.abs(input.z) > 2) return settle(p, dt)
  const {x: dx, z: dz} = input
  p.yaw = input.yaw % (2 * Math.PI)
@@ -440,6 +473,7 @@ export function visible(s, k) {
 }
 export function near(s, p) {
  if (s.done) return ''
+ if (s.cart && (riding(s, p) || (!s.cart.by && Math.hypot(p.x - CART.x, p.z - s.cart.z) < CART.reach))) return 'cart'
  for (const [k, [x, z]] of Object.entries(places) as any) {
   if ((k === 'cell' || k === 'ammo' || ITEMS.some(i => i.k === k && i.inside)) && (!s.open || p.z >= -40.2 || p.x > -4.9)) continue // nur von innen, nicht durch die Depotwand
   if (visible(s, k) && Math.hypot(p.x - x, p.z - z) < (k === 'tower' ? 3 : 2.4)) return k
@@ -450,6 +484,7 @@ export function action(s, p) {
  const k = near(s, p)
  if (!k) return ''
  const locked = k === 'gate' && !s.met || k === 'grid' && !s.owner || k === 'tower' && !s.grid
+ if (k === 'cart') return riding(s, p) ? 'action.cart.leave' : 'action.cart'
  return 'action.' + k + (locked ? '.locked' : '')
 }
 export function interact(s, id, cmd) {
@@ -469,6 +504,14 @@ export function interact(s, id, cmd) {
  }
  if (cmd === 'aid' && p.aid > 0 && p.hp < 100) {p.hp = Math.min(100, p.hp + 60); p.aid--; return true}
  const k = near(s, p)
+ if (k === 'cart' && cmd === 'cart') {
+  const c = s.cart
+  if (!riding(s, p)) {c.by = id; p.climb = null; return true}
+  // Absteigen neben dem Gleis, wo Platz ist
+  c.by = ''
+  for (const dx of [-1.5, 1.5, -2.2, 2.2]) if (!blocked(s, CART.x + dx, c.z)) {p.x = CART.x + dx; break}
+  p.y = height(p.x, p.z); return true
+ }
  if (k === 'elena' && cmd === 'accept' && !s.met) s.met = true
  else if (k === 'gate' && cmd === k && s.met) s.open = true
  else if (k === 'cell' && cmd === k) s.owner = id

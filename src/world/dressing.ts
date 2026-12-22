@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import {GLTF} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {Kit} from '../render/kit'
 import {Mats} from './station'
-import {BED, places, height} from '../sim'
+import {BED, places, height, CART} from '../sim'
 import {ITEMS} from '../collect'
 import {Profile} from '../render/quality'
 import {LightPool} from '../render/lights'
@@ -139,6 +139,28 @@ export function dressing(scene: THREE.Scene, root: THREE.Object3D, lib: Lib, M: 
   items[i.k] = g; scene.add(g)
  }
  desk.build(root)
+ // Draisine (#51) auf Gleis 2: Holzdeck auf Stahlrahmen, vier Räder auf den Schienen, Pumphebel als Wippe auf einem Bock
+ const cartG = new THREE.Group(); cartG.position.set(CART.x, BED, CART.z); scene.add(cartG)
+ const beam = new THREE.Group(); beam.position.set(0, 1.12, 0); cartG.add(beam)
+ const wheels: THREE.Object3D[] = []
+ {
+  const k = new Kit()
+  k.box(M.wood, 0, .5, 0, CART.w, .07, CART.d) // Deck
+  for (const x of [-.75, .75]) k.box(M.dark, x, .4, 0, .1, .14, CART.d - .1) // Längsträger über den Schienen
+  for (const z of [-1.05, 1.05]) k.box(M.dark, 0, .4, z, CART.w - .1, .12, .1)
+  k.box(M.dark, 0, .82, 0, .14, .6, .3); k.box(M.rust, 0, .55, 0, .5, .06, .5) // Bock mit Fußplatte
+  for (const x of [-.85, .85]) k.box(M.rust, x, .66, 0, .04, .3, CART.d - .3) // Geländer an der Seite
+  k.build(cartG)
+  const b = new Kit()
+  b.box(M.rust, 0, 0, 0, .08, .07, 1.9) // Wippe entlang der Fahrt
+  for (const z of [-.95, .95]) b.cyl(M.dark, 0, 0, z, .025, .9, 8, .025, 0, Math.PI / 2) // Griffe quer
+  b.build(beam)
+  for (const x of [-.75, .75]) for (const z of [-.8, .8]) {
+   const w = new THREE.Group(); w.position.set(x, .3, z); cartG.add(w); wheels.push(w)
+   const r = new Kit(); r.cyl(M.rust, 0, 0, 0, .3, .08, 16, .3, 0, Math.PI / 2); r.cyl(M.dark, 0, 0, 0, .08, .12, 8, .08, 0, Math.PI / 2); r.build(w)
+  }
+ }
+ items.cart = cartG
  // Schaltwarte: Haupthebel (Mitte) und je ein Hebel mit Leuchte für Archiv (links) und Pumpen (rechts) am Pult
  const lamp = (c: number) => {const m = new THREE.MeshStandardMaterial({color: 0x111111, emissive: c, emissiveIntensity: 0, roughness: .4}); m.userData.lamp = true; return m}
  // Helle Griffe, damit man die Hebel im dunklen Pult umlegen sieht
@@ -171,7 +193,7 @@ export function dressing(scene: THREE.Scene, root: THREE.Object3D, lib: Lib, M: 
   for (const o of objs) o.traverse((m: any) => {if (m.isMesh && m.material?.emissive && !m.material.userData.lamp) {m.material = m.material.clone(); list.push({m: m.material, c: m.material.emissive.clone(), i: m.material.emissiveIntensity})}})
  }
  for (const k of ['cell', 'spare', 'note', 'tape', 'bag', 'ammo', ...ITEMS.filter(i => looks[i.k]).map(i => i.k)]) glowable(k, items[k])
- glowable('gate', gate); glowable('grid', panel); glowable('tower', mastBox)
+ glowable('gate', gate); glowable('cart', cartG); glowable('grid', panel); glowable('tower', mastBox)
  // Ankerpunkte für den Hinweis am Objekt (Name und Taste)
  const anchors: Record<string, THREE.Vector3> = {
   elena: new THREE.Vector3(places.elena[0] as number, 1.85, places.elena[1] as number), gate: new THREE.Vector3(-10, 1.9, -39.8),
@@ -180,6 +202,7 @@ export function dressing(scene: THREE.Scene, root: THREE.Object3D, lib: Lib, M: 
   tape: new THREE.Vector3(-12.5, 1.05, -7.15), bag: new THREE.Vector3(-8.2, .6, 13), ammo: new THREE.Vector3(-5.25, 1.2, -43.3),
  }
  for (const k in looks) if (items[k]) anchors[k] = items[k].position.clone().add(new THREE.Vector3(0, .35, 0))
+ anchors.cart = new THREE.Vector3(CART.x, BED + 1.5, CART.z)
  const ease = (a: number, b: number, k: number) => a + (b - a) * k
  let flick = 0, cellLift = 0, spareLift = 0, gateHold = 0
  return {
@@ -191,7 +214,14 @@ export function dressing(scene: THREE.Scene, root: THREE.Object3D, lib: Lib, M: 
    gateHold = ease(gateHold, held('gate'), k6)
    gate.position.y += ((s.open ? 3.9 : gateHold * .32) - gate.position.y) * Math.min(1, dt * (s.open ? 1.2 : 8))
    gate.position.x = -10 + (!s.open && gateHold > .02 && !act.calm ? Math.sin(t * 47) * .006 * gateHold : 0)
-   for (const k in items) items[k].visible = vis(k)
+   for (const k in items) items[k].visible = k === 'cart' || vis(k)
+   // Draisine folgt dem Zustand: Lage, Wippe pendelt mit dem Pumpen, Räder drehen sich
+   const c = s.cart
+   if (c) {
+    const dz = c.z - cartG.position.z; cartG.position.z = c.z; anchors.cart.z = c.z
+    beam.rotation.x = Math.sin(c.pump || 0) * .32
+    for (const w of wheels) w.rotation.x -= dz / .3
+   }
    flick -= dt
    if (flick < 0) {room.intensity = Math.random() < .12 ? 1.5 : 9; flick = .05 + Math.random() * .4}
    console.intensity = s.grid ? 0 : 1.1 + held('grid') * 1.5

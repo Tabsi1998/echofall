@@ -1,5 +1,5 @@
 import {Client} from '@colyseus/sdk'
-import {initial,spawn,move,tick,action,near,interact,target,goal,places,machine,grounded,fire,GUN,ECHO} from './sim'
+import {initial,spawn,move,tick,action,near,interact,target,goal,places,machine,grounded,fire,GUN,ECHO,CART} from './sim'
 import {t} from './text/index'
 import {texturesReady,sharpen} from './render/materials'
 import {scene,load,events as viewEvents} from './view'
@@ -225,7 +225,7 @@ async function start(code,v=null){
   r.onLeave(()=>{if(room===r){exit();$('error').textContent=t('rooms.left')}})
  }
  s.players[id]??=spawn()
- previous={...s,hp:s.players[id].hp,hits:s.players[id].hits,reload:s.players[id].reload,botMode:s.bot.mode,boots:s.bot.boots||0};lastFire=s.fired||0
+ previous={...s,hp:s.players[id].hp,hits:s.players[id].hits,reload:s.players[id].reload,botMode:s.bot.mode,boots:s.bot.boots||0,cart:{...s.cart}};lastFire=s.fired||0
  $('error').textContent='';await leaveMenu()
  if(code&&!room)return // Raum wurde während des Übergangs geschlossen, exit() hat schon aufgeräumt
  $('menu').hidden=true;$('hud').hidden=false;active=true
@@ -432,6 +432,11 @@ function events(p){
  if(s.spare&&!previous.spare){audio.play('int.latch');radio('elena','line.elena.spare')}
  if(s.grid&&!previous.grid){audio.play('int.switch');radio('marcus','line.marcus.tower')}
  if(s.freeze&&!previous.freeze)audio.play('echo.pulse')
+ if(s.cart&&previous.cart){
+  if(s.cart.by!==previous.cart.by)audio.play('int.latch',{gain:.5})
+  if(s.cart.heard>previous.cart.heard)radio('marcus','line.marcus.cart_heard')
+  if(s.cart.end>previous.cart.end&&s.cart.end===1)radio('marcus','line.marcus.cart_end')
+ }
  // Scan: Welle hören; hat sie etwas gefunden, meldet sich das Gerät, sobald sie dort ankommt
  if((s.scans||0)>(previous.scans||0)&&!(s.time-(s.scanAt?.[3]??s.time)>1)){
   const at=s.scanAt||[p.x,p.z,0],own=Math.hypot(at[0]-p.x,at[1]-p.z)<1.5
@@ -449,10 +454,10 @@ function events(p){
  for(const q of s.fire||[]){if(q.n<=lastFire)continue;lastFire=q.n;if(q.by===id&&s.time-q.t<.5&&['sensor','joint','cooler','plate'].includes(q.k))mark(q.k)}
  if(s.bot.mode==='down'&&previous.botMode!=='down')radio('marcus','line.marcus.bot_down')
  if((s.bot.boots||0)>previous.boots)radio('marcus','line.marcus.bot_back')
- previous={...s,hp:p.hp,hits:p.hits,reload:p.reload,botMode:s.bot.mode,boots:s.bot.boots||0}
+ previous={...s,hp:p.hp,hits:p.hits,reload:p.reload,botMode:s.bot.mode,boots:s.bot.boots||0,cart:{...s.cart}}
 }
 // Treffer: roter Rand auf der Seite, von der geschossen wurde
-let hurtUntil=0,coverTold=false
+let hurtUntil=0,coverTold=false,cartHalf=-1,cartV=0
 function hurt(p){
  const rel=Math.atan2(s.bot.x-p.x,p.z-s.bot.z)+yaw
  $('hud').style.setProperty('--hx',(50-40*Math.sin(rel)).toFixed(0)+'%');hurtUntil=performance.now()+420
@@ -506,6 +511,14 @@ function animate(ms){
  if(pose!==lastPose||(walking&&!wasWalking&&onGround)){ambience.cloth(pose!==lastPose?1:.55);lastPose=pose}
  wasWalking=walking
  if(!disconnected)ambience.walkerHum(Math.hypot(p.x-s.bot.x,p.z-s.bot.z),s.bot.mode)
+ // Draisine (#51): Rollen, Pumphebel je Halbhub, Anstoßen am Prellbock oder an der Maschine
+ if(s.cart&&!disconnected){
+  const c=s.cart,d=Math.hypot(p.x-CART.x,p.z-c.z),half=Math.floor(c.pump/Math.PI)
+  ambience.cartRoll(d,c.v)
+  if(half!==cartHalf&&cartHalf>=0&&Math.abs(c.v)>.3)ambience.cart('pump',d,Math.min(1,Math.abs(c.v)/3))
+  if(Math.abs(cartV)>1.4&&c.v===0)ambience.cart('bump',d,Math.min(1,Math.abs(cartV)/CART.top+.3))
+  cartHalf=half;cartV=c.v
+ }
  if(walking&&onGround&&ms-lastStep>(p.duck?720:i.run?265:445)){ambience.playerStep(p.x,p.z,i.run,!!p.duck);lastStep=ms} // geduckt leise und langsam
  const [x,z]=places[target(s)],name=t('place.'+target(s)),dist=Math.hypot(p.x-x,p.z-z),bearing=Math.atan2(x-p.x,p.z-z)+yaw
  const degrees=Math.atan2(Math.sin(bearing),Math.cos(bearing))*180/Math.PI
