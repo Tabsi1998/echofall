@@ -165,7 +165,7 @@ export default {
  "net.offline": "LAN OFFLINE",
  "net.online": "● LAN ONLINE",
 
- "pause.help": "WASD laufen · Umschalt sprinten · Leertaste springen · Maus oder Pfeile umsehen · F benutzen (Tor, Zellen, Schaltwarte und Mast: F halten) · 1–3 antworten · G Impuls · H heilen · M Karte · J Journal\n\n2 Pistole · 1 ECHO-Gerät · Linksklick schießen · Rechtsklick zielen · R nachladen\n\nT Scan: zeigt den Wächter mit Schwachstellen und Sichtkegel durch Wände, er hört das Signal aber in der Nähe · 1 oder Mausrad wechselt den Modus am Gerät\n\nC ducken (leiser, später gesehen, Bänke decken) · Q und E lehnen · Leertaste an der Bahnsteigkante: hochziehen",
+ "pause.help": "WASD laufen · Umschalt sprinten · Leertaste springen · Maus oder Pfeile umsehen · F benutzen (Tor, Zellen, Schaltwarte und Mast: F halten) · 1–3 antworten · G Impuls · H heilen · M Karte · J Journal\n\n2 Pistole · 1 ECHO-Gerät · Linksklick schießen · Rechtsklick zielen · R nachladen\n\nT Scan: zeigt den Wächter mit Schwachstellen und Sichtkegel durch Wände, er hört das Signal aber in der Nähe · 1 oder Mausrad wechselt den Modus am Gerät\n\nC ducken (leiser, später gesehen, Bänke decken) · Q und E lehnen · Leertaste an der Bahnsteigkante: hochziehen\n\nV halten (Pistole in der Hand): Aufsätze umbauen, Ziffern wählen den Steckplatz · Werkbank im Depot: Teile bauen und verbessern, Kerne gegen Implantate · Von hinten an einer eingefrorenen oder ausgeschalteten Maschine F halten: Kern ziehen",
  "pause.leave": "Raum verlassen",
  "pause.quit": "Speichern und beenden",
  "pause.resume": "Weiterspielen",
@@ -285,7 +285,7 @@ export default {
  "bench.upgrade": "{part} auf Stufe {lv}   ·   {scrap} Material, {tech} Teile",
  "bench.implant": "Implantat {what}   ·   {cores} Kern(e)",
  "bench.leave": "Weg von der Werkbank",
- "bench.short": "Reicht nicht.",
+ "line.system.bench_short": "Material reicht nicht.",
  "implant.stride": "Leiser Schritt",
  "implant.cell": "Schnellladung",
  "implant.lens": "Scan-Linse",

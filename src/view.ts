@@ -18,6 +18,7 @@ import {scanView} from './actors/scan'
 import {jonas} from './actors/jonas'
 import {viewmodel} from './actors/viewmodel'
 import {places, visible, height, GUN, STANCE, leanOffset} from './sim'
+import {TINKER} from './gear'
 
 let lib: Record<string, GLTF> = {}
 export async function load(report: (n: number, total: number) => void) {lib = await loadAll(report)}
@@ -91,7 +92,7 @@ export function scene() {
  const heroLook = new THREE.Vector3()
  let stepShake = 0, last = performance.now() / 1000, talking = false, bob = 0
  // Live-Interaktion, vom Client je Bild gesetzt: Ziel im Blick, gehaltene Aktion und Fortschritt
- const act = {focus: '', hold: '', v: 0, reach: 0, calm: false, gun: false, ads: false, mode: 'pulse'}, ndc = new THREE.Vector3()
+ const act = {focus: '', hold: '', v: 0, reach: 0, calm: false, gun: false, ads: false, mode: 'pulse', tinker: false}, ndc = new THREE.Vector3()
  const pipe = pipeline(renderer, scene, camera, profile)
 
  ;(window as any).ECHOSCENE = {scene, renderer, camera, moon, elena, pipe, arms, hero, scan}; (window as any).ECHOTHREE = THREE
@@ -218,7 +219,7 @@ export function scene() {
   const sx = Math.round(camera.position.x / 2) * 2, sz = Math.round(camera.position.z / 2) * 2
   moon.target.position.set(sx, 0, sz); moon.position.set(sx - 24, 38, sz - 30)
   const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
-  arms?.update(dt, t, walking, run, p.energy, s.freeze, !intro && !shot, camera.aspect, act.reach, {gun: act.gun, ads: act.ads, reload: p.reload > 0 ? p.reload / GUN.reload : 0, away: climb, mode: act.mode, scan: b.scan || 0, turn: [wrap(yaw - lastYaw) / Math.max(dt, 1e-3), (pitch - lastPitch) / Math.max(dt, 1e-3)]})
+  arms?.update(dt, t, walking, run, p.energy, s.freeze, !intro && !shot, camera.aspect, act.reach, {gun: act.gun, ads: act.ads, reload: p.reload > 0 ? p.reload / GUN.reload : 0, away: climb, mode: act.mode, scan: b.scan || 0, tinker: act.tinker, kit: p.kit, refit: p.tinker ? {slot: p.tinker.slot, part: p.tinker.part, v: 1 - p.tinker.t / TINKER.swap} : null, turn: [wrap(yaw - lastYaw) / Math.max(dt, 1e-3), (pitch - lastPitch) / Math.max(dt, 1e-3)]})
   lastYaw = yaw; lastPitch = pitch
   if ((window as any).ECHORAW || (window as any).GIGRAW) {renderer.setRenderTarget(null); renderer.render(scene, camera)} else pipe.render(dt)
  }

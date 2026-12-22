@@ -48,6 +48,11 @@ export const FOUND: Record<string, {title: string, text: string, journal: boolea
  tape: {title: 'place.tape', text: 'journal.tape', journal: true},
  bag: {title: 'place.bag', text: 'found.bag', journal: false},
  ammo: {title: 'place.ammo', text: 'found.ammo', journal: false},
+ locker: {title: 'place.locker', text: 'found.scrap', journal: false},
+ crate: {title: 'place.crate', text: 'found.scrap', journal: false},
+ toolbox: {title: 'place.toolbox', text: 'found.scrap', journal: false},
+ wreck: {title: 'place.wreck', text: 'found.tech', journal: false},
+ core: {title: 'ach.core.title', text: 'found.core', journal: false},
 }
 
 // Werkbank (#60, #61): bauen bzw. verbessern, was noch geht, dann Implantate, die man noch nicht hat. ok = genug Material.

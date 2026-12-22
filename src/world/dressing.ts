@@ -117,6 +117,35 @@ export function dressing(scene: THREE.Scene, root: THREE.Object3D, lib: Lib, M: 
   const ammo = items.ammo
   pool.add({kind: 'point', pos: new THREE.Vector3(), follow: anchor, on: () => ammo.visible, color: 0xffb070, intensity: .9, distance: 2.2})
  }
+ // Material-Fundorte (#60): Spind, Kiste und Wrack bleiben stehen, nur das Bündel Teile (Rohre, Platinen, Schrauben) verschwindet
+ const steelM = new THREE.MeshStandardMaterial({color: 0x5b6266, metalness: .8, roughness: .45}), boardM = new THREE.MeshStandardMaterial({color: 0x1d4a2c, roughness: .6, emissive: 0x0b2a14})
+ const loot = (k: string, x: number, y: number, z: number) => {
+  const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = x * 1.7; scene.add(g)
+  for (const [px, pz, r] of [[0, 0, .3], [.07, .05, 1.2], [-.06, .04, 2.2]]) {const c = new THREE.Mesh(new THREE.CylinderGeometry(.016, .016, .32, 8), steelM); c.rotation.set(Math.PI / 2, 0, r); c.position.set(px, .02, pz); g.add(c)}
+  const b = new THREE.Mesh(new THREE.BoxGeometry(.14, .012, .1), boardM); b.position.set(.02, .05, -.02); b.rotation.set(.1, .4, 0); g.add(b)
+  const anchor = new THREE.Object3D(); anchor.position.y = .35; g.add(anchor)
+  pool.add({kind: 'point', pos: new THREE.Vector3(), follow: anchor, on: () => g.visible, color: 0x9fe8ff, intensity: .6, distance: 1.8})
+  items[k] = g
+ }
+ {
+  const k = new Kit()
+  k.box(steelM, -16.62, .95, .9, .55, 1.9, .8) // Spind an der Westwand, Tür steht offen
+  k.box(steelM, -16.1, .95, 1.36, .03, 1.85, .55, .3, .9)
+  k.box(M.wood, -14.6, .3, -50.95, .9, .6, .65); k.box(M.wood, -14.6, .62, -50.95, .94, .04, .69) // Ersatzteilkiste im Depot
+  k.box(M.dark, 6.4, BED + .22, -44.3, 1.1, .4, .8, .3, .35) // Drohnenwrack: Rumpf, abgeknickte Ausleger
+  k.box(M.dark, 5.7, BED + .1, -43.6, .9, .06, .08, .3, .8); k.box(M.dark, 7.1, BED + .25, -44.9, .9, .06, .08, .4, -.5)
+  k.build(root)
+ }
+ loot('locker', -16.15, 0, .9); loot('crate', -14.6, .64, -50.95); loot('wreck', 6.0, BED + .02, -43.8)
+ // Werkzeugkasten im Stellwerk: wird ganz mitgenommen
+ items.toolbox = new THREE.Group(); items.toolbox.position.set(21.3, 0, -28.9); items.toolbox.rotation.y = .3; scene.add(items.toolbox)
+ {
+  const red = new THREE.MeshStandardMaterial({color: 0x9c2416, roughness: .5, metalness: .3})
+  const body = new THREE.Mesh(new THREE.BoxGeometry(.5, .22, .22), red); body.position.y = .11; items.toolbox.add(body)
+  const grip = new THREE.Mesh(new THREE.BoxGeometry(.3, .03, .03), steelM); grip.position.y = .26; items.toolbox.add(grip)
+  const tb = items.toolbox
+  pool.add({kind: 'point', pos: new THREE.Vector3(21.3, .5, -28.9), on: () => tb.visible, color: 0xffc890, intensity: .5, distance: 1.6})
+ }
  // Schaltwarte: Haupthebel (Mitte) und je ein Hebel mit Leuchte für Archiv (links) und Pumpen (rechts) am Pult
  const lamp = (c: number) => {const m = new THREE.MeshStandardMaterial({color: 0x111111, emissive: c, emissiveIntensity: 0, roughness: .4}); m.userData.lamp = true; return m}
  // Helle Griffe, damit man die Hebel im dunklen Pult umlegen sieht
@@ -148,7 +177,7 @@ export function dressing(scene: THREE.Scene, root: THREE.Object3D, lib: Lib, M: 
   const list = glows[k] ||= []
   for (const o of objs) o.traverse((m: any) => {if (m.isMesh && m.material?.emissive && !m.material.userData.lamp) {m.material = m.material.clone(); list.push({m: m.material, c: m.material.emissive.clone(), i: m.material.emissiveIntensity})}})
  }
- for (const k of ['cell', 'spare', 'note', 'tape', 'bag', 'ammo']) glowable(k, items[k])
+ for (const k of ['cell', 'spare', 'note', 'tape', 'bag', 'ammo', 'locker', 'crate', 'wreck', 'toolbox']) glowable(k, items[k])
  glowable('gate', gate); glowable('grid', panel); glowable('tower', mastBox)
  // Ankerpunkte für den Hinweis am Objekt (Name und Taste)
  const anchors: Record<string, THREE.Vector3> = {
@@ -156,6 +185,7 @@ export function dressing(scene: THREE.Scene, root: THREE.Object3D, lib: Lib, M: 
   cell: new THREE.Vector3(-10, 1.25, -47), spare: new THREE.Vector3(12, BED + .8, -21), grid: new THREE.Vector3(17.25, 1.25, -27),
   tower: new THREE.Vector3(17.4, 1.35, 17.28), note: new THREE.Vector3(places.note[0] as number, BED + .45, places.note[1] as number),
   tape: new THREE.Vector3(-12.5, 1.05, -7.15), bag: new THREE.Vector3(-8.2, .6, 13), ammo: new THREE.Vector3(-5.25, 1.2, -43.3),
+  locker: new THREE.Vector3(-16.15, .5, .9), crate: new THREE.Vector3(-14.6, 1, -50.95), wreck: new THREE.Vector3(6.2, BED + .6, -44), toolbox: new THREE.Vector3(21.3, .55, -28.9), bench: new THREE.Vector3(-5, 1.25, -44.4),
  }
  const ease = (a: number, b: number, k: number) => a + (b - a) * k
  let flick = 0, cellLift = 0, spareLift = 0, gateHold = 0
